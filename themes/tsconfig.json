@@ -1,0 +1,4 @@
+{
+  "extends": "../templates/theme/tsconfig.json",
+  "include": ["./**/*.tsx", "./**/*.ts", "../templates/theme/sdk.ts"]
+}

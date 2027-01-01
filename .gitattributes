@@ -1,6 +1,8 @@
 # Preserve byte-for-byte desktop inputs with Git for Windows autocrlf.
 *.ts text eol=lf
 *.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
 *.rs text eol=lf
 *.toml text eol=lf
 *.json text eol=lf

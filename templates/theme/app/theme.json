@@ -1,0 +1,42 @@
+{
+  "id": "waterline",
+  "api": "1.0",
+  "version": "1.0.0",
+  "name": "水线",
+  "author": "Toneply",
+  "summary": "把歌词放在水面上。轻点或拖动刻度定位，按 W 切换频谱和波形。",
+  "slots": ["shell", "player", "playerBar", "lyrics", "mini", "settings"],
+  "mounts": ["home", "library", "player", "playerBar", "queue", "lyrics"],
+  "subscriptions": { "player": ["clock"], "lyrics": ["lyrics"], "mini": ["clock"] },
+  "options": [
+    {
+      "key": "light",
+      "label": "荧光",
+      "default": "jade",
+      "choices": [
+        { "label": "青碧", "value": "jade" },
+        { "label": "冰蓝", "value": "ice" },
+        { "label": "琥珀", "value": "amber" }
+      ]
+    },
+    {
+      "key": "sub",
+      "label": "水下副行",
+      "default": "translation",
+      "choices": [
+        { "label": "译文", "value": "translation" },
+        { "label": "下一句", "value": "next" }
+      ]
+    },
+    {
+      "key": "ruler",
+      "label": "刻度尺",
+      "default": "show",
+      "choices": [
+        { "label": "显示", "value": "show" },
+        { "label": "隐藏", "value": "hide" }
+      ]
+    }
+  ],
+  "shortcuts": [{ "key": "w", "label": "切换波形与频谱" }]
+}

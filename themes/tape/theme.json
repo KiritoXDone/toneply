@@ -1,0 +1,39 @@
+{
+  "id": "tape",
+  "api": "1.0",
+  "version": "1.0.0",
+  "name": "磁带机",
+  "author": "Toneply",
+  "summary": "把唱片架折成一台桌面卡座。拖动磁带定位，翻到 B 面读歌词。",
+  "slots": ["shell", "home", "player", "playerBar", "lyrics", "mini", "desktopLyrics"],
+  "mounts": ["home", "library", "player", "playerBar", "queue", "lyrics"],
+  "subscriptions": {
+    "home": ["clock"],
+    "playerBar": ["clock"],
+    "lyrics": ["lyrics"],
+    "mini": ["clock"],
+    "desktopLyrics": ["lyrics"]
+  },
+  "options": [
+    {
+      "key": "caseColor",
+      "label": "机身",
+      "default": "bone",
+      "choices": [
+        { "label": "象牙灰", "value": "bone" },
+        { "label": "墨黑", "value": "carbon" }
+      ]
+    },
+    {
+      "key": "insert",
+      "label": "磁带贴标",
+      "default": "sun",
+      "choices": [
+        { "label": "日落橙", "value": "sun" },
+        { "label": "海盐蓝", "value": "bay" },
+        { "label": "跟随强调色", "value": "accent" }
+      ]
+    }
+  ],
+  "shortcuts": [{ "key": "b", "label": "翻转磁带" }]
+}

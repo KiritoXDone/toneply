@@ -1,0 +1,15 @@
+{
+  "name": "toneply-theme-starter",
+  "version": "1.0.0",
+  "description": "Build a native Toneply theme from TypeScript and TSX",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "typescript": "5.9.3"
+  }
+}

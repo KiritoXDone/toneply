@@ -1,0 +1,64 @@
+{
+  "id": "afterglow",
+  "api": "1.0",
+  "version": "1.0.0",
+  "name": "余晖",
+  "author": "Toneply",
+  "summary": "只换歌词。暖色诗页与桌面字幕，按原有时间戳点亮正在唱的字。",
+  "slots": ["lyrics", "desktopLyrics"],
+  "subscriptions": {
+    "lyrics": ["lyrics"],
+    "desktopLyrics": ["lyrics"]
+  },
+  "options": [
+    {
+      "key": "hue",
+      "label": "余晖色温",
+      "default": "sunset",
+      "choices": [
+        {
+          "label": "日落橘",
+          "value": "sunset"
+        },
+        {
+          "label": "琥珀金",
+          "value": "gold"
+        },
+        {
+          "label": "绯红",
+          "value": "scarlet"
+        }
+      ]
+    },
+    {
+      "key": "align",
+      "label": "诗行对齐",
+      "default": "left",
+      "choices": [
+        {
+          "label": "左对齐",
+          "value": "left"
+        },
+        {
+          "label": "居中",
+          "value": "center"
+        }
+      ]
+    },
+    {
+      "key": "contrast",
+      "label": "其他行",
+      "default": "soft",
+      "choices": [
+        {
+          "label": "柔和",
+          "value": "soft"
+        },
+        {
+          "label": "清晰",
+          "value": "clear"
+        }
+      ]
+    }
+  ]
+}

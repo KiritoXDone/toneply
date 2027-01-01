@@ -1,0 +1,10 @@
+{
+  "id": "needle",
+  "api": "1.0",
+  "version": "1.0.0",
+  "name": "落针",
+  "author": "Toneply",
+  "summary": "纸面唱片架与沉浸播放页，适合慢慢翻看曲库。",
+  "slots": ["shell", "home", "library", "player", "playerBar", "queue", "lyrics", "mini", "desktopLyrics"],
+  "mounts": ["home", "library", "player", "playerBar", "queue", "lyrics"]
+}
