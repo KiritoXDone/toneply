@@ -228,7 +228,7 @@ function Assert-NativePlayerImage([string] $Path) {
     # release. Check narrow strings and UTF-16 before publishing the ZIP.
     $bytes = [Text.Encoding]::Latin1.GetString($pe)
     if ($bytes.Replace([string][char]0, '') -match '[a-z]:[\\/](?:Users|Documents and Settings)[\\/]') {
-        throw 'Local build path in Windows executable. Remap Rust source paths before packaging.'
+        throw 'Local build path in Windows executable. Remap Rust and C source paths before packaging.'
     }
     # NSH 0.12 native/web.rs uses LoadLibraryW on GNU and a static loader on
     # MSVC. The last two diagnostics occur only in its enabled controller.

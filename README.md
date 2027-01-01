@@ -61,7 +61,7 @@ nsh test
 .\scripts\windows\archive-win.ps1
 ```
 
-[打包脚本](scripts/windows/package-win.ps1)将 Rust 源码路径映射为固定目录名，避免把构建者的用户名带入程序。依赖已缓存时可加 `-Offline`。接着运行[归档校验](scripts/windows/archive-win.ps1)生成带校验文件的 ZIP。[本机播放测试](scripts/windows/local-smoke.ps1)使用隔离的静音样本。两端的构建产物都在 `dist/`。
+[打包脚本](scripts/windows/package-win.ps1)映射 Rust 源码路径。在 GNU x64 工具链下，它还会映射 QuickJS 的 C 文件路径，避免把构建者的用户名带入程序。依赖已缓存时可加 `-Offline`。接着运行[归档校验](scripts/windows/archive-win.ps1)生成带校验文件的 ZIP。[本机播放测试](scripts/windows/local-smoke.ps1)使用隔离的静音样本。两端的构建产物都在 `dist/`。
 
 ## 扩展
 
