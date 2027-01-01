@@ -11,6 +11,8 @@ mod stage;
 mod tags;
 #[forbid(unsafe_code)]
 mod theme_vm;
+#[forbid(unsafe_code)]
+mod visualizer;
 
 #[native_module("toneply-native")]
 fn native(registry: &mut Registry) {
@@ -18,4 +20,5 @@ fn native(registry: &mut Registry) {
     registry.module::<cache::ArtworkCache>();
     registry.module::<icon::DockIcon>();
     registry.module::<theme_vm::ThemeVm>();
+    registry.module::<visualizer::AudioVisualizer>();
 }

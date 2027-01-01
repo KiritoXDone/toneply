@@ -238,6 +238,25 @@ impl Worker {
     }
 }
 
+pub(crate) const DEMO_ASSET: &str = "asset:/assets/FirstPlay/tide.mp3";
+
+/// Check the VM's grant once. The worker opens the descriptor using the
+/// same no-follow and size checks as playback, without touching its lease.
+pub(crate) fn analysis_source(
+    path: &str,
+    sys: &System,
+) -> Option<Box<dyn FnOnce() -> Option<File> + Send>> {
+    if path.is_empty() && sys.access.allows_audio() {
+        let base = sys.asset_base.clone()?;
+        return Some(Box::new(move || {
+            let path = base.asset_file(DEMO_ASSET)?;
+            Some(open_source(&path).ok()?.0)
+        }));
+    }
+    let request = Request::authorize(path, sys).ok()?;
+    Some(Box::new(move || Some(open_source(&request.source).ok()?.0)))
+}
+
 fn open_source(path: &Path) -> Result<(File, u64), JsError> {
     let file = platform::open_readonly(path).map_err(|_| refused())?;
     let meta = file.metadata().map_err(|_| failure())?;

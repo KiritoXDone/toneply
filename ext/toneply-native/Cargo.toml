@@ -14,6 +14,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 quickjs-jit = "=0.15.5"
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "rt"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "id3v2", "wav", "pcm", "flac", "aiff"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem"] }
