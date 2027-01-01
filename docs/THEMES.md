@@ -4,7 +4,7 @@
 
 主题可以只提供一个播控栏，也可以从空白的 `shell` 开始安排整个主窗口。每个区域是一个同步函数，接收只读的 `Screen` 快照，返回一棵 TSX 组件树。Toneply 校验树后用 NSH 原生组件绘制，播放器和队列始终由宿主管理。
 
-[模板](../templates/theme/) · [SDK 类型与 TSX 工厂](../templates/theme/sdk.ts) · [清单校验](../src/themes/catalog.ts) · [组件和动作校验](../src/themes/validate.ts) · [原生渲染](../src/themes/render.tsx)
+[GitHub 作者模板](https://github.com/Kindness-Net/toneply-theme-template) · [四个完整示例](https://github.com/Kindness-Net/toneply-themes) · [SDK 类型与 TSX 工厂](../templates/theme/sdk.ts) · [清单校验](../src/themes/catalog.ts) · [组件和动作校验](../src/themes/validate.ts) · [原生渲染](../src/themes/render.tsx)
 
 ## 从模板运行
 
@@ -298,11 +298,25 @@ node scripts/build-themes.mjs --check
 
 ```sh
 nsh test --offline src/themes/catalog.test.ts src/themes/files.test.ts src/themes/validate.test.ts src/themes/visualizer.test.ts
+nsh test --offline src/themes/manager.test.ts src/themes/mix.test.ts
 nsh test --offline tests/ThemeVm.test.ts tests/ThemeGuest.test.tsx tests/Themes.test.tsx
 cargo test --offline --manifest-path ext/toneply-native/Cargo.toml theme_vm
 ```
 
 [外部主题测试](../tests/ThemeGuest.test.tsx)在无头桌面环境验证真实的 QuickJS 交互、混搭和超时回退。测试自己的包时，还应实际安装并检查无曲目、无歌词、长标题、窄窗口、减少动态效果和多区域混搭。若刚安装就回退，先检查每个 `slots` 名称都有对应函数，再核对 `mounts`、组件属性和配额。类型检查只能覆盖其中一部分。
+
+### 在桌面运行安装测试
+
+先构建以上四个示例，准备 Node.js 22.18 或更新版本并预热本机 NSH 和 Cargo 缓存。macOS 使用下列命令，Windows 将目标名换成 `windows`。每次在临时目录下创建独立应用，使用静音设置，结束后清理测试目录。
+
+```sh
+node scripts/theme-smoke.mjs --target macos
+node scripts/theme-smoke.mjs --target macos --online
+```
+
+第一条命令移除联网权限，验证本地安装、预览、跨主题搭配、导入导出、虚拟机中断和紧急恢复。脚本通过宿主序列化器将搭配写入测试目录，不会弹出系统保存面板。macOS 模拟拖入文件，Windows 直接调用同一文件导入流程。
+
+第二条命令单独测试[公开目录](https://github.com/Kindness-Net/toneply-themes/tree/main/v1)。它仅允许两个官方主题路径的 GET 请求。先将「水线」以测试版本 `0.0.1` 安装并启用，再通过界面打开联网、确认更新，检查强调色和声场快捷键，最后叠加「余晖」并恢复默认外观。两条命令都可以用 `--screenshot mixed.png` 指定一个尚不存在的截图文件。
 
 ## 分发主题与分享搭配
 

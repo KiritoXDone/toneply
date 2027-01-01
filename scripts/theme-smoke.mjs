@@ -1,6 +1,7 @@
 // Node 22.18+, after scripts/build-themes.mjs. Run on the matching desktop:
 // node scripts/theme-smoke.mjs --target macos [--screenshot mixed.png]
 // node scripts/theme-smoke.mjs --target windows
+// Add --online to exercise the public catalog in a separate, opt-in test.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,11 +10,11 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const { values: { target, screenshot } } = parseArgs({
-  options: { target: { type: "string" }, screenshot: { type: "string" } },
+const { values: { target, screenshot, online } } = parseArgs({
+  options: { target: { type: "string" }, screenshot: { type: "string" }, online: { type: "boolean" } },
 });
 if (!["macos", "windows"].includes(target) || (screenshot !== undefined && !/\.png$/i.test(screenshot)))
-  throw Error("Usage: node scripts/theme-smoke.mjs --target macos|windows [--screenshot path.png]");
+  throw Error("Usage: node scripts/theme-smoke.mjs --target macos|windows [--online] [--screenshot path.png]");
 if (process.platform !== (target === "macos" ? "darwin" : "win32"))
   throw Error("Run this native smoke test on " + target + ".");
 if (screenshot && existsSync(screenshot)) throw Error("The screenshot destination must be a new file.");
@@ -55,7 +56,7 @@ mount(() => {
   // actual host signals for the whole run, including previews and recovery.
   let silent = true;
   effect(() => {
-    if (app.ready() && (app.prefs().online || !app.prefs().muted || app.player.intended() || app.player.playing()))
+    if (app.ready() && ((${!online} && app.prefs().online) || !app.prefs().muted || app.player.intended() || app.player.playing()))
       silent = false;
   });
   host.on("audit", () => { void Storage.setItem("silent", String(app.ready() && silent)); });
@@ -182,6 +183,96 @@ test("two local themes, mixed lyrics, share round trip and VM recovery", async (
 `;
 }
 
+function storeTest(work) {
+  const old = JSON.parse(packs.find(pack => pack.id === "waterline").raw);
+  old.manifest.version = "0.0.1";
+  return String.raw`
+import { expect, open, test } from "nsh/test";
+import { encodeState, initialState } from "./src/library";
+import { readCollection } from "./src/themes/mix";
+
+test("upgrade a live shell and install a lyrics theme from the signed store", async () => {
+  const state = initialState();
+  Object.assign(state.preferences, { muted: true, volume: 0, online: false });
+  const app = await open("./App.tsx", {
+    width: 1230, height: 798, network: "live", reducedMotion: true, host: { params:{} },
+    storage: { "toneply.v1": encodeState(state) },
+  });
+  const current = () => readCollection(app.storage()["toneply.themes.v1"]).current;
+  const press = (id:string) => app.press("id:" + id);
+  const visible = (id:string) => app.waitFor("id:" + id, { timeout: 18000 });
+  const key = (shortcut:string) => app.keyboard.press(shortcut);
+  const message = (text:string) => app.waitUntil(() =>
+    app.texts().some(s => s.includes(text)), { timeout: 18000 });
+
+  await visible("hero");
+  // Install and activate the same example with an earlier test-only version.
+  await app.host.send("import", ${JSON.stringify(JSON.stringify(old))});
+  await visible("theme-accept");
+  await press("theme-accept");
+  await message("已安装「水线」");
+  await press("theme-accent-18858C");
+  await press("theme-apply");
+  await visible("skin-waterline-sound");
+  await app.waitUntil(() => current().base === "waterline");
+  const before = current();
+  await key("mod+shift+t");
+  await press("theme-tab-store");
+  await visible("theme-online");
+  expect(app.requests()).toEqual([]);
+  await press("theme-online");
+  await visible("theme-store-waterline");
+  expect(app.texts().includes("目录签名已验证")).toBe(true);
+  expect(app.texts().some(s => s.includes("0.0.1 → "))).toBe(true);
+  const directory = app.requests().length;
+  expect(directory > 0).toBe(true);
+  await press("theme-store-waterline");
+  await visible("theme-accept");
+  expect(app.texts().some(s => s.includes("已验证官方目录"))).toBe(true);
+  expect(app.requests().length).toBe(directory);
+  await press("theme-accept");
+  await message("已更新「水线」");
+  await key("escape");
+  await visible("skin-waterline-sound");
+  expect(current()).toEqual(before);
+  await press("skin-waterline-sound");
+  await message("SPECTRUM");
+  await key("w");
+  await message("WAVEFORM");
+  await key("escape");
+  await visible("hero");
+  console.log("PASS verified catalog, consent, in-place update, shortcuts and return to home");
+
+  await press("skin-waterline-sound");
+  await message("WAVEFORM");
+  await press("skin-waterline-sound");
+  await visible("skin-waterline-meter");
+  await key("mod+shift+t");
+  await press("theme-tab-store");
+  await visible("theme-store-afterglow");
+  await press("theme-store-afterglow");
+  await visible("theme-accept");
+  await press("theme-accept");
+  await message("已安装「余晖」");
+  await press("theme-preview");
+  await visible("skin-afterglow-poem");
+  await press("theme-apply");
+  await app.waitUntil(() => current().regions.lyrics === "afterglow");
+  expect(current().base).toBe(before.base);
+  expect(current().accent).toBe(before.accent);
+  ${screenshot ? 'await app.waitUntil(() => !app.shows("id:notice"), {timeout:6500});\n  await app.screenshot(' +
+    JSON.stringify(join(work, "mixed.png")) + ');' : ""}
+  await key("mod+shift+0");
+  await app.waitUntil(() => current().base === "needle");
+  expect(app.requests().every(r => r.method === "GET" && r.url.includes("Kindness-Net/toneply-themes/"))).toBe(true);
+  await app.host.send("audit");
+  await app.waitUntil(() => !!app.storage().silent);
+  expect(app.storage().silent).toBe("true");
+  console.log("PASS signed partial theme, active shell preserved and emergency reset");
+}, 75000);
+`;
+}
+
 const work = mkdtempSync(join(tmpdir(), "toneply-theme-"));
 try {
   for (const path of ["src", "assets", "ext/toneply-native/src", "ext/toneply-native/icons",
@@ -191,10 +282,14 @@ try {
   const manifest = JSON.parse(readFileSync(join(root, "nsh.json"), "utf8"));
   manifest.id += ".smoke-" + randomUUID();
   manifest.name = "Toneply Theme Smoke";
-  delete manifest.capabilities.network;
+  if (online) {
+    const http = manifest.capabilities.network.http.filter(rule => rule.pathPrefix?.includes("/Kindness-Net/toneply-themes/"));
+    if (http.length !== 2) throw Error("Expected the two theme catalog permissions");
+    manifest.capabilities.network = { http };
+  } else delete manifest.capabilities.network;
   writeFileSync(join(work, "nsh.json"), JSON.stringify(manifest));
   writeFileSync(join(work, "App.tsx"), entry(work));
-  writeFileSync(join(work, "theme.test.ts"), testSource(work));
+  writeFileSync(join(work, "theme.test.ts"), online ? storeTest(work) : testSource(work));
   const cargo = join(root, ".nsh/cargo");
   const env = {
     ...process.env, HOME: work, CFFIXED_USER_HOME: work, USERPROFILE: work, APPDATA: work, LOCALAPPDATA: work,
