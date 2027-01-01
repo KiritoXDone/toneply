@@ -2,18 +2,18 @@
 
 在 Mac 和 Windows 上听本机音乐。把音频、封面和两份歌词一起拖进窗口，点一句歌词跳到那一刻。想把屏幕留给别的事时，可以只留下迷你播放器或桌面歌词。
 
-**[发行版本](https://github.com/KiritoXDone/toneply/releases)**　[使用指南](docs/USAGE.md) · [快捷键与平台差异](docs/PLATFORMS.md) · [性能实测](docs/RESULTS.md) · [开发文档](docs/README.md)
+**[下载 0.1.0](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0)**　[使用指南](docs/USAGE.md) · [快捷键与平台差异](docs/PLATFORMS.md) · [性能实测](docs/RESULTS.md) · [开发文档](docs/README.md)
 
 ![播放《潮汐来信》时的封面和双语配文](docs/screenshots/stage.png)
 
 ## 开始听歌
 
-| 平台 | 使用 |
-| --- | --- |
-| macOS 14+ · Apple Silicon | 解压后打开 `Toneply.app`。关闭主窗可继续播放，按 `⌘Q` 退出 |
-| Windows · x64 | 完整解压后打开目录里的 `Toneply.exe`。要在后台播放，请最小化窗口或切换到迷你播放器 |
+| 平台 | 下载 | 使用 |
+| --- | --- | --- |
+| macOS 14+ · Apple Silicon | [Mac 版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-macos-arm64.zip) | 解压后打开 `Toneply.app`。关闭主窗可继续播放，按 `⌘Q` 退出 |
+| Windows · x64 | [Windows 便携版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-windows-x64.zip) | 完整解压后打开目录里的 `Toneply.exe`。要在后台播放，请最小化窗口或切换到迷你播放器 |
 
-Mac 版采用本机 ad hoc 签名，尚无 Developer ID 签名和 Apple 公证。Windows 版未做 Authenticode 签名。两个系统都可能提示无法验证发布者。
+发行页同时提供 SHA-256 校验文件。Mac 版采用本机 ad hoc 签名，尚无 Developer ID 签名和 Apple 公证。Windows 版未做 Authenticode 签名。两个系统都可能提示无法验证发布者。
 
 1. **先试听**　首页点「立即播放」，听随应用提供的原创器乐[《潮汐来信》](assets/FirstPlay/README.md)。点配文跳转，滚动查看其他行。
 2. **播放自己的文件**　按 `⌘O` 或 `Ctrl+O`，或直接拖入文件。比如一起选中 `海风.flac`、`海风.lrc`、`海风.zh.lrc` 和 `海风.jpg`。可用格式取决于系统解码能力。
