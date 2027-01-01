@@ -3,7 +3,7 @@ import { PlayerBar } from "./ui/controls";
 import { cleanup, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { applicationServices, windowKeys } from "./system";
-import { windows } from "./desktopPlatform";
+import { mainCaptionHeight, windows } from "./desktopPlatform";
 import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
@@ -67,7 +67,7 @@ export function Shell(props: { app: Toneply }) {
       <Window id="main" open={app.main()} onOpenChange={mainChange}
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
-        title="Toneply" titleBar={{ style: "hidden", controls: "system", height: windows ? 48 : 42 }}
+        title="Toneply" titleBar={{ style: "hidden", controls: "system", height: mainCaptionHeight }}
         defaultSize={{ width: 1230, height: 798 }} minSize={windows ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
         <Main />
       </Window>

@@ -182,6 +182,34 @@ test("Windows: search, transport, settings, and caption targets fit a snapped wi
   expect(app.requests()).toEqual([]);
 });
 
+test("the Windows toolbar shares the system caption center in both themes and in settings", async () => {
+  const app = await windowsApp();
+  const check = (height: number) => {
+    const title = app.layout("id:win-title")!;
+    expect(title.height).toBe(height);
+    for (const id of ["pane-toggle", "back", "forward", "theme", "mini"]) {
+      const button = app.layout("id:" + id)!;
+      expect(button.y + button.height / 2 - title.y).toBe(24);
+      expect(button.height >= 32 && button.width >= 32 && !button.clipped).toBe(true);
+    }
+    const theme = app.layout("id:theme")!, mini = app.layout("id:mini")!;
+    expect(mini.x - (theme.x + theme.width)).toBe(4);
+    expect(title.x + title.width - (mini.x + mini.width) >= 16).toBe(true);
+  };
+  for (const [width, height] of [[1230, 798], [760, 540]]) {
+    await app.setViewport(width, height);
+    check(56);
+    const label = app.accessibility("id:theme")?.label;
+    await app.press("id:theme");
+    expect(app.accessibility("id:theme")?.label === label).toBe(false);
+    check(56);
+    await app.press("id:settings");
+    check(48);
+    await app.keyboard.press("escape");
+  }
+  expect(app.audio()).toEqual([]);
+});
+
 test("Windows returns from settings to the stage without starting playback", async () => {
   const app = await windowsApp();
   await app.setViewport(760, 540);

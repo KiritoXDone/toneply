@@ -63,7 +63,7 @@ export function Icon(props: IconProps) {
 }
 
 type IconAction = {
-  name: Glyph; label: string; id?: string; size?: number; box?: number; color?: string;
+  name: Glyph; label: string; id?: string; size?: number; box?: number; color?: string; weight?: number;
   background?: string; hover?: string; solid?: boolean; disabled?: boolean; selected?: boolean;
   onPress: () => void; hold?: () => void; release?: () => void; style?: ViewStyle;
 };
@@ -80,7 +80,8 @@ export function IconButton(props: IconAction) {
         cursor: props.disabled ? "default" : "pointer", backgroundColor: props.background ?? "transparent",
         opacity: props.disabled ? 0.32 : 1 }, props.style]}
       class={props.disabled ? "" : focusRing() + " " + hoverFill(props.hover ?? props.background) + " active:!opacity-63"}>
-      <Icon name={props.name} size={props.size ?? 18} color={props.color ?? (props.selected ? c().accent : c().text)} solid={props.solid} />
+      <Icon name={props.name} size={props.size ?? 18} color={props.color ?? (props.selected ? c().accent : c().text)}
+        solid={props.solid} weight={props.weight} />
     </View>
   );
 }

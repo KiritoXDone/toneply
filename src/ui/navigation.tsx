@@ -2,7 +2,7 @@ import { cleanup, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { titleBar } from "nsh/desktop";
 import { PaneToggle } from "./windowsNavigation";
-import { shortcut, windows } from "../desktopPlatform";
+import { mainCaptionHeight, shortcut, windows } from "../desktopPlatform";
 import { AppMark } from "./brand";
 import type { Route } from "../browse";
 import { useApp } from "../store";
@@ -146,9 +146,11 @@ export function SearchBox(props: { local?: boolean }) {
 
 export function TopBar() {
   const app = useApp(), b = app.browse;
+  // The extra breathing room belongs below the caption, not above its center.
+  const inset = () => windows && !app.settings() ? 8 : 0;
   return (
-    <View testID={windows ? "win-title" : undefined} style={{ ...row, height: windows ? app.settings() ? 48 : 56 : 72,
-      paddingLeft: gutter(), paddingRight: windows ? titleBar().right + 12 : gutter(), gap: 7,
+    <View testID={windows ? "win-title" : undefined} style={{ ...row, height: windows ? mainCaptionHeight + inset() : 72,
+      paddingLeft: gutter(), paddingRight: windows ? titleBar().right + 16 : gutter(), paddingBottom: inset(), gap: 7,
       backgroundColor: windows && app.settings() ? c().side : c().paper }}>
       <View style={{ ...row, marginLeft: -8, marginRight: windows ? 5 : 12 }}>
         <If when={windows}><PaneToggle /></If>
@@ -164,7 +166,7 @@ export function TopBar() {
           <SearchBox local />
         </If>
       </If>
-      <View desktop={{ windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : 0, alignSelf: "stretch" }} />
+      <View desktop={{ windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : 0, alignSelf: "stretch", marginBottom: -inset() }} />
       <If when={app.plugins.installed() && (!windows || (!app.settings() && width() >= 1190))}>
         <View role="button" testID="source" accessible focusable accessibilityLabel="音乐来源设置" onPress={() => app.go({ page: "settings" })}
           style={{ ...row, gap: 7, maxWidth: 170, flexShrink: 1, minWidth: 0,
@@ -176,9 +178,14 @@ export function TopBar() {
         </View>
         <View style={{ height: 15, width: 1, backgroundColor: c().line, marginHorizontal: 3 }} />
       </If>
-      <IconButton name={isDark() ? "sun" : "moon"} label={isDark() ? "切换到暖白" : "切换到深炭"}
-        id="theme" size={18} onPress={() => app.change({ theme: isDark() ? "light" : "dark" })} />
-      <IconButton name="small" label={windows ? "迷你播放器  Ctrl+Shift+M" : "迷你播放器"} id="mini" size={19} onPress={() => app.openMini()} />
+      <View style={{ ...row, gap: windows ? 4 : 7, flexShrink: 0 }}>
+        <IconButton name={isDark() ? "sun" : "moon"} label={isDark() ? "切换到暖白" : "切换到深炭"}
+          id="theme" size={windows ? isDark() ? 14 : 15 : 18} color={windows ? c().dim : undefined}
+          weight={windows ? 1.5 : undefined} onPress={() => app.change({ theme: isDark() ? "light" : "dark" })} />
+        <IconButton name="small" label={windows ? "迷你播放器  Ctrl+Shift+M" : "迷你播放器"} id="mini"
+          size={windows ? 15 : 19} color={windows ? c().dim : undefined} weight={windows ? 1.5 : undefined}
+          onPress={() => app.openMini()} />
+      </View>
     </View>
   );
 }
