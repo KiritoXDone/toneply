@@ -2,7 +2,7 @@
 
 用 TypeScript 和 TSX 写一个原生桌面主题。模板附带「水线」，展示横向导航、独立声场页、同步歌词、进度手势、迷你窗、波形与频谱。界面由 NSH 绘制。
 
-需要 Node.js 18 或更高版本，以及包含主题功能的 [Toneply 开发版](https://github.com/KiritoXDone/toneply/tree/feat/tsx-themes)。已发布的 v0.1.0 不支持主题包。
+需要 Node.js 18 或更高版本，以及 [Toneply v0.1.1](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.1) 或更高版本。
 
 ## 试运行
 
@@ -60,7 +60,7 @@ export default bar;
 
 ### 显示来源和音质
 
-这组可选接口需要支持音源面板的 Toneply 预览版。原有主题无需新增订阅。模板的「水线」入口保持原样，可以按需导入 [SourceButtons.tsx](app/SourceButtons.tsx)。在 `theme.json` 里按区域订阅 `sources`，例如为上面的播控栏加入 `"subscriptions": { "playerBar": ["sources"] }`。桌面歌词只接受 `lyrics`，设置预览也拿不到音源数据。
+这组可选接口自 Toneply 0.1.1 起提供。原有主题无需新增订阅。模板的「水线」入口保持原样，可以按需导入 [SourceButtons.tsx](app/SourceButtons.tsx)。在 `theme.json` 里按区域订阅 `sources`，例如为上面的播控栏加入 `"subscriptions": { "playerBar": ["sources"] }`。桌面歌词只接受 `lyrics`，设置预览也拿不到音源数据。
 
 `s.sources` 最多列出 16 个已安装来源，优先保留正在播放和浏览的来源。每项只有 `key`、显示名 `name`、启用标记 `enabled`、当前浏览标记 `active` 和已实现能力列表 `capabilities`。能力不代表用户已经授权。跨来源队列中，当前曲目的 `s.stream.source` 可以与浏览来源不同。
 
@@ -83,6 +83,6 @@ export default bar;
 
 `openSources` 打开浏览来源，未安装来源时打开设置。`openDevices` 跟随浏览来源，`openQuality` 和 `openComments` 跟随当前曲目。`{ type: "source", key }` 使用本区域当前列表中的 `key` 打开指定来源。宿主会忽略已卸载来源或不支持的能力。来源面板打开后，主题操作会暂停，Windows 保留系统标题栏控件。
 
-[完整接口和资源预算](https://github.com/KiritoXDone/toneply/blob/feat/tsx-themes/docs/THEMES.md) · [官方示例源码](https://github.com/KiritoXDone/toneply/tree/feat/tsx-themes/themes) · [在线主题目录](https://github.com/Kindness-Net/toneply-themes)
+[完整接口和资源预算](https://github.com/KiritoXDone/toneply/blob/v0.1.1/docs/THEMES.md) · [官方示例源码](https://github.com/KiritoXDone/toneply/tree/v0.1.1/themes) · [在线主题目录](https://github.com/Kindness-Net/toneply-themes)
 
 与播放器源码一致，使用 GPL-3.0-only 许可证。

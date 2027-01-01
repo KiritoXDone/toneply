@@ -1,12 +1,12 @@
 # 音乐来源插件仓库
 
-本分支使用 `sources/` 目录，要求音源 API 1.0 和内部构建号至少为 2。0.1.0 旧客户端继续使用原 `v1/` 目录。主程序不预装来源。安装后的插件可独立运行，无需保留仓库文件或登录 GitHub。
+Toneply 0.1.1 使用 `sources/` 目录，要求音源 API 1.0，音源包构建号至少为 2。0.1.0 旧客户端继续使用原 `v1/` 目录。主程序不预装来源。安装后的插件可独立运行，无需保留仓库文件或登录 GitHub。
 
 ## 从应用里安装
 
 1. 从设置中的「音乐来源」打开「插件仓库」。首次使用时也可以点首页下方的「插件仓库」。开启「允许联网」时会加载 [Kindness-Net 官方仓库](https://github.com/Kindness-Net/toneply-plugins)的签名目录。安装前请确认显示「目录签名已验证」。
 2. 点「安装」或「更新」，核对名称、版本、大小、功能和权限。确认后只下载选中的包。下载可以取消。首次安装会选用该来源，之后安装的来源可手动选用。要卸载，请回到「音乐来源」。
-3. 选择「打开本地仓库…」可离线读取 `Toneply-Plugins-0.1.0.toneplyrepo`，也可选「从本机安装插件…」打开单个 `.nshpkg` 或独立音源 `.toneplysource`。主窗与仓库页也支持拖入文件。一次只能拖一个插件文件。
+3. 选择「打开本地仓库…」可离线读取 `Toneply-Plugins.toneplyrepo`，也可选「从本机安装插件…」打开单个 `.nshpkg` 或独立音源 `.toneplysource`。主窗与仓库页也支持拖入文件。一次只能拖一个插件文件。
 4. 点击「提交插件」打开[投稿说明与源码上传表单](https://github.com/Kindness-Net/toneply-plugins#提交插件)。贡献者可下载模板并上传源码 ZIP。请勿提交凭据、用户数据、未授权素材或私钥。维护者审核并签名后，发行版才能安装。
 
 签名 NSH 插件与应用共享进程、文件选择授权及运行时权限。独立音源在单独的虚拟机运行，由用户按来源授权。只安装可信来源。关闭仓库页会释放目录与包数据。应用不保存仓库路径，不监视目录，也不定时检查更新。
@@ -21,7 +21,7 @@
 
 `make smoke-repository` 用临时密钥测试签名、下载、取消及损坏输入。`make smoke-repository-ui` 使用本机发行仓库，在无网络权限的测试宿主内重放真实字节，验证 Mac 和 Windows 的确认与取消流程。
 
-上述界面测试和下一项集成测试需要先将[独立分发仓库提供的离线包](https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/Toneply-Plugins.toneplyrepo)放到 `dist/sources/Toneply-Plugins-0.1.0.toneplyrepo`。主程序构建和普通测试均不依赖这个文件。
+上述界面测试和下一项集成测试需要先将[独立分发仓库提供的离线包](https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/Toneply-Plugins.toneplyrepo)放到 `dist/sources/Toneply-Plugins-0.1.1.toneplyrepo`。主程序构建和普通测试均不依赖这个文件。
 
 Mac 上的 `make smoke-repository-release` 使用正式信任公钥和原始发行包，在独立临时数据目录里实际安装目录中的插件，重启后分别选用、卸载，再次启动确认没有残留注册。无需任何发布私钥。
 

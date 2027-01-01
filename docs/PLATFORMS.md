@@ -2,9 +2,9 @@
 
 [桌面交互](DESIGN.md) · [原生桌面架构](ARCHITECTURE.md) · [实现与边界](IMPLEMENTATION.md) · [实测记录](RESULTS.md)
 
-[正式版 v0.1.0](../README.md#正式版-v010)提供 Mac 与 Windows 两个 ZIP。[分支预览](../README.md#分支预览)使用相同的外部版本号，构建号为 2。[Desktop release](../.github/workflows/release.yml)用 `native-shell/setup-nsh` 安装 NSH 0.12.0，分平台构建并校验四个文件。Windows 另用 NSH Setup 0.1.2 编译安装程序。
+[正式版 v0.1.1](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.1)（构建号 3）提供下表中的四个包。[v0.1.0](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0) 仅提供 Mac 与 Windows 两个 ZIP。[Desktop release](../.github/workflows/release.yml)用 `native-shell/setup-nsh` 安装 NSH 0.12.0，分平台构建并校验四个文件。Windows 另用 NSH Setup 0.1.2 编译安装程序。
 
-| 预览平台 | 文件名后缀 | 首次运行 |
+| 平台 | 文件名后缀 | 首次运行 |
 | --- | --- | --- |
 | Apple Silicon Mac | `macos-arm64.zip` | 完整解压，打开 `Toneply.app` |
 | Windows x64 | `windows-x64-setup.exe` 或 `windows-x64.zip` | 安装版按当前用户安装。便携版解压后运行 `Toneply\Toneply.exe`，保留 `nsh` 目录 |
@@ -16,7 +16,7 @@ Linux 包面向 `x86_64-unknown-linux-gnu`，使用 GTK 4.14 或更新版本，�
 
 ```sh
 sudo apt-get install libgtk-4-media-gstreamer gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
-tar -xzf Toneply-0.1.0-linux-x64.tar.gz
+tar -xzf Toneply-0.1.1-linux-x64.tar.gz
 ./Toneply/Toneply
 ```
 
@@ -48,7 +48,7 @@ tar -xzf Toneply-0.1.0-linux-x64.tar.gz
 
 ## 菜单、按键与输入
 
-[菜单和窗口按键](../src/system.ts)通过 NSH 的 `mod` 区分 Command 与 Ctrl，[界面提示](../src/desktopPlatform.ts)同步切换。下表列出预览版主窗命令。窗口按键仅在相应窗口内生效，输入文字时不触发播放器的单键命令。
+[菜单和窗口按键](../src/system.ts)通过 NSH 的 `mod` 区分 Command 与 Ctrl，[界面提示](../src/desktopPlatform.ts)同步切换。下表列出主窗命令。窗口按键仅在相应窗口内生效，输入文字时不触发播放器的单键命令。
 
 | 功能 | macOS | Windows 和 Linux |
 | --- | --- | --- |

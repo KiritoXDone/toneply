@@ -1,10 +1,10 @@
 # 开始使用 Toneply 叠音
 
-本文介绍 [`feat/source-capabilities` 分支预览](../README.md#分支预览)。预览和正式版都显示 0.1.0。原 [v0.1.0 正式包](../README.md#正式版-v010)只提供 Mac 版和 Windows 便携版，没有 Linux、Windows 安装程序、多音源面板或 TSX 主题。
+本文介绍 [Toneply v0.1.1](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.1)（构建号 3）。[v0.1.0 初版](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0)只提供 Mac 版和 Windows 便携版，没有 Linux、Windows 安装程序、多音源面板或 TSX 主题。
 
 在首页点「立即播放」或《潮汐来信》的封面，就能听到随应用提供的原创器乐。播放页会随音乐显示中英配文。想听自己的音乐，点「打开本机音乐」，也可以直接把文件拖进主窗口。
 
-Mac 版解压后打开 `Toneply.app`。Windows 安装版运行 `Toneply-0.1.0-windows-x64-setup.exe`，按当前用户安装。便携版完整解压后打开 `Toneply\Toneply.exe`。Linux 解压 `.tar.gz` 后运行 `./Toneply/Toneply`，依赖见[平台说明](PLATFORMS.md#linux-运行条件)。Windows 便携版和 Linux 版都要保留可执行文件旁的 `nsh` 目录。
+Mac 版解压后打开 `Toneply.app`。Windows 安装版运行 `Toneply-0.1.1-windows-x64-setup.exe`，按当前用户安装。便携版完整解压后打开 `Toneply\Toneply.exe`。Linux 解压 `.tar.gz` 后运行 `./Toneply/Toneply`，依赖见[平台说明](PLATFORMS.md#linux-运行条件)。Windows 便携版和 Linux 版都要保留可执行文件旁的 `nsh` 目录。
 
 ## 导入本机音乐
 
@@ -49,7 +49,7 @@ Mac 版解压后打开 `Toneply.app`。Windows 安装版运行 `Toneply-0.1.0-wi
 
 ## 音乐来源
 
-本机播放不需要登录。主程序不预装音源。在「设置 → 音乐来源」里可以安装多个来源，让它们同时参与搜索。预览使用 `sources` 运行时，扩展 API 1.0，最低构建号 2。旧版 `v1/` 目录里的包不能用于本分支。
+本机播放不需要登录。主程序不预装音源。在「设置 → 音乐来源」里可以安装多个来源，让它们同时参与搜索。客户端使用 `sources` 运行时和扩展 API 1.0。音源包最低构建号为 2，旧版 `v1/` 目录里的包不兼容。
 
 ### 安装、启用与停用
 
@@ -168,9 +168,9 @@ Windows 播放页里的窗口按钮会随播放控件一起收起。移动鼠标
 | 返回或关闭当前层 | `Esc` | `Esc` |
 | 切换全屏 | `F` | `F` 或 `F11` |
 | 打开设置 | `⌘,` | `Ctrl+,` |
-| 管理音乐来源（预览） | `⌘⇧S` | `Ctrl+Shift+S` |
-| 主题与搭配（预览） | `⌘⇧T` | `Ctrl+Shift+T` |
-| 恢复默认外观（预览） | `⌘⇧0` | `Ctrl+Shift+0` |
+| 管理音乐来源 | `⌘⇧S` | `Ctrl+Shift+S` |
+| 主题与搭配 | `⌘⇧T` | `Ctrl+Shift+T` |
+| 恢复默认外观 | `⌘⇧0` | `Ctrl+Shift+0` |
 | 关闭当前窗口 | `⌘W` | Windows 用 `Alt+F4`，Linux 用系统窗口按钮 |
 | 最小化、隐藏应用 | `⌘M` / `⌘H` | 用系统窗口按钮最小化 |
 | 退出应用 | `⌘Q` | 关闭主窗或迷你播放器。Linux 还可按 `Ctrl+Q` |
