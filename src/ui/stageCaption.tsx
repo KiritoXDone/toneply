@@ -10,18 +10,21 @@ const buttonWidth = 46;
 export const captionWidth = buttonWidth * 3;
 export const controlsFadeMs = 180;
 
-function CaptionButton(props: { action: WindowControl; label: string; restore?: boolean; live: boolean }) {
-  return <View testID={props.live ? "stage-" + props.action : undefined}
+function CaptionButton(props: { action: WindowControl; label: string; restore?: boolean; live: boolean; darkInk?: boolean }) {
+  const closeHover = signal(false);
+  return <View testID={props.live ? (props.darkInk === undefined ? "stage-" : "theme-window-") + props.action : undefined}
     desktop={props.live ? { windowControl: props.action } : { windowDrag: false }}
     role="button" accessible={props.live} accessibilityLabel={props.label}
-    class={hoverFill(props.action === "close" ? "#C42B1C" : "#FFFFFF18")}
+    onMouseEnter={() => closeHover.set(props.action === "close")}
+    onMouseLeave={() => closeHover.set(false)}
+    class={hoverFill(props.action === "close" ? "#C42B1C" : props.darkInk ? "#00000014" : "#FFFFFF18")}
     style={{ ...center, width: buttonWidth, height: mainCaptionHeight }}>
     <Canvas style={{ width: 12, height: 12, pointerEvents: "none" }} draw={ctx => {
       const scale = pixelRatio();
       const snap = (v: number) => (Math.floor(v * scale) + 0.5) / scale;
       const a = snap(1), b = a + 10 - 1 / scale;
       ctx.lineWidth = 1 / scale;
-      ctx.strokeStyle = "#FAF9F5";
+      ctx.strokeStyle = props.darkInk && !closeHover() ? "#141414" : "#FAF9F5";
       ctx.beginPath();
       if (props.action === "minimize") {
         ctx.moveTo(1, snap(6)); ctx.lineTo(11, snap(6));
@@ -38,6 +41,22 @@ function CaptionButton(props: { action: WindowControl; label: string; restore?: 
       ctx.stroke();
     }} />
   </View>;
+}
+
+// Ordinary themed headers never inherit the stage's auto-hide or wake delay.
+export function ThemeCaption(props: { tone: "light" | "dark" | "unknown" }) {
+  const win = currentWindow();
+  const maximized = () => win.state()?.mode === "maximized";
+  const ink = () => props.tone === "light";
+  return <If when={win.state()?.mode !== "fullScreen"}>
+    <View testID={"theme-caption-" + props.tone}
+      style={{ ...row, position: "absolute", right: 0, top: 0, width: captionWidth, height: mainCaptionHeight,
+        zIndex: 50, backgroundColor: props.tone === "unknown" ? "#00000099" : "transparent" }}>
+      <CaptionButton action="minimize" label="最小化" live darkInk={ink()} />
+      <CaptionButton action="maximize" label={maximized() ? "还原" : "最大化"} restore={maximized()} live darkInk={ink()} />
+      <CaptionButton action="close" label="关闭" live darkInk={ink()} />
+    </View>
+  </If>;
 }
 
 export function StageCaption(props: { duration: number }) {

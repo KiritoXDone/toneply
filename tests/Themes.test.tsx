@@ -3,6 +3,8 @@ import { decodeState, encodeState, initialState } from "../src/library";
 import { firstPlay } from "../src/media";
 import { replace } from "../src/queue";
 import { freshMix, readCollection } from "../src/themes/mix";
+import { headerTone } from "../src/themes/caption";
+import type { Element } from "../templates/theme/sdk";
 
 const key = "toneply.themes.v1";
 async function load(os: "macos" | "windows", extra: Record<string, string> = {}) {
@@ -70,6 +72,107 @@ for (const os of ["macos", "windows"] as const) {
     expect(saved.position >= 15.75).toBe(true);
   });
 }
+
+test("caption contrast follows the first header, slot or opaque shell backing", () => {
+  const header = (backgroundColor: string): Element => ({
+    kind: "view",
+    props: { dragWindow: true, style: { backgroundColor } },
+    children: [],
+  });
+  const tone = (fill: string) =>
+    headerTone({
+      kind: "view",
+      props: { style: { backgroundColor: "#fcfcfa" } },
+      children: [header(fill)],
+    });
+  expect(tone("#0C2024")).toBe("dark");
+  expect(tone("#333f")).toBe("dark");
+  expect(tone("#EEE")).toBe("light");
+  expect(tone("transparent")).toBe("light");
+  expect(tone("#00000040")).toBe("unknown");
+  expect(headerTone({ kind: "slot", props: { name: "player" }, children: [] })).toBe("player");
+});
+
+test("Windows themed caption stays visible across playback and yields to trusted surfaces", async () => {
+  const mix = freshMix("tape");
+  mix.options.tape = { caseColor: "carbon" };
+  const app = await load("windows", {
+    [key]: JSON.stringify({ format: "toneply.wardrobe.v1", current: mix, saved: [], starting: false }),
+  });
+  const buttons = ["id:theme-window-minimize", "id:theme-window-maximize", "id:theme-window-close"];
+  const visible = () => {
+    expect(app.layout("id:theme-caption-dark")?.clipped).toBe(false);
+    expect(buttons.map((id) => app.accessibility(id)?.label)).toEqual(["最小化", "最大化", "关闭"]);
+    buttons.forEach((id, i) =>
+      expect(app.layout(id)).toMatchObject({
+        x: 760 - 138 + 46 * i,
+        y: 0,
+        width: 46,
+        height: 48,
+        hidden: false,
+        clipped: false,
+      })
+    );
+  };
+  const system = () => buttons.forEach((id) => expect(app.layout(id)).toBe(null));
+  visible();
+  await app.setColorScheme("dark");
+  system();
+  await app.setColorScheme("light");
+  visible();
+  await app.keyboard.press("mod+,");
+  system();
+  await app.keyboard.press("alt+left");
+  visible();
+  await app.keyboard.press("mod+l");
+  await app.clock!.fastForward(5000);
+  visible();
+  await app.keyboard.press("f");
+  system();
+  await app.keyboard.press("f");
+  visible();
+  await app.keyboard.press("mod+shift+t");
+  expect(app.layout("id:theme-close")?.clipped).toBe(false);
+  system();
+  await app.keyboard.press("mod+shift+0");
+  system();
+  await app.quitRequest();
+});
+
+test("Windows dark mode uses dark controls on a light deck and leaves macOS unchanged", async () => {
+  for (const os of ["windows", "macos"] as const) {
+    const app = await load(os, {
+      [key]: JSON.stringify({
+        format: "toneply.wardrobe.v1",
+        current: freshMix("tape"),
+        saved: [],
+        starting: false,
+      }),
+    });
+    expect(app.layout("id:theme-window-close")).toBe(null);
+    await app.setColorScheme("dark");
+    expect(app.layout("id:theme-caption-light") !== null).toBe(os === "windows");
+    await app.keyboard.press("mod+shift+0");
+    expect(app.layout("id:theme-window-close")).toBe(null);
+    await app.quitRequest();
+  }
+});
+
+test("a deck forwarding to the native stage reserves one set of window controls", async () => {
+  const mix = freshMix("tape");
+  mix.regions.player = "needle";
+  const app = await load("windows", {
+    [key]: JSON.stringify({ format: "toneply.wardrobe.v1", current: mix, saved: [], starting: false }),
+  });
+  await app.keyboard.press("mod+l");
+  expect(app.layout("id:stage-close")?.clipped).toBe(false);
+  expect(app.layout("id:theme-window-close")).toBe(null);
+  const options = app.layout("id:options")!;
+  expect(options.x + options.width <= 760 - 138).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.layout("id:stage-close")).toBe(null);
+  await app.quitRequest();
+});
 
 test("partial tape controls, mini and desktop lyrics coexist with the default shell", async () => {
   const mix = freshMix();

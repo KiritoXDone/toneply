@@ -33,6 +33,7 @@ import type { ThemeManifest, ThemeSlot } from "./catalog";
 import { draw, style, Meter } from "./paint";
 import { dispatch, project } from "./screen";
 import { validateAction, validateTree } from "./validate";
+import { headerTone } from "./caption";
 
 type SlotProps = { name: ThemeSlot; full?: boolean; themeId?: string; onClose?: () => void };
 type Scope = {
@@ -367,6 +368,17 @@ function Mounted(props: SlotProps & { manifest: ThemeManifest }) {
   const { instance, release } = themes.pool.acquire(manifest);
   const { active, current } = project(app, instance, name, () => !!props.full);
   const output = signal<Element | undefined>();
+  if (windows && (name === "shell" || name === "player")) {
+    const header = themes.headers[name];
+    const tone = computed(() => {
+      const root = output();
+      return root && headerTone(root);
+    });
+    header.set(tone);
+    cleanup(() => {
+      if (untracked(header) === tone) header.set(undefined);
+    });
+  }
   const local = instance.local;
   let alive = true,
     failed = false,

@@ -204,6 +204,7 @@ export default theme;
 `view` 和 `scroll` 接收子节点。`text` 接收文字或数字，也支持上面的 `runs`。其他标签为叶节点。可以把界面拆成多个纯函数，返回值必须是一个根节点。所有属性都要能转成 JSON。
 
 - `view` 支持 `press`、`hold`、`gesture`、`disabled`、`selected`。只有 `shell`、`player` 和 `mini` 中的 `view` 可用 `dragWindow` 声明可拖动区域。
+- Windows 会为右上角三个窗口按钮保留宽 138、高 48 的区域。请用 `safeArea.right` 留出空位，把标题栏放在纵向布局的开头，并在 `dragWindow` 上设置不透明的 `backgroundColor`。宿主会根据该底色选择按钮前景，无法判断时会加深按钮背景。窗口操作和贴靠布局由系统处理。
 - `cover` 显示当前曲目封面，`size` 为 1 到 1024，可选 `radius`。`icon` 使用[内置图标名](../src/ui/glyphs.ts)，可指定 `color` 和 1 到 256 的 `size`。
 - `key` 帮助宿主保留组件身份，同级不能重名。用小写字母或数字开头，其后可加连字符，最长 64 个字符。避免使用随时间变化的键。
 - `style` 是单个对象。布局可用 Flex、尺寸、内外边距、定位、边框和圆角。尺寸为 0 到 4096 或 0% 到 100%，位置偏移可为负。`material` 可用 `flat`、`paper`、`glass`、`raised`、`inset`。颜色限 `transparent` 或 `#` 后接 3、4、6、8 位十六进制数。

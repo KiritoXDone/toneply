@@ -6,7 +6,8 @@ import { mainCaptionHeight, windows } from "./desktopPlatform";
 import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
-import { accentPalette, colors, c } from "./ui/kit";
+import { accentPalette, colors, c, isDark } from "./ui/kit";
+import { ThemeCaption } from "./ui/stageCaption";
 import { compactPane, measureFrame } from "./ui/frame";
 import { CompactSidebar } from "./ui/windowsNavigation";
 import { PluginConfirmation, WindowsSettings } from "./ui/settings";
@@ -28,7 +29,7 @@ function TrustedSettings() {
   </>;
 }
 
-function Main(props: { themesReady: boolean }) {
+function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unknown" }) {
   const app = useApp();
   const keyUp = windowKeys(app);
   return (
@@ -44,6 +45,7 @@ function Main(props: { themesReady: boolean }) {
         <Feedback />
         <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
         <If when={app.themes.panel()}><ThemeStudio /></If>
+        <If when={props.caption}><ThemeCaption tone={props.caption!} /></If>
       </If>
       <If when={windows && app.pluginPrompt()}><PluginConfirmation /></If>
     </View>
@@ -60,6 +62,7 @@ export function Shell(props: { app: Toneply }) {
   observeMeters(app);
   const palette = computed(() => accentPalette(app.themes.active().accent));
   const themesReady = signal(false);
+  const caption = computed(() => windows ? app.themes.captionOverride(isDark()) : undefined);
   void app.themes.start().then(() => themesReady.set(true));
   const closeMini = () => windows ? void quit() : app.mini.set(false);
   function mainChange({ open }: { open: boolean }) {
@@ -75,9 +78,9 @@ export function Shell(props: { app: Toneply }) {
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
         title="Toneply" titleBar={{ style: "hidden", height: mainCaptionHeight,
-          controls: windows && app.themes.customCaption() ? "app" : "system" }}
+          controls: windows && (app.themes.customCaption() || caption()) ? "app" : "system" }}
         defaultSize={{ width: 1230, height: 798 }} minSize={windows ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
-        <Main themesReady={themesReady()} />
+        <Main themesReady={themesReady()} caption={caption()} />
       </Window>
       <OtherWindows onCloseMini={closeMini} mini={<Slot name="mini" onClose={closeMini} />}
         floating={<Slot name="desktopLyrics" />} />

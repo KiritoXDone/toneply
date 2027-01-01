@@ -16,13 +16,13 @@ import {
   isHex,
   readCollection,
   share,
-  supplier,
   type Area,
   type Mix,
   type SavedMix,
 } from "./mix";
 import { ThemePool } from "./pool";
 import type { AudioFrame } from "./visualizer";
+import type { HeaderTone } from "./caption";
 
 type Tab = "appearance" | "regions" | "mixes" | "store";
 type Confirmation = { title: string; detail: string; label: string; approve(): void };
@@ -53,12 +53,26 @@ export class ThemeManager {
   readonly busy = signal(false);
   readonly pool: ThemePool;
   readonly shortcuts = new Map<string, Set<(input: Input) => void>>();
+  readonly headers = {
+    shell: signal<() => HeaderTone | undefined>(),
+    player: signal<() => HeaderTone | undefined>(),
+  };
+  // The host retains all native hit targets. Themes contribute color only.
+  captionOverride(dark: boolean) {
+    if (this.panel() || this.host.settings() || this.host.pluginPrompt() || this.customCaption()) return;
+    const shell = this.headers.shell()?.();
+    const tone = shell === "player" ? this.headers.player()?.() : shell;
+    if (!tone || tone === "player" || tone === "stage" || tone === (dark ? "dark" : "light")) return;
+    return tone;
+  }
   customCaption() {
     return (
       !this.panel() &&
+      !this.host.settings() &&
+      !this.host.pluginPrompt() &&
       this.host.immersive() &&
-      supplier(this.active(), "shell", this.installed()).id === "needle" &&
-      supplier(this.active(), "player", this.installed()).id === "needle"
+      this.headers.shell()?.() === "player" &&
+      this.headers.player()?.() === "stage"
     );
   }
   readonly lyricConsumers = signal(0);
