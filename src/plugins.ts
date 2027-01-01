@@ -98,7 +98,9 @@ export class Plugins {
     online: key => this.online(key),
     settingsOpen: key => this.active()?.key === key && this.online(key) && this.services.settings(),
     changed: (key, expired) => {
-      if (this.online(key)) this.services.changed(!!expired, key);
+      if (!this.online(key)) return;
+      this.session(key)?.accountChanged();
+      this.services.changed(!!expired, key);
     },
     services: key => {
       const session = this.session(key);

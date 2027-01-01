@@ -20,12 +20,13 @@ export class SourceSession {
   readonly policy = signal<SourcePolicy>({ build: 0, grants: [] });
   readonly enabled = signal(false);
   private writes = new AbortController();
+  private accountVersion = 0;
   private stopped = true;
   private released = false;
 
   constructor(readonly source: MusicSource, readonly runtime: SourceRuntime, readonly digest?: string) {
     runtime.pause();
-    runtime.onReset(() => this.profile.set(undefined));
+    runtime.onReset(() => this.accountChanged());
   }
   get key() { return this.source.key; }
   get portable() { return !!this.digest; }
@@ -37,6 +38,10 @@ export class SourceSession {
       grants: valid ? record.grants.filter(k => requestedGrants.includes(k)) : [],
       quality: valid ? this.source.qualities?.find(q => q.id === record.quality)?.id : undefined });
     this.refreshAccess();
+  }
+  accountChanged() {
+    this.accountVersion++;
+    this.profile.set(undefined);
   }
   connected() {
     try { return !!this.profile() || !!this.source.account?.connected(); }
@@ -122,12 +127,14 @@ export class SourceSession {
     const params = input as Record<string, unknown>;
     const trackId = op === "like" || op === "likeEpisode" ? params.id : params.trackId;
     if (trackId !== undefined && trackSource({ id: trackId } as Track) !== this.key) throw new SourceError("unmatched");
+    const accountVersion = this.accountVersion;
     const data = await this.invoke(signal, async task => {
       const raw = await action(input, task);
       return sourceResult(this.key, op, raw);
     }, !!grant);
+    if (op === "profile" && accountVersion !== this.accountVersion) throw new SourceError("interrupted");
+    if (op === "signOut" || op === "signIn") this.accountChanged();
     if (op === "profile" || op === "signIn") this.profile.set((data ?? undefined) as SourceProfile | undefined);
-    if (op === "signOut") this.profile.set(undefined);
     return data;
   }
 

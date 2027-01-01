@@ -982,3 +982,30 @@ test("disabling one source discards its late search and instant play while keepi
   expect(browse.error()).toBe("");
   expect(b.calls).toContain("account");
 });
+
+test("account changes clear the previous profile and prevent late reads from restoring it", async () => {
+  const a = provider("alpha");
+  const b = provider("beta");
+  let finish!: (value: { name: string }) => void;
+  const next = new Promise<{ name: string }>(done => { finish = done; });
+  let reads = 0;
+  const { plugins, runtime } = fixture({ ...a.source, actions: {
+    async profile() { return ++reads === 1 ? { name: "first" } : next; },
+  } }, b.source);
+  await plugins.start("alpha");
+  const session = plugins.session("alpha")!;
+  const other = plugins.session("beta")!;
+  other.profile.set({ name: "other" });
+  const read = () => session.run("profile", {}, new AbortController().signal, false);
+  await read();
+  expect(session.profile()?.name).toBe("first");
+  const pending = read();
+  runtime.host.changed("alpha", true);
+  const after = session.profile();
+  finish({ name: "old" });
+  await issue(pending, "interrupted");
+  expect(after).toBeUndefined();
+  expect(session.profile()).toBeUndefined();
+  expect(other.profile()?.name).toBe("other");
+  plugins.dispose();
+});
