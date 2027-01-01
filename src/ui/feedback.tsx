@@ -1,4 +1,5 @@
 import { computed, signal, Text, View } from "nsh";
+import { trackSource } from "../media";
 import { useApp } from "../store";
 import { c, center, Icon, IconButton, Pill, row, spread } from "./kit";
 
@@ -12,6 +13,7 @@ export function Feedback() {
     if (dismiss() === id) return { message: "" };
     return { id, message: p.problem() || app.diskError(), audio: !!p.problem() };
   });
+  const key = () => p.track() && trackSource(p.track()!);
   const missing = () => p.isCloud() && (p.issue() === "missing" || !p.track() || !app.plugins.accepts(p.track()!));
   const catalog = () => p.issue() === "catalog" || (!!p.track() && app.plugins.browseOnly(p.track()!));
   const offline = () => p.isCloud() && !missing() && !app.online();
@@ -20,8 +22,8 @@ export function Feedback() {
     return track && !missing() && app.online() && app.plugins.canOpenTrack(track) ? track : undefined;
   };
   const needsSetup = () => p.isCloud() && (missing() || offline() || (!catalog() && (
-    (!!app.plugins.active()?.account && !app.music.connected()) || p.issue() === "signIn" ||
-    p.issue() === "expired" || (p.issue() === "denied" && app.music.status() === "guest"))));
+    (!!app.plugins.forKey(key())?.account && !app.music.connected(key())) || p.issue() === "signIn" ||
+    p.issue() === "expired" || (p.issue() === "denied" && app.music.status(key()) === "guest"))));
   const skipFirst = () => !needsSetup() && p.isCloud() && p.queue().entries.length > 1;
   return <>
     <If when={state().message && !app.pluginPrompt()}>
@@ -51,11 +53,14 @@ export function Feedback() {
               </If>
             }>
               <Pill text={missing() ? "管理来源" : offline() ? "开启联网" :
-                app.music.connected() ? "去扫码登录" : "连接" + app.plugins.name()}
+                app.music.connected(key()) ? "去扫码登录" : "连接" + app.plugins.name(key())}
                 id="connect-source" height={29} font={12} primary onPress={() => {
                   dismiss.set("");
                   if (offline()) app.change({ online: true });
-                  app.go({ page: "settings" });
+                  if (key() && app.plugins.forKey(key())?.settings) {
+                    app.chooseSource(key()!);
+                    app.go({ page: "settings" });
+                  } else app.sources.open(key());
                 }} />
             </If>
             <If when={!skipFirst() && p.queue().entries.length > 1}>

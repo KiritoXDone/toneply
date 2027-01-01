@@ -25,7 +25,8 @@ def main(work):
     data = home / "Library/Application Support" / app_id
     for path in [work / "keys", work / "tmp", data, project / PLUGIN, project / "src", project / "tests"]:
         path.mkdir(parents=True, mode=0o700)
-    env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(work / "tmp"),
+    env = dict(PATH="/usr/bin:/bin:/usr/sbin:/sbin", LANG="en_US.UTF-8",
+               HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(work / "tmp"),
                CARGO_HOME=str(work / "cargo"), CARGO_TARGET_DIR=str(work / "target"),
                CARGO_NET_OFFLINE="true", NSH_TSC=str(tsc))
 
@@ -50,8 +51,9 @@ def main(work):
     plugin = json.loads((project / PLUGIN / "nsh.json").read_text(encoding="utf-8"))
     plugin_id = plugin["id"]
     if (plugin_id != "io.github.kiritoxdone.toneply.example" or plugin.get("entry") != "Plugin.tsx"
+            or plugin.get("version") != "0.1.0" or plugin.get("build") != 2
             or plugin.get("capabilities") != {}):
-        raise SystemExit("Expected the standalone example with no extension permissions.")
+        raise SystemExit("Expected the standalone sources example, build 2 with no extension permissions.")
 
     def signer(label):
         directory = work / "keys" / label

@@ -1,6 +1,7 @@
 import { platform, signal, type AudioPlayer, type AudioPlayerState, type AudioBuffering,
   type AudioErrorInfo, type AudioLoad, type AudioProgress } from "nsh";
 import { expect, test } from "nsh/test";
+import demoAudio from "../assets/FirstPlay/tide.mp3";
 import { SourceError, notices, type Excerpt, type Stream } from "./audioSource";
 import { LyricDocument } from "./lyrics";
 import { firstPlay, type Track } from "./media";
@@ -74,7 +75,9 @@ class FakeAudioPlayer implements AudioPlayer {
 // work use this clock, so no test depends on OS scheduling or wall time.
 function manualClock() {
   const saved = { performance, setTimeout, clearTimeout };
+  const dateNow = Date.now;
   let now = 0, serial = 0;
+  Date.now = () => 1_800_000_000_000 + now;
   const timers = new Map<number, { due: number; fire(): void }>();
   globalThis.performance = { now: () => now };
   globalThis.setTimeout = (fn, delay = 0, ...args) => {
@@ -94,19 +97,20 @@ function manualClock() {
       }
       throw Error("runaway playback timer");
     },
-    restore() { Object.assign(globalThis, saved); },
+    restore() { Date.now = dateNow; Object.assign(globalThis, saved); },
   };
 }
 
-type Request<T> = ReturnType<typeof pending<T>> & { track: Track; signal: AbortSignal };
+type Request<T> = ReturnType<typeof pending<T>> & { track: Track; signal: AbortSignal; quality?: string };
 type Attachment = { url: string; release(): void };
 function session(advance: (ms: number) => void) {
   const streams: Request<Stream>[] = [], lyrics: Request<LyricDocument | undefined>[] = [];
   const opens: ReturnType<typeof pending<Attachment>>[] = [], heard: string[] = [];
   const players: FakeAudioPlayer[] = [], offset = signal(0);
+  const qualities = new Map<string, string>();
   const controls = { online: true, gain: 0.4, commands: 0, cancelled: 0, commits: 0, outside: 0 };
-  function ask<T>(requests: Request<T>[], track: Track, signal: AbortSignal) {
-    const request = { ...pending<T>(), track, signal };
+  function ask<T>(requests: Request<T>[], track: Track, signal: AbortSignal, quality?: string) {
+    const request = { ...pending<T>(), track, signal, quality };
     requests.push(request);
     return request.promise;
   }
@@ -115,7 +119,8 @@ function session(advance: (ms: number) => void) {
     cancelOpen: () => { controls.cancelled++; },
     lyrics: async () => undefined,
     loadCloudLyrics: (t, s) => ask(lyrics, t, s),
-    resolve: (t, s) => ask(streams, t, s),
+    quality: t => qualities.get(t.id),
+    resolve: (t, s, q) => ask(streams, t, s, q),
     makePlayer: (url, volume) => {
       const player = new FakeAudioPlayer(url, volume);
       players.push(player);
@@ -128,9 +133,9 @@ function session(advance: (ms: number) => void) {
   });
   // Opening the lyric view before choosing a fixture must never load the demo.
   p.restore(blankQueue(), 0);
-  async function resolve(preview?: Excerpt) {
+  async function resolve(preview?: Excerpt, info?: Partial<Stream>) {
     const index = streams.length - 1;
-    streams[index].resolve({ url: "fixture:" + index, preview });
+    streams[index].resolve({ url: "fixture:" + index, preview, ...info });
     await flush();
     return players.at(-1)!;
   }
@@ -141,7 +146,7 @@ function session(advance: (ms: number) => void) {
     await flush();
     return player;
   }
-  return { p, players, streams, lyrics, opens, controls, heard, offset, advance, start, resolve };
+  return { p, players, streams, lyrics, opens, qualities, controls, heard, offset, advance, start, resolve };
 }
 
 function scenario(name: string, body: (h: ReturnType<typeof session>) => Promise<void>) {
@@ -1003,4 +1008,332 @@ scenario("a failed forward seek lets the native stream clock take over after the
   expect(p.position()).toBe(5);
   a.tick(5.25);
   expect([p.position(), p.phase(), h.streams.length]).toEqual([5.25, "playing", 1]);
+});
+
+scenario("only the exact sample identifier maps to the bundled original and keeps its queue identity", async h => {
+  const { p, streams, players, heard } = h;
+  const sample = { ...firstPlay, id: "sampler:1" };
+  p.start([sample, opaque]);
+  const a = await h.resolve(undefined, { url: "toneply:sample" });
+  expect(a.url).toBe(demoAudio);
+  a.load(firstPlay.duration);
+  a.tick(.25);
+  a.end();
+  expect([heard, streams[1].track.id]).toEqual([[sample.id], opaque.id]);
+  streams[1].resolve({ url: "toneply:sample/other" });
+  await flush();
+  expect([p.issue(), players.length]).toEqual(["format", 1]);
+});
+
+scenario("stream facts are a bounded copy of the delivered rendition with no transport or unexpected fields", async h => {
+  const { p, streams, qualities } = h;
+  qualities.set(opaque.id, "studio");
+  p.start([opaque]);
+  expect(streams[0].quality).toBe("studio");
+  const facts = { quality: "lossless", format: "FLAC", sampleRate: 96000, bitDepth: 24,
+    bitrate: 2304000, expiresAt: Date.now() + 60000, live: false };
+  const preview = { start: 20, end: 30, extra: "hidden" };
+  const response = { ...facts, url: "fixture:secret", preview, authorization: "hidden" };
+  streams[0].resolve(response);
+  await flush();
+  response.format = "changed";
+  preview.start = 0;
+  expect(p.streamInfo()).toEqual(facts);
+  expect(p.excerpt()).toEqual({ start: 20, end: 30 });
+  expect(Object.isFrozen(p.streamInfo())).toBe(true);
+  p.start([opaque]);
+  expect(p.streamInfo()).toBeUndefined();
+  await h.resolve(undefined, { quality: "x?token=hidden", format: "https://example.invalid", bitrate: NaN,
+    sampleRate: 48000, bitDepth: -1 });
+  expect(p.streamInfo()).toEqual({ sampleRate: 48000 });
+  p.disconnect();
+  expect(p.streamInfo()).toBeUndefined();
+  p.play();
+  streams.at(-1)!.resolve({ get url(): never { throw Error("private diagnostic"); } });
+  await flush();
+  expect([p.issue(), p.problem(), p.streamInfo()]).toEqual(["format", notices.format, undefined]);
+});
+
+scenario("switching quality supersedes stale requests and retains the position, lyrics and history", async h => {
+  const { p, streams, players, heard, qualities } = h;
+  const other = { ...track(1), id: "other:1" };
+  qualities.set(other.id, "voice");
+  const a = await h.start([opaque, other]);
+  p.visibility(true, true);
+  p.useLyrics(lines());
+  a.tick(4);
+  p.toggleLoop();
+  const serial = p.serial();
+  p.changeQuality("bad/id");
+  expect(streams.length).toBe(1);
+  p.changeQuality("high");
+  p.changeQuality("lossless");
+  p.changeQuality("lossless");
+  expect(streams.map(s => s.quality)).toEqual([undefined, "high", "lossless"]);
+  expect([a.disposals, streams[1].signal.aborted, p.synced(), p.position()]).toEqual([1, true, false, 4]);
+  streams[1].resolve({ url: "fixture:stale" });
+  a.end();
+  const b = await h.resolve(undefined, { quality: "lossless" });
+  b.load();
+  await flush();
+  expect([b.seeks, p.line(), p.loop(), p.serial(), players.length]).toEqual([[4], 1, { start: 3.3, end: 7.12 }, serial, 2]);
+  h.advance(250);
+  b.tick(4.25);
+  p.toggleLoop();
+  p.changeQuality();
+  expect(streams[3].quality).toBeUndefined();
+  const c = await h.resolve();
+  c.load();
+  h.advance(900);
+  c.end();
+  expect([streams[4].track.id, streams[4].quality, heard]).toEqual([other.id, "voice", [opaque.id]]);
+});
+
+scenario("quality changes on restored and paused tracks stay silent, and a rejected switch never downgrades", async h => {
+  const { p, streams, players, heard } = h;
+  p.restore(replace(blankQueue(), [opaque]), 12);
+  p.changeQuality("normal");
+  expect([streams.length, p.position(), p.phase()]).toEqual([0, 12, "paused"]);
+  p.play();
+  const a = await h.resolve();
+  a.load();
+  h.advance(300);
+  a.tick(12.3);
+  p.pause();
+  p.changeQuality("studio");
+  expect([streams.length, a.disposals, p.position(), p.intended()]).toEqual([1, 1, 12.3, false]);
+  p.play();
+  streams[1].reject(new SourceError("denied"));
+  await flush();
+  expect([p.issue(), p.position(), players.length, streams.length]).toEqual(["denied", 12.3, 1, 2]);
+  p.retry();
+  const b = await h.resolve();
+  b.load();
+  expect([b.seeks, heard, streams.map(s => s.quality)]).toEqual([[12.3], [opaque.id], ["normal", "studio", "studio"]]);
+});
+
+scenario("a timed URL renews only while playing and preserves quality, cursor and network retry", async h => {
+  const { p, streams, heard, qualities, advance } = h;
+  qualities.set(opaque.id, "lossless");
+  p.start([opaque]);
+  const a = await h.resolve(undefined, { expiresAt: Date.now() + 1000 });
+  a.load();
+  a.tick(11);
+  advance(999);
+  expect(streams.length).toBe(1);
+  advance(1);
+  expect([a.disposals, p.position(), streams[1].quality]).toEqual([1, 11, "lossless"]);
+  const b = await h.resolve(undefined, { expiresAt: Date.now() + 1000 });
+  b.load();
+  advance(250);
+  b.tick(11.25);
+  advance(750);
+  const c = await h.resolve();
+  c.load();
+  c.error();
+  expect([b.seeks, c.seeks, streams.length, heard]).toEqual([[11], [11.25], 4, [opaque.id]]);
+  const d = await h.resolve(undefined, { expiresAt: Date.now() + 1000 });
+  d.load();
+  p.pause();
+  advance(1000);
+  expect([streams.length, d.disposals, p.position(), p.phase()]).toEqual([4, 1, 11.25, "paused"]);
+  p.play();
+  expect([streams.length, streams[4].quality]).toEqual([5, "lossless"]);
+});
+
+scenario("expired URL loops, stalled resolution and stale expiry callbacks are bounded", async h => {
+  const { p, streams, players, advance } = h;
+  p.start([opaque]);
+  await h.resolve(undefined, { expiresAt: Date.now() - 10 });
+  await h.resolve(undefined, { expiresAt: Date.now() });
+  expect([streams.length, players.length, p.issue()]).toEqual([2, 0, "interrupted"]);
+  p.retry();
+  advance(15000);
+  expect([streams[2].signal.aborted, p.issue(), p.intended()]).toEqual([true, "network", false]);
+  streams[2].resolve({ url: "fixture:late" });
+  p.start([opaque, track(2)]);
+  await h.resolve(undefined, { expiresAt: Date.now() + 400 });
+  p.next();
+  const b = await h.resolve();
+  b.load();
+  advance(500);
+  expect([streams.length, players.length, b.disposals, p.track()?.id]).toEqual([5, 2, 0, "netease:2"]);
+});
+
+scenario("live streams accept NSH's indefinite duration without enabling song seek, loops or cue clocks", async h => {
+  const { p, players, heard } = h;
+  p.start([opaque, track(2)]);
+  const a = await h.resolve(undefined, { live: true });
+  a.load(Infinity);
+  p.visibility(true, true);
+  p.useLyrics(lines());
+  a.tick(4);
+  p.seek(10);
+  p.toggleLoop();
+  expect([p.duration(), p.position(), p.synced(), p.seekable(), p.line(), p.loop()]).toEqual([0, 4, false, false, -1, undefined]);
+  expect([a.seeks, p.playing(), heard]).toEqual([[], true, [opaque.id]]);
+  a.end();
+  expect([p.track()?.id, p.streamInfo(), p.duration()]).toEqual(["netease:2", undefined, 70]);
+  await h.resolve({ start: 0, end: 5 }, { live: true });
+  expect([players.length, p.issue()]).toEqual([1, "format"]);
+});
+
+scenario("a source revocation only invalidates its own requests and audio across a mixed queue", async h => {
+  const { p, streams, lyrics, heard } = h;
+  const other = { ...opaque, id: "other-open:abc/3+=" };
+  p.visibility(true, true);
+  p.start([opaque, other, local]);
+  p.disconnect(true, "other");
+  expect([streams[0].signal.aborted, lyrics[0].signal.aborted]).toEqual([false, false]);
+  const a = await h.resolve();
+  a.load();
+  a.tick(1.2);
+  a.end();
+  expect([p.track()?.id, lyrics[0].signal.aborted]).toEqual([other.id, true]);
+  const b = await h.resolve(undefined, { quality: "voice" });
+  lyrics[0].resolve(lines());
+  lyrics[1].resolve(new LyricDocument("[00:01]乙"));
+  b.load();
+  await flush();
+  b.tick(2);
+  p.disconnect(true, "netease");
+  expect([b.disposals, p.playing(), p.lyricSource(), p.doc()?.lines[0].text]).toEqual([0, true, "other", "乙"]);
+  p.disconnect(true, "other");
+  expect([b.disposals, p.issue(), p.doc(), p.streamInfo()]).toEqual([1, "expired", undefined, undefined]);
+  p.next();
+  const c = await openLocal(h);
+  c.tick(1);
+  p.changeQuality("studio");
+  p.disconnect(true, "other");
+  expect([c.disposals, streams.length, heard]).toEqual([0, 2, [opaque.id, other.id, local.id]]);
+});
+
+scenario("manual word-timed lyrics replace only the active track and can be revoked independently", async h => {
+  const { p, lyrics, streams } = h;
+  p.visibility(true, true);
+  const a = await h.start([opaque], { start: 10, end: 20 });
+  a.tick(1.5);
+  const doc = new LyricDocument("[11000,1000](11000,400,0)甲(11400,600,0)乙", "[00:11]示例");
+  expect(p.replaceLyrics(track(1).id, doc, "subtitles")).toBe(false);
+  expect(p.replaceLyrics(opaque.id, new LyricDocument(""), "subtitles")).toBe(false);
+  expect(lyrics[0].signal.aborted).toBe(false);
+  expect(p.replaceLyrics(opaque.id, doc, "subtitles")).toBe(true);
+  expect(lyrics[0].signal.aborted).toBe(true);
+  lyrics[0].resolve(lines());
+  await flush();
+  expect([p.lyricSource(), p.doc()?.lines[0].translation, p.line(), p.word(), p.position()])
+    .toEqual(["subtitles", "示例", 0, 1, 1.5]);
+  p.disconnect(true, "subtitles");
+  expect([p.doc(), p.line(), p.word(), p.lyricSource()]).toEqual([undefined, -1, -1, undefined]);
+  expect([a.disposals, a.seeks, streams.length, p.position(), p.playing()]).toEqual([0, [], 1, 1.5, true]);
+});
+
+scenario("going offline removes independently fetched lyrics without interrupting local playback", async h => {
+  const { p, controls } = h;
+  p.start([local]);
+  const a = await openLocal(h);
+  a.tick(4);
+  expect(p.replaceLyrics(local.id, lines(), "subtitles")).toBe(true);
+  controls.online = false;
+  p.connectionChanged();
+  expect([p.doc(), p.position(), p.playing(), a.disposals]).toEqual([undefined, 4, true, 0]);
+  expect(p.replaceLyrics(local.id, lines(), "subtitles")).toBe(false);
+});
+
+scenario("repeated matches restore the current local import even offline and never revive an older import", async h => {
+  const { p, controls } = h;
+  p.start([local]);
+  const a = await openLocal(h);
+  a.tick(4);
+  p.useLyrics(lines());
+  expect(p.canUndoLyrics()).toBe(false);
+  p.replaceLyrics(local.id, lines(), "first");
+  expect(p.canUndoLyrics()).toBe(true);
+  const imported = new LyricDocument("[00:01]新导入");
+  p.useLyrics(imported);
+  expect(p.canUndoLyrics()).toBe(false);
+  p.replaceLyrics(local.id, lines(), "first");
+  p.replaceLyrics(local.id, lines(), "second");
+  p.disconnect(false, "first");
+  expect(p.lyricSource()).toBe("second");
+  controls.online = false;
+  p.connectionChanged();
+  expect(p.doc()).toBe(imported);
+  expect([p.canUndoLyrics(), p.lyricSource(), p.position(), a.disposals]).toEqual([false, undefined, 4, 0]);
+});
+
+scenario("undo never reacquires a revoked default or starts lyrics for a silent restored queue", async h => {
+  const { p, lyrics } = h;
+  p.restore(replace(blankQueue(), [opaque]), 12);
+  p.replaceLyrics(opaque.id, lines(), "second");
+  p.undoLyrics();
+  expect([p.doc(), p.lyricSource(), p.canUndoLyrics(), lyrics.length]).toEqual([undefined, undefined, false, 0]);
+  p.visibility(true, true);
+  await h.start([opaque]);
+  lyrics[0].resolve(lines());
+  await flush();
+  const original = p.doc();
+  expect(p.lyricSource()).toBe("netease");
+  p.replaceLyrics(opaque.id, lines(), "second");
+  p.disconnect(false, "second");
+  expect(p.doc()).toBe(original);
+  p.replaceLyrics(opaque.id, lines(), "second");
+  p.disconnect(true, "netease");
+  expect(p.lyricSource()).toBe("second");
+  p.connectionChanged();
+  p.undoLyrics();
+  expect([p.doc(), p.lyricSource(), p.canUndoLyrics(), lyrics.length]).toEqual([undefined, undefined, false, 1]);
+});
+
+scenario("an expired URL cannot restart a system-paused player or complete a delayed load", async h => {
+  const { p, streams } = h;
+  p.start([opaque]);
+  const a = await h.resolve(undefined, { expiresAt: Date.now() + 1000 });
+  a.load();
+  await flush();
+  a.tick(3);
+  a.state = "paused";
+  const now = Date.now;
+  Date.now = () => now() + 2000;
+  p.wake();
+  expect([streams.length, p.intended(), p.position(), a.disposals]).toEqual([1, false, 3, 1]);
+  p.play();
+  const b = await h.resolve(undefined, { expiresAt: Date.now() + 1000 });
+  Date.now = () => now() + 4000;
+  b.load();
+  expect([b.plays, b.disposals, streams.length]).toEqual([0, 1, 3]);
+});
+
+scenario("a preview keeps its authorized seek range and rejects a late full-length report", async h => {
+  const { p, streams } = h;
+  p.start([opaque]);
+  const a = await h.resolve({ start: 5, end: 10 });
+  a.load(5.1);
+  p.seek(7);
+  expect([a.seeks, p.duration()]).toEqual([[5], 5]);
+  a.duration = 70;
+  a.tick(5.1);
+  expect([p.issue(), a.disposals, streams.length]).toEqual(["denied", 1, 1]);
+});
+
+scenario("native play rejection and error events agree on non-retryable stream failures", async h => {
+  for (const [code, event, issue] of [
+    ["ERR_ACCESS_DENIED", "not-allowed", "denied"],
+    ["ERR_NSH_QUOTA_EXCEEDED", "quota-exceeded", "limit"],
+    ["ERR_FEATURE_UNAVAILABLE_ON_PLATFORM", "unavailable", "unavailable"],
+    ["decode", "decode", "format"],
+  ] as const) {
+    for (const rejectFirst of [true, false]) {
+      h.p.start([opaque]);
+      const a = await h.resolve();
+      const count = h.streams.length;
+      if (rejectFirst) {
+        a.waitForPlay = Promise.reject(Object.assign(Error("private diagnostic"), { code }));
+        a.load();
+        await flush();
+      }
+      a.error(event);
+      expect([h.p.issue(), h.p.problem(), h.streams.length]).toEqual([issue, notices[issue], count]);
+    }
+  }
 });

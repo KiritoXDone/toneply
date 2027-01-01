@@ -6,6 +6,7 @@ import { linux } from "../desktopPlatform";
 import { useApp } from "../store";
 import { AppMark } from "./brand";
 import { compactPane, togglePane } from "./frame";
+import { sourceCommands } from "./sourceNavigation";
 import type { Glyph } from "./glyphs";
 import { c, center, focusRing, hoverFill, Icon, IconButton, side, uiFont, width } from "./kit";
 
@@ -35,6 +36,7 @@ export function PaneToggle() {
     if (!narrow()) return togglePane();
     void app.menu([
       ...main.map(item => ({ label: item.title, onSelect: () => app.go({ page: item.page }) })),
+      !!app.plugins.list().length && { label: "来源", onSelect: () => app.sources.open() },
       app.plugins.installed() && { label: "收藏歌单", onSelect: () => app.go({ page: "saved" }) },
       { label: "歌单", submenu: playlists() },
       { type: "separator" },
@@ -66,16 +68,6 @@ export function CompactSidebar() {
   const page = computed(() => app.settings() ? "settings" : app.browse.route().page);
   const go = (route: Route) => app.go(route);
   const playlists = playlistCommands();
-  function sources() {
-    void app.menu([
-      ...plugins.list().map(({ key, name }) => ({
-        label: name, checked: plugins.active()?.key === key, disabled: plugins.busy(),
-        onSelect: () => { if (plugins.active()?.key !== key) app.chooseSource(key); },
-      })),
-      { type: "separator" },
-      { label: "管理来源…", onSelect: () => go({ page: "settings" }) },
-    ]);
-  }
   return <View testID="win-nav" style={{ width: side(), alignItems: "center", paddingBottom: 8, flexShrink: 0,
     backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
     <View desktop={linux ? undefined : { windowDrag: true }} style={{ ...center, height: 56, alignSelf: "stretch" }}>
@@ -93,8 +85,9 @@ export function CompactSidebar() {
         action={() => void app.menu(playlists())} />
     </Scroll>
     <If when={plugins.list().length}>
-      <Item id="source-menu" icon="switchSource"
-        title={"切换音乐来源，" + (plugins.active()?.name ?? "音乐来源") + (app.online() ? "" : " · 离线")} action={sources} />
+      <Item id="source-menu" icon="layers"
+        title={"切换音乐来源，浏览 · " + (plugins.active()?.name ?? "未选择") + (app.online() ? "" : " · 离线")}
+        action={() => void app.menu(sourceCommands(app))} />
     </If>
     <Item id="settings" icon="prefs" title="设置" selected={page() === "settings"} action={() => go({ page: "settings" })} />
   </View>;

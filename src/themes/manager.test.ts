@@ -20,8 +20,12 @@ function pending<T>() {
 // The store test supplies its own listings before opening the online tab.
 function fixture() {
   const notices: string[] = [];
+  let sourcePanel = false;
   const host = {
     prefs: () => ({ online: true }),
+    settings: () => false,
+    immersive: () => true,
+    sources: { visible: () => sourcePanel },
     pluginPrompt: () => undefined,
     prepareThemeStudio() {},
     notify(message: string) { notices.push(message); },
@@ -37,8 +41,24 @@ function fixture() {
   files.install = async pack => { packages.set(pack.manifest.id, pack.manifest); };
   files.remove = async id => { packages.delete(id); };
   const manager = new ThemeManager(host as Toneply, files, storage);
-  return { manager, files, packages, storage, notices };
+  return { manager, files, packages, storage, notices, setSourcePanel: (open: boolean) => { sourcePanel = open; } };
 }
+
+test("the source panel restores system window controls and blocks the theme studio", () => {
+  const { manager, setSourcePanel } = fixture();
+  manager.headers.shell.set(() => "dark");
+  expect(manager.captionOverride(false)).toBe("dark");
+  setSourcePanel(true);
+  expect(manager.captionOverride(false)).toBeUndefined();
+  manager.headers.shell.set(() => "player");
+  manager.headers.player.set(() => "stage");
+  expect(manager.customCaption()).toBe(false);
+  manager.show();
+  expect(manager.panel()).toBe(false);
+  setSourcePanel(false);
+  expect(manager.customCaption()).toBe(true);
+  manager.dispose();
+});
 
 test("a partial theme preserves the base, unrelated overrides and validated options", async () => {
   const { manager: t } = fixture();
@@ -193,6 +213,21 @@ test("removal repairs active regions but keeps saved mixes and asks before subst
   t.dispose();
 });
 
+test("the install prompt discloses optional source metadata before downloading a theme", async () => {
+  const { manager: t } = fixture();
+  const listing: ThemeListing = {
+    manifest: { ...poem, version: "1.1.0", subscriptions: { lyrics: ["sources"] } }, size: 256,
+    async download() { throw Error("Do not download before approval"); },
+  };
+  t.listings.set([listing]);
+  t.show("store");
+  await turn();
+  t.install(listing);
+  expect(t.prompt()?.detail).toContain("来源名称");
+  expect(t.prompt()?.detail).toContain("无法读取账号或播放地址");
+  t.dispose();
+});
+
 test("a canceled update cannot finish a second download or overwrite its newer version", async () => {
   const { manager: t, packages } = fixture();
   const calls: AbortSignal[] = [];
@@ -211,6 +246,7 @@ test("a canceled update cannot finish a second download or overwrite its newer v
   await turn();
   t.install(first.listing);
   expect(calls).toHaveLength(0);
+  expect(t.prompt()?.detail).not.toContain("来源名称");
   t.prompt()!.approve();
   t.show("regions");
   expect(calls[0].aborted).toBe(true);

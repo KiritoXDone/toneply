@@ -29,7 +29,7 @@ run = Path(sys.argv[1])
 app = run / "app"
 manifest = app / "nsh.json"
 cfg = json.loads(manifest.read_text())
-repo = Path("dist") / ("Toneply-Plugins-" + cfg["version"] + ".toneplyrepo")
+repo = Path("dist") / "sources" / ("Toneply-Plugins-" + cfg["version"] + ".toneplyrepo")
 if repo.is_symlink() or not repo.is_file() or not 72 < repo.stat().st_size <= 16 * 1024 * 1024:
     sys.exit("Missing or invalid release repository: " + str(repo))
 cfg.update(name="Repository Probe", id="io.github.kiritoxdone.toneply.repositoryprobe")
@@ -113,7 +113,7 @@ function Probe() {
       const { key, name, version, build, api, playback } = entry;
       const id = sourceHostID + "." + key;
       host.register({
-        key, name, playback,
+        runtime: "sources", key, name,
         catalog: {
           charts: async () => [], recommendations: async () => [], songs: async () => [],
           searchSongs: async () => [], searchCollections: async () => [],
@@ -283,7 +283,7 @@ test("damaged inputs clear stale entries, a damaged package never reaches consen
   await load(app);
   app.onDialog(() => "安装");
   await app.press("id:repository-" + first);
-  await app.waitUntil(() => button(app, first)?.label === "已选用");
+  await app.waitUntil(() => button(app, first)?.label === "浏览中");
   expect(app.dialogs()).toHaveLength(1);
   expect(button(app, first)?.disabled).toBe(true);
   for (const { key } of entries.slice(1)) expect(button(app, key)?.label).toBe("安装");

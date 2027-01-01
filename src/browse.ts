@@ -1,17 +1,17 @@
 import { batch, computed, signal } from "nsh";
 import type { Catalog, Link } from "./source";
 import { collectionKey } from "./library";
-import type { CollectionRef, Track } from "./media";
+import { collectionSource, trackSource, type CollectionRef, type Track } from "./media";
 import { SourceError } from "./audioSource";
+import { empty, isShare, searchError, SourceSearch, suggestSources, supportsSearch, timed,
+  type Results, type SearchAction, type SearchOptions, type SearchSource, type SearchStats } from "./sourceSearch";
 
 export type Place = "home" | "library" | "likes" | "history" | "saved" | "local" |
   "playlist" | "collection" | "search" | "charts" | "featured" | "settings";
 export type Tab = Link["kind"];
-export type Route = { page: Place; query?: string; category?: string; tab?: Tab; list?: CollectionRef; playlistID?: string };
-type Results = { tracks: Track[]; lists: CollectionRef[]; more: boolean; offset: number };
-type Page = { route: Route; y: number; data?: Results };
-const empty = (): Results => ({ tracks: [], lists: [], more: false, offset: 0 });
-const pageSize = 30;
+export type Route = { page: Place; query?: string; source?: string; category?: string; tab?: Tab; list?: CollectionRef; playlistID?: string };
+type Page = { route: Route; y: number; data?: Results; search?: SourceSearch; shareKey?: string };
+function discard(page: Page) { page.data = undefined; page.search = undefined; }
 const fresh = 5 * 60 * 1000;
 export const scopeNames = { song: "单曲", album: "专辑", artist: "歌手", playlist: "歌单" };
 
@@ -24,6 +24,12 @@ export class Browse {
   readonly loading = signal(false);
   readonly error = signal("");
   readonly searchText = signal("");
+  readonly searchSource = signal<string>();
+  readonly searchStats = signal<SearchStats[]>([]);
+  readonly suggestions = signal<string[]>([]);
+  readonly suggesting = signal(false);
+  readonly searchTabs;
+  readonly searchSources;
   readonly charts = signal<CollectionRef[]>([]);
   readonly picks = signal<CollectionRef[]>([]);
   readonly highlights = signal<Track[]>([]);
@@ -33,8 +39,10 @@ export class Browse {
   readonly audition = signal("");
   private prior: Page[] = [];
   private after: Page[] = [];
-  private sourceEpoch = 0;
+  private readonly sourceEpoch = signal(0);
   private request?: AbortController;
+  private suggestion?: AbortController;
+  private debounce?: number;
   private homeRequest?: AbortController;
   private instant?: AbortController;
   private homeAt = 0;
@@ -50,7 +58,23 @@ export class Browse {
       search(keyword: string, offset: number, limit: number, signal: AbortSignal): Promise<Track[]>;
     },
     private readonly sourceKey?: () => string | undefined,
-  ) {}
+    private readonly options?: SearchOptions,
+  ) {
+    this.searchTabs = computed(() => this.tabsFor(this.searchSource()));
+    this.searchSources = computed(() => this.sources()
+      .filter(source => supportsSearch(source, this.route().tab ?? "song"))
+      .map(({ key, name }) => ({ key, name })));
+  }
+
+  private sources(): readonly SearchSource[] {
+    this.sourceEpoch();
+    if (this.options) return this.options.sources();
+    return [{ key: this.sourceKey?.() ?? "", name: "在线音乐", catalog: this.catalog, account: this.authorized }];
+  }
+  private tabsFor(selected?: string) {
+    const sources = this.sources().filter(item => selected === undefined || item.key === selected);
+    return (Object.keys(scopeNames) as Tab[]).filter(tab => sources.some(source => supportsSearch(source, tab)));
+  }
 
   private message(e: unknown) {
     return e instanceof SourceError ? e.message
@@ -61,33 +85,36 @@ export class Browse {
     return this.catalog.highlight?.(this.charts()) ?? this.charts()[0];
   }
 
-  // Switching providers must also retire requests and history entries for
-  // the old one. An ordinary offline toggle keeps the current search intact.
+  // Discovery follows the current provider. An aggregate search retains its
+  // own sources when only the discovery provider changes.
   switchSource(category = "全部") {
-    this.sourceEpoch++;
-    const local = (p: Page) => !["charts", "featured", "collection", "search", "saved"].includes(p.route.page);
-    this.prior = this.prior.filter(local);
-    this.after = this.after.filter(local);
-    this.cancelRequests();
+    this.sourceEpoch.update(value => value + 1);
+    const keep = (p: Page) => !["charts", "featured", "collection", "saved"].includes(p.route.page)
+      && (p.route.page !== "search" || !!this.options);
+    this.prior = this.prior.filter(keep);
+    this.after = this.after.filter(keep);
     this.selectedGenre.set(category);
-    this.homeGenre = undefined;
-    this.searchText.set("");
-    if (!local(this.view())) {
+    this.cancelSuggestions();
+    this.cancelAudition();
+    this.clearHome();
+    if (!keep(this.view())) {
       if (this.prior.at(-1)?.route.page === "home") this.prior.pop();
-      this.view.set({ route: { page: "home" }, y: 0 });
+      this.visit({ route: { page: "home" }, y: 0 });
+      return;
     }
     this.canBack.set(!!this.prior.length);
     this.canForward.set(!!this.after.length);
-    this.clearOnline();
+    if (!this.options) this.searchText.set("");
+    if (this.route().page === "home") this.load();
   }
 
   // A theme preview can temporarily visit the stage, home or library. Keep
   // both history stacks, but never revive data from a disconnected source.
   bookmark() {
     const page = this.view(), prior = this.prior.slice(), after = this.after.slice();
-    const query = this.searchText(), y = page.y, epoch = this.sourceEpoch;
+    const query = this.searchText(), y = page.y, epoch = this.sourceEpoch();
     return () => {
-      if (epoch !== this.sourceEpoch) return;
+      if (epoch !== this.sourceEpoch()) return;
       const changed = this.view() !== page || page.y !== y;
       this.prior = prior;
       this.after = after;
@@ -100,24 +127,28 @@ export class Browse {
     };
   }
 
-  go(route: Route) {
+  go(route: Route) { this.navigate(route); }
+
+  private navigate(route: Route, search?: SourceSearch) {
     const same = JSON.stringify(route) === JSON.stringify(this.route());
     if (!same) {
       this.prior.push(this.view());
       if (this.prior.length > 50) this.prior.shift();
       this.after = [];
     }
-    this.visit({ route, y: 0 });
+    this.visit({ route, y: 0, search });
   }
 
   private visit(next: Page) {
-    this.cancelRequests();
+    this.cancelRequests(next.search);
     // Retain positions in history. Keep only two neighboring result sets hot.
-    for (const page of [...this.prior.slice(0, -2), ...this.after.slice(0, -2)]) page.data = undefined;
+    for (const page of [...this.prior.slice(0, -2), ...this.after.slice(0, -2)]) discard(page);
     batch(() => {
       this.canBack.set(!!this.prior.length);
       this.canForward.set(!!this.after.length);
       this.searchText.set(next.route.query ?? "");
+      this.searchSource.set(next.route.source);
+      this.searchStats.set([]);
       this.view.set(next);
       this.data.set(next.data ?? empty());
       this.error.set("");
@@ -134,12 +165,52 @@ export class Browse {
     if (page) { this.prior.push(this.view()); this.visit(page); }
   }
   open(list: CollectionRef) { this.go({ page: "collection", list }); }
-  search(text: string, tab: Tab = "song") {
+  search(text: string, tab?: Tab, source = this.searchSource()) {
     const query = text.trim();
     if (!query) return;
     // Keep the query and tab while offline. results() gates all requests,
     // including short-link resolution, until the user enables the source.
-    this.go({ page: "search", query, tab });
+    if (isShare(query)) return this.go({ page: "search", query, tab: "song" });
+    this.go({ page: "search", query, tab: tab ?? this.tabsFor(source)[0] ?? "song", ...(source ? { source } : {}) });
+  }
+  selectSearchSource(key?: string) {
+    if (key === this.searchSource()) return;
+    this.cancelSuggestions();
+    const { query, tab } = this.route();
+    if (this.route().page === "search" && query && !isShare(query)) {
+      this.navigate({ page: "search", query, tab, ...(key ? { source: key } : {}) }, this.view().search);
+    } else this.searchSource.set(key);
+  }
+  moreFrom(key: string) { return this.searchResults("more", key); }
+  retrySource(key?: string) { return this.searchResults("retry", key); }
+
+  suggest(text: string) {
+    this.cancelSuggestions();
+    const query = text.trim();
+    if (!query || isShare(query) || this.route().page === "local" || !this.active || !this.online()) return;
+    this.suggesting.set(true);
+    this.debounce = setTimeout(() => {
+      this.debounce = undefined;
+      if (!this.active || !this.online()) { this.suggesting.set(false); return; }
+      const selected = this.searchSource();
+      const sources = this.sources().filter(source => selected === undefined || selected === source.key);
+      const { signal } = this.suggestion = new AbortController();
+      void suggestSources(sources, query, signal, this.options?.timeoutMs, rows => {
+        if (!signal.aborted) this.suggestions.set(rows);
+      }).finally(() => {
+        if (signal.aborted) return;
+        this.suggestion = undefined;
+        this.suggesting.set(false);
+      });
+    }, this.options?.debounceMs ?? 240);
+  }
+  cancelSuggestions() {
+    clearTimeout(this.debounce);
+    this.debounce = undefined;
+    this.suggestion?.abort();
+    this.suggestion = undefined;
+    this.suggesting.set(false);
+    if (this.suggestions().length) this.suggestions.set([]);
   }
   activate(show: boolean) {
     if (show === this.active) return;
@@ -147,12 +218,17 @@ export class Browse {
     if (show) this.load();
     else this.cancelRequests();
   }
-  private cancelRequests() {
+  private cancelRequests(keep?: SourceSearch) {
+    this.cancelSuggestions();
+    if (this.view().search !== keep) this.view().search?.cancel();
     this.request?.abort();
     this.homeRequest?.abort();
     this.cancelAudition();
     this.loading.set(false);
     this.homeBusy.set(false);
+    if (this.searchStats().some(row => row.loading)) {
+      this.searchStats.set(this.searchStats().map(row => ({ ...row, loading: false })));
+    }
   }
   cancelAudition() {
     if (!this.instant) return;
@@ -160,25 +236,67 @@ export class Browse {
     this.instant = undefined;
     this.audition.set("");
   }
-  clearOnline() {
-    this.cancelRequests();
+  private clearHome() {
+    this.homeRequest?.abort();
+    this.homeBusy.set(false);
     this.homeAt = 0;
+    this.homeGenre = undefined;
     this.charts.set([]); this.picks.set([]); this.highlights.set([]);
-    this.homeError.set(""); this.error.set("");
-    for (const page of [...this.prior, this.view(), ...this.after]) page.data = undefined;
+    this.homeError.set("");
+  }
+  clearOnline() {
+    this.sourceEpoch.update(value => value + 1);
+    this.cancelRequests();
+    this.clearHome();
+    this.error.set("");
+    this.searchStats.set([]);
+    for (const page of [...this.prior, this.view(), ...this.after]) discard(page);
     this.data.set(empty());
     this.load();
   }
+  // Revoke stale results on disable, grant or account changes. Unaffected
+  // searches, including requests still in flight, retain their own cursors.
+  sourcesChanged(key?: string) {
+    this.sourceEpoch.update(value => value + 1);
+    this.cancelSuggestions();
+    this.cancelAudition();
+    const discovery = key === undefined || key === this.sourceKey?.();
+    if (discovery) this.clearHome();
+    const current = this.view();
+    let reload = discovery && current.route.page === "home";
+    for (const page of [...this.prior, current, ...this.after]) {
+      const { route } = page;
+      if (route.page === "search") {
+        if (key && page.shareKey && page.shareKey !== key) continue;
+        page.search?.invalidate(key);
+      }
+      else if (route.page === "collection" && route.list) {
+        if (key !== undefined && collectionSource(route.list) !== key) continue;
+      } else if (!discovery || !["charts", "featured"].includes(route.page)) continue;
+      page.data = undefined;
+      if (page === current) reload = true;
+    }
+    if (!reload) return;
+    batch(() => {
+      this.request?.abort();
+      this.loading.set(false);
+      this.error.set("");
+      this.data.set(empty());
+      this.searchStats.set([]);
+      this.load();
+    });
+  }
   release() {
     this.cancelRequests();
-    for (const page of [...this.prior, ...this.after]) page.data = undefined;
+    for (const page of [...this.prior, ...this.after]) discard(page);
     if (this.highlights().length) this.highlights.set([]);
     this.homeAt = 0;
   }
   load(force = false) {
     if (!this.active) return;
-    const page = this.route().page;
+    const { page, query } = this.route();
     if (page === "home") void this.home(force);
+    else if (page === "search" && query && !isShare(query)) void this.searchResults(force ? "refresh" : "load");
     else if (["collection", "search", "charts", "featured"].includes(page)) {
       if (force || !this.view().data) void this.results(false);
     }
@@ -186,6 +304,8 @@ export class Browse {
 
   async home(force: boolean) {
     if (!this.online()) return;
+    const discovery = this.options?.discovery ? this.options.discovery() : this.catalog;
+    if (!discovery?.charts && !discovery?.recommendations) return;
     const genre = this.selectedGenre();
     if (!force && genre === this.homeGenre && (this.homeBusy() || (this.homeAt > 0 && Date.now() - this.homeAt < fresh))) return;
     this.homeRequest?.abort();
@@ -197,17 +317,19 @@ export class Browse {
     this.homeBusy.set(true);
     this.homeError.set("");
     const charts = async () => {
+      if (!discovery.charts) return;
       const lists = await this.catalog.charts(request.signal);
       if (!isLive()) return;
       this.charts.set(lists);
       this.highlights.set([]);
       const chart = this.highlightChart();
-      if (chart) {
+      if (chart && discovery.songs) {
         const songs = await this.catalog.songs(chart, request.signal);
         if (isLive()) this.highlights.set(songs.slice(0, 9));
       }
     };
     const picks = async () => {
+      if (!discovery.recommendations) return;
       const lists = await this.catalog.recommendations(12, genre, request.signal);
       if (isLive()) this.picks.set(lists);
     };
@@ -239,15 +361,43 @@ export class Browse {
     }
   }
 
+  private async searchResults(action: SearchAction, target?: string) {
+    const current = this.view(), { page, query, source, tab = "song" } = current.route;
+    if (!this.active || page !== "search" || !query || isShare(query)) return;
+    if (!this.online()) {
+      this.error.set("当前为离线模式。开启联网后，将继续加载本页内容。");
+      return;
+    }
+    const search = current.search ??= new SourceSearch(query, tab);
+    if (action === "refresh") search.cancel();
+    const sources = this.sources().filter(item =>
+      (source === undefined || item.key === source) && supportsSearch(item, tab));
+    await search.run(sources, action, target, this.options?.timeoutMs, () => {
+      const visible = this.view();
+      if (visible.search !== search) return;
+      const { data, stats, loading, error } = search.snapshot();
+      visible.data = data;
+      batch(() => {
+        this.data.set(data);
+        this.searchStats.set(stats);
+        this.loading.set(loading);
+        this.error.set(error);
+      });
+    });
+  }
+
   async results(append: boolean) {
     const current = this.view(), route = current.route;
+    if (route.page === "search" && route.query && !isShare(route.query)) {
+      return this.searchResults(append ? "more" : "refresh");
+    }
     if (!this.online()) {
       this.error.set("当前为离线模式。开启联网后，将继续加载本页内容。");
       return;
     }
     this.request?.abort();
     const { signal } = this.request = new AbortController();
-    const base = append ? this.data() : empty(), offset = base.offset;
+    let share: SearchSource | undefined;
     this.loading.set(true);
     this.error.set("");
     const commit = (data: Results) => {
@@ -269,34 +419,34 @@ export class Browse {
           if (list !== route.list) this.view.set({ ...current, route: { ...route, list } });
         });
       } else if (route.page === "search" && route.query) {
-        const q = route.query, tab = route.tab ?? "song";
-        if (/(?:https?:\/\/|www\.)/i.test(q)) {
-          const link = await this.catalog.resolveShare(q, signal);
+        const q = route.query;
+        const key = this.options ? this.options.shareSource?.(q) : this.sourceKey?.() ?? "";
+        // An existing share route belongs to its first verified source. A
+        // different plugin claiming the same host cannot inherit the link.
+        current.shareKey ??= key;
+        if (key !== undefined && key === current.shareKey) share = this.sources().find(source => source.key === key);
+        const catalog = share?.catalog;
+        const link = catalog?.resolveShare && await timed(signal, this.options?.timeoutMs,
+          child => catalog.resolveShare!(q, child));
+        if (signal.aborted) return;
+        if (!link || !Number.isSafeInteger(link.id) || link.id <= 0 || !Object.hasOwn(scopeNames, link.kind)) {
+          this.error.set("请粘贴已启用来源的单曲、专辑、歌手或歌单分享链接。");
+          return;
+        }
+        if (link.kind === "song") {
+          const track = catalog?.song && await timed(signal, this.options?.timeoutMs, child => catalog.song!(link.id, child));
           if (signal.aborted) return;
-          if (!link) {
-            this.error.set("请粘贴当前来源的单曲、专辑、歌手或歌单分享链接。");
-            return;
-          }
-          if (link.kind === "song") commit({ ...empty(), tracks: [await this.catalog.song(link.id, signal)] });
-          else {
-            const list = [...this.charts(), ...this.picks()].find(row => row.id === link.id && row.kind === link.kind);
-            this.visit({ route: { page: "collection", list: list ?? { ...link, kind: link.kind,
-              source: this.sourceKey?.(), title: "", count: 0, subtitle: "" } }, y: 0 });
-          }
-        } else if (tab === "song") {
-          const page = (tracks: Track[]) => ({ ...empty(), tracks: base.tracks.concat(tracks),
-            offset: offset + tracks.length, more: tracks.length === pageSize });
-          const tracks = this.authorized?.connected()
-            ? await this.authorized.search(q, offset, pageSize, signal)
-            : await this.catalog.searchSongs(q, offset, pageSize, signal, rows => commit(page(rows)));
-          commit(page(tracks));
+          if (!track || (key && trackSource(track) !== key)) this.error.set("无法读取此单曲分享链接。");
+          else commit({ ...empty(), tracks: [track] });
         } else {
-          const lists = await this.catalog.searchCollections(q, tab, offset, pageSize, signal);
-          commit({ ...empty(), lists: base.lists.concat(lists), offset: offset + lists.length, more: lists.length === pageSize });
+          const list = [...this.charts(), ...this.picks()].find(row => (!key || collectionSource(row) === key)
+            && row.id === link.id && row.kind === link.kind);
+          this.visit({ route: { page: "collection", list: list ?? { id: link.id, kind: link.kind,
+            source: key || undefined, title: "", count: 0, subtitle: "" } }, y: 0 });
         }
       }
     } catch (e) {
-      if (!signal.aborted) this.error.set(this.message(e));
+      if (!signal.aborted) this.error.set(share ? searchError(share, e) : this.message(e));
     } finally { if (!signal.aborted) this.loading.set(false); }
   }
 }

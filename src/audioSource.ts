@@ -1,8 +1,26 @@
 import type { Track } from "./media";
 
 export type Excerpt = { start: number; end: number };
-export type Stream = { url: string; preview?: Excerpt };
-export type StreamResolver = (track: Track, signal: AbortSignal) => Promise<Stream>;
+/** Facts supplied by the source for this rendition, never inferred from a URL. */
+export type StreamInfo = {
+  quality?: string;
+  format?: string;
+  /** Bits per second. */
+  bitrate?: number;
+  /** Samples per second. */
+  sampleRate?: number;
+  bitDepth?: number;
+  /** Expiry of this media URL in Unix milliseconds, independent of account expiry. */
+  expiresAt?: number;
+  /** An unseekable live stream. Cannot be combined with a preview. */
+  live?: boolean;
+};
+export type Stream = StreamInfo & {
+  url: string;
+  /** The source must deliver an already clipped excerpt, in absolute song seconds. */
+  preview?: Excerpt;
+};
+export type StreamResolver = (track: Track, signal: AbortSignal, quality?: string) => Promise<Stream>;
 
 // Only these states can reach playback UI. Never propagate a URL, server
 // response, device profile, request body or account token through an error.
@@ -28,4 +46,44 @@ export class SourceError extends Error {
     super(notices[reason]);
     this.reason = reason;
   }
+}
+
+export function validQuality(value: unknown): value is string {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]{1,32}$/.test(value);
+}
+
+function positive(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= max;
+}
+
+// Copy only scalar display fields. A plugin can return extra properties or
+// change its original object after resolution. Keep neither in player state.
+export function readStream(stream: Stream) {
+  try { return projectStream(stream); }
+  catch { throw new SourceError("format"); } // A getter can throw private diagnostics.
+}
+
+function projectStream(stream: Stream) {
+  if (!stream || typeof stream !== "object") throw new SourceError("format");
+  const { url, preview, quality, format, bitrate, sampleRate, bitDepth, expiresAt, live } = stream;
+  if (typeof url !== "string" || !url) throw new SourceError("format");
+  let excerpt: Excerpt | undefined;
+  if (preview !== undefined) {
+    const { start, end } = preview ?? {};
+    if (live === true || !Number.isFinite(start) || !Number.isFinite(end) ||
+        start < 0 || end <= start || end > 86400) throw new SourceError("format");
+    excerpt = Object.freeze({ start, end });
+  }
+  const info: StreamInfo = {};
+  if (validQuality(quality)) info.quality = quality;
+  if (typeof format === "string" && /^[a-zA-Z0-9.+_-]{1,24}$/.test(format)) info.format = format;
+  if (positive(bitrate, 1_000_000_000)) info.bitrate = bitrate;
+  if (positive(sampleRate, 3_072_000)) info.sampleRate = sampleRate;
+  if (positive(bitDepth, 64)) info.bitDepth = bitDepth;
+  if (typeof live === "boolean") info.live = live;
+  if (expiresAt !== undefined) {
+    if (!Number.isSafeInteger(expiresAt)) throw new SourceError("format");
+    info.expiresAt = expiresAt;
+  }
+  return { url, excerpt, info: Object.keys(info).length ? Object.freeze(info) : undefined };
 }

@@ -1,6 +1,8 @@
 # Example Music
 
-一个可独立开发的 Toneply 音乐来源插件，面向 NSH 0.12 和 Toneply 扩展 API 1.0。三条虚构歌曲记录、周榜和精选歌单都在内存中。搜索「天文台」可以找到两首歌。分页示例见 [Plugin.test.ts](Plugin.test.ts)。示例没有音频、歌词、账号、外链或后台任务，权限集合为空。
+这个模板用于开发由受信发布者签名的 Toneply `.nshpkg` 扩展。它使用 NSH 0.12、Toneply 扩展 API 1.0 和 `sources` 运行时。示例版本为 0.1.0，构建号为 2。
+
+「示例精选」首页、三条虚构歌曲记录和两张歌单都在内存中。搜索「天文台」可以找到两首歌，分页示例见 [Plugin.test.ts](Plugin.test.ts)。示例不访问网络和存储，也不提供音频、歌词、账号或外链。
 
 ## 在本地运行
 
@@ -11,14 +13,20 @@ nsh --offline check
 nsh --offline test
 ```
 
-`Plugin.tsx` 的默认导出在激活时调用 `api.register`，返回的清理函数负责注销。`Plugin.test.ts` 模拟宿主，覆盖搜索、分页、取消和停用。`toneply.d.ts` 仅提供类型，请用 `import type` 引用。宿主 API 变化时，从相应版本的模板更新声明并重新检查。
+`Plugin.tsx` 的默认导出检查 `api.runtime` 后调用 `api.register`，返回的清理函数负责注销。每个来源都要声明 `runtime: "sources"`。`Plugin.test.ts` 模拟宿主，覆盖首页、搜索建议、分页、取消和停用。`toneply.d.ts` 仅提供类型，请用 `import type` 引用。宿主 API 变化时，从相应版本的模板更新声明并重新检查。
 
 ## 改成自己的来源
 
 1. 更改 `nsh.json` 的 `name`、`id` 及入口中的 `name`、`key`，同时更新测试。包名为 `io.github.kiritoxdone.toneply.<key>`。标识用小写字母开头，限 32 位小写字母或数字。避开 `local`、`toneply`、`file`、`blob`、`data`、`http`、`https`、`nsh` 等保留名。升级时保持标识不变并递增 `build`。
 2. 用自己的合规目录替换示例。歌曲标识用 `<key>:<安全正整数>` 或 `<key>-open:<不透明编号>`。后一种保留原始大小写与前导零。歌单填写对应的 `source`。仅向宿主交付稳定元数据，禁止夹带凭据、签名地址或私人路径。
-3. 仅提供目录时保留 `playback: "catalog"`。只有获得内容使用权和正式播放接口后，才接入 `account` 并启用原生播放。新增权限应限于必需的主机、HTTPS 方法和路径，且需宿主允许。不要把私钥或账号资料编入插件。
-4. 每次请求前检查 `api.online(key)` 并传递宿主的 `AbortSignal`。有后台资源时用 `deactivate` 停止任务、清空会话，卸载时注销来源。不需要轮询宿主。
+3. 宿主通过函数判断能力。只实现能正常提供结果的方法。示例用 `pages` 和 `actions.home` 提供首页，用 `catalog.suggest` 返回搜索建议。分页结果可用 `{ rows, more, nextOffset }` 明确标记下一页的起点。仅提供曲库时省略 `resolve`，没有外链时省略 `url`。
+4. 每次请求前检查 `api.online(key)` 并传递宿主的 `AbortSignal`。通过 `permissions` 声明必要的 HTTPS 主机、方法、路径或存储权限，按需使用 `api.services(key)`。扩展的 NSH 权限受宿主授权范围限制。停用时用 `deactivate` 清理后台资源，卸载时注销来源。不要把密钥或账号资料编入插件。
+
+## 接入授权播放
+
+取得内容使用权和正式播放接口后，可实现 `resolve(track, signal, quality?)`。用 `qualities` 列出可选音质，返回的 `quality`、`format`、`bitrate`（位每秒）、`sampleRate`（赫兹）和 `bitDepth` 应描述实际交付的音频。需要登录的能力通过 `requiresAccount` 标记，例如 `["stream"]`。
+
+只向播放器返回经过授权的 HTTPS 地址。临时地址可带 `expiresAt`，单位为 Unix 毫秒。到期后宿主会重新请求，暂停时不会自动联网。试听必须由服务端裁好，`preview.start` 和 `preview.end` 使用原曲的绝对秒数。直播用 `live: true`，不能同时声明试听。请勿把播放地址写入曲库、日志或报错文本。
 
 ## 签名与安装
 

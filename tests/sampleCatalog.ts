@@ -5,7 +5,7 @@ export const origin = "https://sample.invalid";
 // NSH checks capabilities before dispatching a mocked fetch. UI tests with
 // an explicit network map use a reserved test path on an already permitted
 // host. The shipping manifest never needs a test-only network exception.
-export const fixtureBase = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/__test__";
+export const fixtureBase = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/__test__";
 export const track = (id: number, title = "测试曲 " + id): Track => ({
   id: "sample:" + id, title, artist: "测试歌手", album: "", duration: 123,
 });

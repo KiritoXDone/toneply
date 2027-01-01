@@ -3,7 +3,10 @@ import { FileDialog } from "nsh/desktop";
 import { singleWindow } from "../desktopPlatform";
 import { selectedPath } from "../local";
 import { useApp } from "../store";
-import { fetchOfficialRepository, openRepository, repositoryAction, RepositoryNetworkError, type Listing } from "../pluginRepository";
+import {
+  fetchOfficialRepository, openRepository, repositoryAction, RepositoryCompatibilityError,
+  RepositoryNetworkError, type Listing,
+} from "../pluginRepository";
 import { readArtifact } from "../plugins";
 import { c, center, ellipsis, height, Icon, IconButton, isDark, Pill, row, Spacer, uiFont } from "./kit";
 
@@ -60,9 +63,10 @@ export function PluginRepository(props: { back: () => void }) {
       if (current(token)) rows.set(listing);
     } catch (error) {
       if (!current(token)) return;
-      status.set(local() ? invalidLocal : error instanceof RepositoryNetworkError
-        ? "无法连接官方仓库。请重试，或从本机安装。"
-        : "无法验证官方仓库。请重新获取目录。");
+      if (error instanceof RepositoryCompatibilityError) status.set(error.message);
+      else if (local()) status.set(invalidLocal);
+      else if (error instanceof RepositoryNetworkError) status.set("无法连接官方仓库。请重试，或从本机安装。");
+      else status.set("无法验证官方仓库。请重新获取目录。");
     } finally {
       if (current(token)) reading.set(false);
     }
@@ -123,7 +127,7 @@ export function PluginRepository(props: { back: () => void }) {
     hovering.set(false);
     if (plugins.busy() || picking()) return;
     const path = !links.length && uris.length === 1 && /^file:/i.test(uris[0]) ? selectedPath(uris[0]) : undefined;
-    if (path && /\.nshpkg$/i.test(path)) void single(path);
+    if (path && /\.(?:nshpkg|toneplysource)$/i.test(path)) void single(path);
     else if (path && /\.toneplyrepo$/i.test(path)) void load(path);
     else {
       stop();
@@ -155,10 +159,18 @@ export function PluginRepository(props: { back: () => void }) {
     await plugins.install(async () => {
       // Local bytes are already present. Check them before asking for consent.
       // The remote listing is signed separately so no package is fetched yet.
-      const bytes = remote ? undefined : await item.packageBytes(token.signal);
+      let bytes: Uint8Array | undefined;
+      if (!remote) {
+        try { bytes = await item.packageBytes(token.signal); }
+        catch (error) {
+          if (!(error instanceof RepositoryCompatibilityError)) throw error;
+          if (valid()) status.set(error.message);
+          return;
+        }
+      }
       if (!valid()) return;
       const domains = item.hosts.length ? "\n网络域名\n" + item.hosts.join("、") : "";
-      const version = (old ? old + " → " : "") + item.version;
+      const version = old && old !== item.version ? old + " → " + item.version : item.version;
       const accepted = await app.confirmPlugin(label + "「" + item.name + "」" + version + "？",
         "插件与应用共享运行权限。\n" + sizeLabel(item.size) + " · " + item.grants + domains +
         "\n\n" + app.installNotice(item.key), remote ? "下载并" + label : label);
@@ -173,9 +185,11 @@ export function PluginRepository(props: { back: () => void }) {
         return verified;
       } catch (error) {
         if (valid()) {
-          status.set(error instanceof RepositoryNetworkError
-            ? "下载失败。请重试，或从本机安装。" : "无法验证插件包。请刷新目录后重试。");
-          if (error instanceof RepositoryNetworkError) retry.set(item);
+          if (error instanceof RepositoryCompatibilityError) status.set(error.message);
+          else if (error instanceof RepositoryNetworkError) {
+            status.set("下载失败。请重试，或从本机安装。");
+            retry.set(item);
+          } else status.set("无法验证插件包。请刷新目录后重试。");
         }
       } finally {
         if (current(token)) downloading.set("");
@@ -204,7 +218,9 @@ export function PluginRepository(props: { back: () => void }) {
         case "newer": return "已有新版";
         case "repair": return "需要移除";
         case "incompatible": return "不兼容";
-        default: return current() ? "已选用" : "选用";
+        default:
+          if (current()) return "浏览中";
+          return plugins.isEnabled(item.key) ? "浏览" : "启用";
       }
     };
     const capability = item.playback === "native" ? "原生播放" : "仅浏览";
@@ -247,7 +263,7 @@ export function PluginRepository(props: { back: () => void }) {
     const offline = () => !local() && !online();
     const title = () => reading() ? (local() ? "正在验证本地仓库…" : "正在获取官方目录…")
       : offline() ? "当前处于离线模式" : local() ? "从本机打开插件仓库" : "尚未载入官方目录";
-    const detail = () => local() || offline() ? "选择或拖入 .toneplyrepo 仓库或 .nshpkg 插件，即可离线安装。"
+    const detail = () => local() || offline() ? "选择或拖入 .toneplyrepo、.nshpkg 或 .toneplysource 文件，即可离线安装。"
       : "仅获取目录，确认安装后才会下载插件。";
     return <View style={{ ...center, paddingHorizontal: 24, paddingVertical: short() ? 18 : 32, gap: 13,
       borderRadius: 15, backgroundColor: c().surface, borderWidth: 1, borderColor: c().rule }}>
@@ -326,7 +342,7 @@ export function PluginRepository(props: { back: () => void }) {
           onPress={() => void contribute()} />
       </View>
       <Text testID="repository-trust" style={{ ...uiFont, color: c().dim, fontSize: 12, lineHeight: 18 }}>
-        插件与应用共享权限。仅运行受信任的签名插件。提交源码经审核签名后可上架。
+        NSH 插件与应用共享运行权限。请仅安装可信插件，启用前核对所需权限。
       </Text>
     </Scroll>
   </View>;

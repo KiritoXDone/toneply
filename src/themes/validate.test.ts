@@ -64,6 +64,23 @@ test("one action per event with bounded seconds, volume, integer indices and sta
   ]) expect(() => validateAction(value)).toThrow();
 });
 
+test("source actions can only open host views using a validated source key", () => {
+  for (const action of ["openSources", "openQuality", "openDevices", "openComments", { type: "source", key: "studio42" }]) {
+    expect(validateAction(action)).toEqual(action);
+    const button = view({ label: "音乐来源", press: action });
+    expect(valid(button)).toEqual(button);
+    rejects(button, "settings");
+    rejects(button, "desktopLyrics");
+  }
+  for (const action of [
+    "grant", "signIn", "signOut", "like", "remotePlay", "setQuality", "openUrl", "postComment",
+    { type: "source", key: "studio", value: true }, { type: "source", key: "studio", tab: "signIn" },
+    { type: "stream", url: "https://example.invalid" }, { type: "source" },
+    ...["", "local", "toneply", "https", "constructor", "prototype", "Demo", "one:1", "abc/", "a".repeat(33)]
+      .map(key => ({ type: "source", key })),
+  ]) expect(() => validateAction(action)).toThrow();
+});
+
 test("a view needs an accessible name and can only invoke declared options or named events", () => {
   const action = { type: "option", key: "light", value: "jade" };
   const event = { type: "event", name: "spool" };
@@ -149,7 +166,7 @@ test("desktop lyrics and settings previews cannot capture input or reach host co
   }
   const lyrics = node("text", { text: "浮光", style: { fontSize: 26, fontWeight: 700, color: "#ffb", lines: 2 } });
   expect(validateTree(lyrics, "desktopLyrics", { ...manifest, subscriptions: { desktopLyrics: ["lyrics"] } })).toEqual(lyrics);
-  for (const topic of ["audio", "motion", "clock", "queue", "library"] as const) {
+  for (const topic of ["audio", "motion", "clock", "queue", "library", "sources"] as const) {
     expect(() => validateTree(lyrics, "desktopLyrics", { ...manifest, subscriptions: { desktopLyrics: [topic] } })).toThrow();
   }
   for (const item of [

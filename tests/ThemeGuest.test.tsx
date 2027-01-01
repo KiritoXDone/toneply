@@ -28,13 +28,13 @@ async function load(current: Mix, platform: "macos" | "windows", gate = false) {
   return app;
 }
 
-async function checkSaved(app: App, mix: Mix) {
+async function checkSaved(app: App, mix: Mix, initial = snapshot) {
   await app.quitRequest();
   const wardrobe = readCollection(app.storage()[key]);
   expect(wardrobe.starting).toBe(false);
   expect(wardrobe.current).toEqual(mix);
   const saved = decodeState(app.storage()["toneply.v1"]);
-  expect(saved.queue).toEqual(decodeState(snapshot).queue);
+  expect(saved.queue).toEqual(decodeState(initial).queue);
   expect(saved.position).toBe(state.position);
   expect(saved.preferences.muted).toBe(true);
   expect(saved.preferences.volume).toBe(state.preferences.volume);
@@ -87,6 +87,39 @@ test("a guest shell mounts the default player bar and opens the host queue via a
   await app.clock!.fastForward(2100);
   expect(readCollection(app.storage()[key]).starting).toBe(false);
   await checkSaved(app, mix);
+});
+
+test("an opt-in shell can open host settings without installed sources or network access", async () => {
+  const mix = freshMix("guest");
+  const app = await load(mix, "windows");
+  await app.waitFor("id:skin-guest-bar");
+  await app.press("id:skin-guest-sources");
+  await app.waitFor("id:online");
+  expect(app.windowIds()).toEqual(["main"]);
+  await app.keyboard.press("escape");
+  await app.waitFor("id:skin-guest-queue");
+  await checkSaved(app, mix);
+});
+
+test("the VM receives an installed source summary and can only open the matching host panel", async () => {
+  const mix = freshMix("guest");
+  const track = { ...firstPlay, id: "origin-open:PRIVATE" };
+  const initial = encodeState({ ...state, queue: replace(state.queue, [firstPlay, track], 1) });
+  const app = await open("./ThemeGuest.tsx", {
+    platform: "windows", width: 760, height: 540, clock: {}, reducedMotion: true, network: {},
+    host: { params: { origin: true } },
+    storage: {
+      "toneply.v1": initial,
+      [key]: JSON.stringify({ format: "toneply.wardrobe.v1", current: mix, saved: [], starting: false }),
+    },
+  });
+  await app.waitFor("id:skin-guest-bar");
+  expect(app.accessibility("id:skin-guest-sources")?.label).toBe("虚拟来源");
+  await app.press("id:skin-guest-sources");
+  await app.waitUntil(() => app.storage()["opened-panel"] === "origin/overview");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:skin-guest-queue");
+  await checkSaved(app, mix, initial);
 });
 
 for (const fault of ["tree", "timeout", "action"]) {

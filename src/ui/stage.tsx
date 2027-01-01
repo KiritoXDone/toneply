@@ -1,7 +1,7 @@
 import { computed, Image, reduceMotion, Text, View, type JSX } from "nsh";
 import { currentWindow, Menu, Window, type MenuItem } from "nsh/desktop";
 import { linux, mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
-import { clamp, clock, cloudID, firstPlay, sourceLabel, type Track } from "../media";
+import { clamp, clock, cloudID, firstPlay, sourceLabel, trackSource, type Track } from "../media";
 import { useApp } from "../store";
 import { localPalette } from "./localCover";
 import { center, Cover, ellipsis, height, IconButton, row, spread, uiFont, Vinyl, width } from "./kit";
@@ -26,9 +26,11 @@ function Atmosphere() {
   const demo = () => p.track()?.id === firstPlay.id;
   const palette = computed(() => localPalette(p.track()));
   const art = computed(() => {
-    const src = p.track()?.artwork;
+    const track = p.track(), chosen = app.sources.artwork(track);
+    if (chosen) return chosen;
+    const src = track?.artwork;
     if (!src || (!app.online() && src.startsWith("https://"))) return "";
-    return app.plugins.artwork(src, 32);
+    return app.plugins.artwork(src, 32, track && trackSource(track));
   });
   return <View style={{ ...spread, backgroundColor: "#162021", pointerEvents: "none",
     backgroundImage: demo() ? "linear-gradient(133deg, #607D77 0%, #24514F 45%, #153838 74%, #102425 100%)"
@@ -48,7 +50,10 @@ function Extras() {
   const app = useApp(), p = app.player;
   const names = { cover: "封面与歌词", vinyl: "黑胶与歌词", lyrics: "全屏歌词" };
   function showMenu() {
-    const id = p.track() && app.plugins.accepts(p.track()!) && cloudID(p.track()!);
+    const track = p.track(), key = track && trackSource(track);
+    const id = track && app.plugins.accepts(track) && cloudID(track);
+    const source = key && app.plugins.forKey(key);
+    const extra = app.plugins.enabled().filter(item => item.findLyrics || item.findCover);
     const doc = p.doc(), has = !!doc?.lines.length;
     const hasTranslations = doc?.lines.some(line => !!line.translation);
     const offset = (value: number) => {
@@ -74,6 +79,14 @@ function Extras() {
         { label: "延后 0.1 秒", onSelect: () => offset(p.adjustment() - 0.1) },
         { label: "恢复默认", onSelect: () => offset(0) },
       ] },
+      !!source && !!source.qualities?.length &&
+        { label: "音质与播放…", onSelect: () => app.sources.open(key, "quality") },
+      !!source && !!source.actions?.comments &&
+        { label: "查看评论…", onSelect: () => app.sources.open(key, "comments", undefined, track) },
+      !!source && !!source.actions?.devices &&
+        { label: "远程设备…", onSelect: () => app.sources.open(key, "devices", undefined, track) },
+      !!extra.length && { label: "匹配歌词与封面", submenu: extra.map(item => ({ label: item.name,
+        onSelect: () => app.sources.open(item.key, "match", undefined, track) })) },
       { label: "导入本地歌词…", onSelect: () => void app.importLyrics() },
       { type: "separator" },
       { label: "重听当前句", disabled: p.line() < 0 || !p.seekable(),
@@ -81,8 +94,8 @@ function Extras() {
       { label: "单句循环", checked: !!p.loop(), disabled: p.line() < 0 || !p.seekable(), onSelect: () => p.toggleLoop() },
       { label: "自动隐藏控件", checked: app.prefs().autoHide, onSelect: () => app.change({ autoHide: !app.prefs().autoHide }) },
       { type: "separator" },
-      !!id && app.plugins.openable("song", id) &&
-        { label: "在" + app.plugins.name() + "打开", onSelect: () => void app.external("song", id) },
+      !!id && app.plugins.openable("song", id, key) &&
+        { label: "在" + app.plugins.name(key) + "打开", onSelect: () => void app.external("song", id, key) },
       { label: "迷你播放器", shortcut: singleWindow ? "mod+shift+m" : undefined, onSelect: () => app.openMini() },
       { label: "切换全屏", shortcut: singleWindow ? "f11" : undefined, onSelect: () => {
         if (!singleWindow) return Menu.perform("toggleFullScreen");
@@ -148,7 +161,8 @@ function Now(props: { track: Track; noLyrics: boolean }) {
         <View style={{ ...row, gap: 8 }}>
           <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 14, fontWeight: 400, color: faint }}>{props.track.artist}</Text>
           <Text style={{ ...uiFont, fontSize: 13, color: "#F8FAF7A0" }}>·</Text>
-          <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: faint }}>{props.track.id === firstPlay.id ?
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: faint }}>{p.lyricSource() ?
+            "歌词 · " + app.plugins.name(p.lyricSource()) : props.track.id === firstPlay.id ?
             "原创试听 · 双语配文" : props.track.id.startsWith("local:") ? props.track.album : sourceLabel(props.track, app.plugins.label(props.track))}</Text>
         </View>
       </View>

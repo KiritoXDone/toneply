@@ -1,8 +1,8 @@
 import { expect, test } from "nsh/test";
-import { fetchOfficialRepository, openRepository, RepositoryNetworkError } from "./pluginRepository";
+import { fetchOfficialRepository, openRepository, RepositoryCompatibilityError, RepositoryNetworkError } from "./pluginRepository";
 
-const root = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/";
-const fallback = "https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/v1/";
+const root = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/";
+const fallback = "https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/";
 const indexURL = root + "index.tpr?ref=main";
 const load = () => fetchOfficialRepository(new AbortController().signal);
 
@@ -14,10 +14,11 @@ async function mocked<T>(request: typeof fetch, action: () => Promise<T>) {
   finally { globalThis.fetch = original; }
 }
 
-async function rejects(promise: Promise<unknown>, expected: "invalid" | "network" | "cancel" = "invalid") {
+async function rejects(promise: Promise<unknown>, expected: "invalid" | "network" | "cancel" | "incompatible" = "invalid") {
   try { await promise; } catch (error) {
     expect(String(error).includes("PRIVATE")).toBe(false);
     if (expected === "network") expect(error instanceof RepositoryNetworkError).toBe(true);
+    else if (expected === "incompatible") expect(error instanceof RepositoryCompatibilityError).toBe(true);
     else if (expected === "cancel") expect((error as Error).name).toBe("AbortError");
     else expect((error as Error).message).toBe("无法验证插件仓库。");
     return;
@@ -97,7 +98,7 @@ test("official repository deadline also interrupts an unfinished body", async ()
 
 type Cases = Record<string, string>;
 type SignedFixtures = {
-  valid: string; framing: Cases; entries: Cases; packages: Cases;
+  valid: string; framing: Cases; incompatible: Cases; oldPackage: string; entries: Cases; packages: Cases;
   boundary: string; largeItem: string; largeFile: string;
 };
 
@@ -215,6 +216,29 @@ export function signedOfficialTests(data: SignedFixtures) {
       return new Response(null, { status: 307, headers: { location: "https://example.invalid/PRIVATE" } });
     }, () => rejects(entry.packageBytes(), "network"));
     expect(calls).toEqual([indexURL, urls[0], urls[0]]);
+  });
+
+  test("rejects incompatible signed runtimes and builds without requesting another channel", async () => {
+    for (const encoded of Object.values(data.incompatible)) {
+      const calls: string[] = [];
+      const { index } = split(encoded);
+      await mocked(async url => {
+        calls.push(String(url));
+        return chunked(index);
+      }, () => rejects(load(), "incompatible"));
+      expect(calls).toEqual([indexURL]);
+      const unsigned = index.slice();
+      unsigned[8] ^= 1;
+      await mocked(async () => chunked(unsigned), () => rejects(load()));
+    }
+    const old = split(data.oldPackage);
+    const [entry] = await mocked(async () => chunked(old.index), load);
+    const calls: string[] = [];
+    await mocked(async url => {
+      calls.push(String(url));
+      return chunked(old.body);
+    }, () => rejects(entry.packageBytes(), "incompatible"));
+    expect(calls).toHaveLength(1);
   });
 
   test("official index rejects trailing bodies, missing bytes, bad roots, duplicates and impossible logical sizes", async () => {

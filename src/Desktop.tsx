@@ -15,6 +15,7 @@ import { Feedback } from "./ui/feedback";
 import { Slot } from "./themes/render";
 import { observeMeters } from "./themes/screen";
 import { ThemeStudio, PreviewRail } from "./ui/themes";
+import { SourcesPanel } from "./ui/sources";
 
 function TrustedSettings() {
   return <>
@@ -45,6 +46,7 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
         <Feedback />
         <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
         <If when={app.themes.panel()}><ThemeStudio /></If>
+        <If when={app.sources.visible()}><SourcesPanel /></If>
         <If when={props.caption}><ThemeCaption tone={props.caption!} /></If>
       </If>
       <If when={singleWindow && app.pluginPrompt()}><PluginConfirmation /></If>

@@ -121,9 +121,9 @@ try {
         'mobiles.kugou.com' = '/api/v3/'
         'm.kugou.com' = '/plist/index'
         'imgessl.kugou.com' = '/'
-        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/v1/',
+        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/sources/',
                              '/repos/Kindness-Net/toneply-themes/contents/v1/')
-        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/v1/',
+        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/sources/',
                                         '/Kindness-Net/toneply-themes/main/v1/')
     }
     foreach ($domain in $catalogGrants.Keys) {
@@ -263,7 +263,8 @@ try {
         $wrongPaths = @($wider)
         if ($catalogGrants[$domain] -is [array]) {
             $peer = $catalogGrants[$domain] | Where-Object { $_ -cne $prefix }
-            $wrongPaths += @($peer, $prefix.TrimEnd('/'), $prefix.Replace('/v1/', '/v2/'), $prefix.ToLowerInvariant())
+            $wrongChannel = $prefix.EndsWith('/sources/') ? $prefix.Replace('/sources/', '/v1/') : $prefix.Replace('/v1/', '/v2/')
+            $wrongPaths += @($peer, $prefix.TrimEnd('/'), $wrongChannel, $prefix.ToLowerInvariant())
         }
         foreach ($wrong in $wrongPaths) {
             $editable.pathPrefix = $wrong

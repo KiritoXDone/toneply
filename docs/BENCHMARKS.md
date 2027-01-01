@@ -154,7 +154,16 @@ python3 -I -B scripts/measure-import-controls.py --verify .nsh/work/queue.json
 
 ### 独立测量插件
 
-日常构建无需外部源码。只有单独评估扩展的启动、注销、重装和回滚时，才需要在本项目外准备三个独立的 NSH 扩展源码目录。先审核输入代码。首个目录中的插件是默认选用和回滚的目标。将下面的路径改成实际目录。
+[测量脚本](../scripts/measure-plugins.py)仅用于 Apple Silicon Mac 上的签名扩展。先审核三个独立的扩展源码目录，要求支持 `sources` 运行时、API 1.0、build 2 或更高。脚本使用本地工具与已缓存依赖，阻止测试期间的网络请求。首个来源在启动时启用，也用于回滚。选择后续来源会保留已启用的来源。
+
+只检查构建和验签时先运行以下命令。`--build-only` 会离线构建 arm64 发行测试宿主、三个插件和回滚测试包，校验后退出，不启动播放器或采集性能数据。
+
+~~~sh
+python3 -B scripts/measure-plugins.py --package ../source-a --package ../source-b --package ../source-c \
+  --build-only
+~~~
+
+要采样时改用 `--output`，指定 `.nsh/work/` 下尚不存在的 JSON 文件。复核报告只需 `--verify`。
 
 ~~~sh
 python3 -B scripts/measure-plugins.py --package ../source-a --package ../source-b --package ../source-c \
@@ -162,7 +171,7 @@ python3 -B scripts/measure-plugins.py --package ../source-a --package ../source-
 python3 -B scripts/measure-plugins.py --verify .nsh/work/plugin-bench.json
 ~~~
 
-[脚本](../scripts/measure-plugins.py)在独立应用标识下构建测试宿主，用临时密钥准备测试包。输出必须是新文件。用 `--verify` 复核已有报告时不需要插件源码。启动计时含进程创建和首次布局，热操作另计包读取与校验。由于没有完整的应用主窗和音频播放，结果只能用于观察插件生命周期。
+测试宿主 `ToneplyPluginBench` 沿用播放器 ID `io.github.kiritoxdone.toneply`，以便 NSH 按包声明核对宿主并验签。它使用临时信任根，每组场景都有隔离的 `HOME`、`CFFIXED_USER_HOME` 和应用数据目录。启动计时含进程创建和首次布局，热操作另计包读取与校验。结果只反映插件生命周期，未覆盖完整主窗、真实目录访问和播放。
 
 ## 各场景做了什么
 

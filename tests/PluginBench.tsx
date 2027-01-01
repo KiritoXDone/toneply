@@ -8,8 +8,12 @@ import process from "process";
 import { Plugins, readPackage } from "../src/plugins";
 import { validSourceKey } from "../src/media";
 import type { SourceHost } from "../src/source";
+import { minSourceBuild } from "../src/sourceLimits";
 
-type Bench = { roots: string[]; keys: string[]; cycles: number; startupMs: number; restMs: number; tailMs: number };
+type Bench = {
+  roots: string[]; keys: string[]; builds: Record<string, number>;
+  cycles: number; startupMs: number; restMs: number; tailMs: number;
+};
 type Op = "install" | "switch" | "uninstall" | "rollback";
 type Timing = {
   round: number; action: Op; key: string; registry_ms: number; layout_ms?: number; frame_ms?: number;
@@ -25,6 +29,7 @@ export function PluginBench(fixture: Bench) {
   const { keys } = fixture;
   check(keys.length === 3 && keys.every(validSourceKey) && new Set(keys).size === 3,
     "expected three distinct plugin fixtures");
+  check(keys.every(key => fixture.builds[key] >= minSourceBuild), "obsolete plugin fixture");
   const dir = process.dataDir;
   const [mode] = Application.launch().args;
   check(dir && fixture.roots.includes(dir), "unexpected fixture directory");
@@ -71,9 +76,9 @@ export function PluginBench(fixture: Bench) {
     if (!weak) return;
     const item = plugins.list().find(source => source.key === key)!;
     refs.source.push(new WeakRef(item));
-    refs.catalog.push(new WeakRef(item.catalog));
+    if (item.catalog) refs.catalog.push(new WeakRef(item.catalog));
     if (item.account) refs.account.push(new WeakRef(item.account));
-    const method = Object.getPrototypeOf(item.catalog)?.charts;
+    const method = item.catalog && Object.getPrototypeOf(item.catalog)?.charts;
     if (typeof method === "function") refs.prototype_method.push(new WeakRef(method));
     refs.control.push(new WeakRef({}));
     const cycle: { self?: object } = {};
@@ -89,17 +94,25 @@ export function PluginBench(fixture: Bench) {
     }
   }
   let rollbacks = 0, verified = 0, switches = 0;
+  // Browsing enables a source without disabling any previously browsed source.
+  // Track expected membership separately from the registry and its selection.
+  const expectedEnabled = new Set<string>();
   function verify(installed: string[], selected?: string) {
     const rows = Extensions.list();
     const actual = plugins.list().map(item => item.key);
     check(rows.length === installed.length && actual.length === installed.length &&
       !plugins.busy() && !plugins.unavailable().length, "registry state");
-    check(plugins.active()?.key === selected, "wrong selected source");
+    check(plugins.active()?.key === selected, "wrong browsing source");
+    if (installed.length) check(host?.runtime === "sources", "wrong source runtime");
     for (const key of keys) {
       const row = rows.find(item => item.id === plugins.packageID(key));
       check(actual.includes(key) === installed.includes(key) && !!row === installed.includes(key), "package mismatch");
-      if (row) check(row.state === "running" || row.state === "trial", "inactive package");
-      check(!!host?.online(key) === (allowed && key === selected), "online source isolation");
+      if (row) {
+        check(row.state === "running" || row.state === "trial", "inactive package");
+        check(row.api === "1.0" && row.build === fixture.builds[key], "wrong package API or build");
+      }
+      check(plugins.isEnabled(key) === expectedEnabled.has(key), "wrong enabled sources");
+      check(!!host?.online(key) === (allowed && expectedEnabled.has(key)), "online source isolation");
     }
     check(!observed.fetch, "unexpected network attempt");
     verified++;
@@ -174,6 +187,8 @@ export function PluginBench(fixture: Bench) {
       });
     }
     timings.push(row);
+    if (op === "switch" || (op === "install" && !previous)) expectedEnabled.add(key);
+    if (op === "uninstall") expectedEnabled.delete(key);
   }
   async function checkpoint(name: string, ms: number) {
     await writeFile(dir + "/mark-" + name, "ready");
@@ -188,8 +203,12 @@ export function PluginBench(fixture: Bench) {
   }
   async function removeAll(round: number) {
     for (const [index, key] of keys.entries()) {
+      const selected = plugins.active()?.key;
+      const next = selected === key
+        ? plugins.list().find(item => item.key !== key && expectedEnabled.has(item.key))?.key
+        : selected;
       await action(round, "uninstall", key);
-      verify(keys.slice(index + 1));
+      verify(keys.slice(index + 1), next);
     }
   }
   async function cycle(round: number) {
@@ -228,6 +247,7 @@ export function PluginBench(fixture: Bench) {
       startup_activations: activations,
     };
     const populated = mode === "offline" || mode === "active";
+    if (populated) expectedEnabled.add(keys[0]);
     verify(populated ? keys : [], populated ? keys[0] : undefined);
     check(activations === (populated ? 1 : 0), "unexpected activation count");
     if (populated) check(Extensions.list().every(row => row.state === "running"), "trial not accepted");

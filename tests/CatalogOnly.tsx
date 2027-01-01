@@ -14,7 +14,7 @@ function catalog(key: string, name: string, links: boolean) {
   });
   const rows = () => [song(1), song(2)];
   return installed(key, api => api.register({
-    key, name, externalLinks: links,
+    runtime: "sources", key, name,
     catalog: {
       charts: async () => [list],
       recommendations: async () => [list],
@@ -24,7 +24,7 @@ function catalog(key: string, name: string, links: boolean) {
       resolveShare: async () => undefined,
       song: async id => song(id),
     },
-    url: (kind, id) => id === 2 ? undefined : "https://" + key + ".invalid/" + kind + "/" + id,
+    url: !links ? undefined : (kind, id) => id === 2 ? undefined : "https://" + key + ".invalid/" + kind + "/" + id,
   }));
 }
 

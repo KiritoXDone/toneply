@@ -1,5 +1,5 @@
 import { cleanup, computed, effect, List, reduceMotion, signal, Text, untracked, View, type ListRef } from "nsh";
-import { clamp, clock } from "../media";
+import { clamp, clock, trackSource } from "../media";
 import type { LyricLine } from "../lyrics";
 import { useApp } from "../store";
 import { singleWindow } from "../desktopPlatform";
@@ -38,8 +38,10 @@ function Group(props: {
   const showTiming = () => hot() && p.seekable();
   function jump(at?: number) {
     if (!p.seekable()) {
-      if (p.isCloud() && !app.plugins.installed()) app.notify("安装来源插件后可定位播放。");
-      else if (p.isCloud() && !app.music.connected()) app.notify("连接" + app.plugins.name() + "后可定位播放。");
+      const key = p.track() && trackSource(p.track()!);
+      if (p.streamInfo()?.live) app.notify("直播无法跳转进度。");
+      else if (key && !app.plugins.isEnabled(key)) app.notify("启用对应来源插件后可定位播放。");
+      else if (key && app.plugins.session(key)?.needs("stream")) app.notify("连接" + app.plugins.name(key) + "后可定位播放。");
       else app.notify("开始播放后可跳到这一句。");
       return;
     }

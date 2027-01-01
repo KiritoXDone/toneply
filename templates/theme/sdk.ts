@@ -10,8 +10,30 @@ export type Slot =
   | "mini"
   | "desktopLyrics"
   | "settings";
-export type Topic = "clock" | "lyrics" | "audio" | "queue" | "library" | "motion";
+export type Topic = "clock" | "lyrics" | "audio" | "queue" | "library" | "motion" | "sources";
 export type Track = { title: string; artist: string; album: string; duration: number };
+/** Implemented features only. Permissions and account state stay in Toneply. */
+export type SourceCapability = "home" | "catalog" | "search" | "playback" | "quality" |
+  "lyrics" | "cover" | "playlists" | "radio" | "shows" | "comments" | "devices";
+export type SourceSummary = Readonly<{
+  key: string;
+  name: string;
+  enabled: boolean;
+  /** The source currently being browsed, which can differ from stream.source. */
+  active: boolean;
+  capabilities: readonly SourceCapability[];
+}>;
+/** Display metadata for the current track. Rates are in bits/s and Hz. */
+export type StreamSummary = Readonly<{
+  source: string;
+  quality?: string;
+  format?: string;
+  bitrate?: number;
+  sampleRate?: number;
+  bitDepth?: number;
+  preview: boolean;
+  live: boolean;
+}>;
 export type Palette = {
   paper: string;
   surface: string;
@@ -51,7 +73,10 @@ export type Screen = {
   repeat: string;
   shuffle: boolean;
   total: number;
-  /** The remaining fields only arrive for slots with a matching subscription. */
+  // The remaining fields only arrive for slots with a matching subscription.
+  /** The sources topic includes up to 16 installed items and the current online track. */
+  sources?: readonly SourceSummary[];
+  stream?: StreamSummary;
   position?: number;
   fraction?: number;
   motion?: number;
@@ -100,6 +125,11 @@ export type Action =
   | "replayLine"
   | "loopLine"
   | "translation"
+  | "openSources"
+  | "openQuality"
+  | "openDevices"
+  | "openComments"
+  | { type: "source"; key: string }
   | { type: "go"; page: "home" | "library" | "local" | "likes" | "history" }
   | { type: "page"; name: string }
   | {

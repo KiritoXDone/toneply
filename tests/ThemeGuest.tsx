@@ -1,7 +1,8 @@
-import { cleanup, host, mount, Storage } from "nsh";
+import { cleanup, effect, host, mount, Storage } from "nsh";
 import { Shell } from "../src/Desktop";
 import { Toneply } from "../src/store";
 import { parseTheme, type ThemePackage } from "../src/themes/catalog";
+import { installed } from "./runtime";
 
 // The source of this in-memory .toneplytheme is only evaluated by ThemeVm.
 // The three failure buttons let the same healthy shell fail after mounting.
@@ -9,15 +10,24 @@ const pack: ThemePackage = {
   format: "toneply.theme.v1",
   manifest: {
     id: "guest", name: "来客", version: "1.0.0", api: "1.0", author: "Toneply", summary: "桌面测试",
-    slots: ["shell", "playerBar"], mounts: ["playerBar"], subscriptions: { shell: ["clock"] },
+    slots: ["shell", "playerBar"], mounts: ["playerBar"], subscriptions: { shell: ["clock", "sources"] },
   },
   source: `request => {
     const { screen: s, event } = JSON.parse(request);
     if (typeof process !== "undefined" || typeof fetch !== "undefined" || s.queue || s.library)
       throw Error("Unexpected host access");
+    if (request.includes("PRIVATE") || (s.slot === "playerBar" && ("sources" in s || "stream" in s)))
+      throw Error("Unexpected source data");
+    if (s.slot === "shell" && s.position != null && !Array.isArray(s.sources))
+      throw Error("Missing opt-in source list");
+    const origin = s.sources?.[0];
+    if (origin ? (origin.key !== s.stream?.source || !origin.enabled || !origin.active) : s.stream)
+      throw Error("Unexpected source or stream");
     if (event) {
       if (event.kind !== "press") return "null";
       if (event.name === "queue") return JSON.stringify("queue");
+      if (event.name === "sources")
+        return JSON.stringify(origin ? { type: "source", key: origin.key } : "openSources");
       if (event.name === "action") return JSON.stringify({ type: "volume", value: 2 });
       return JSON.stringify({ type: "set", key: "fault", value: event.name });
     }
@@ -33,14 +43,22 @@ const pack: ThemePackage = {
     return JSON.stringify(node("view", { key: "shell", style: { flex: 1, paddingTop: s.safeArea.top } },
       node("view", { style: { flex: 1 } },
         text(s.track.title + " · " + s.total + " · " + s.position),
-        button("queue", "来客队列"), button("tree", "非法组件"),
+        button("queue", "来客队列"), button("sources", origin?.name || "音乐来源"), button("tree", "非法组件"),
         button("timeout", "渲染超时"), button("action", "非法操作")),
       node("slot", { name: "playerBar" })));
   }`,
 };
 
 function ThemeGuest() {
-  const app = new Toneply();
+  const runtime = host.params.origin ? installed("origin", api => api.register({
+    runtime: "sources", key: "origin", name: "虚拟来源", description: "PRIVATE",
+    qualities: [{ id: "standard", label: "PRIVATE" }],
+    async resolve() { throw Error("No playback in this test"); },
+  })) : undefined;
+  const app = new Toneply(undefined, runtime);
+  if (runtime) effect(() => {
+    if (app.sources.visible()) void Storage.setItem("opened-panel", app.sources.key() + "/" + app.sources.page().tab);
+  });
   // Only replace the installed file lookup. Leave the manager, VM pool,
   // projection, validation and native render path intact.
   const bytes = new TextEncoder().encode(JSON.stringify(pack));

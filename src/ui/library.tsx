@@ -1,8 +1,9 @@
 import { batch, cleanup, computed, effect, List, Scroll, signal, Text, untracked, View, type ListRef } from "nsh";
 import { largeLibrary, LocalSearch } from "../localSearch";
-import { scopeNames, type Tab } from "../browse";
+import { scopeNames } from "../browse";
+import { isShare } from "../sourceSearch";
 import { collectionKey, type Playlist } from "../library";
-import { clock, firstPlay, type CollectionRef, type Track } from "../media";
+import { clock, collectionSource, firstPlay, trackSource, type CollectionRef, type Track } from "../media";
 import { useApp } from "../store";
 import { shortcut, onDevice } from "../desktopPlatform";
 import { Cards, CompactSong, Home } from "./home";
@@ -12,34 +13,122 @@ import { Artwork, c, center, Cover, ellipsis, Empty, focusRing, hoverFill, gutte
 import type { Glyph } from "./glyphs";
 
 const songHeight = 61;
-const remoteTabs: Tab[] = ["song", "album", "artist", "playlist"];
 
-function CatalogHint() {
+function CatalogHint(props: { source?: string }) {
   const app = useApp();
-  return <If when={app.plugins.catalogOnly()}>
+  return <If when={app.plugins.catalogOnly(props.source)}>
     <Text style={{ ...ellipsis, color: c().hint, fontSize: 12, lineHeight: 17 }}>
-      {"仅浏览公开曲库 · 播放请前往 " + app.plugins.name()}
+      {"仅浏览公开曲库 · 播放请前往 " + app.plugins.name(props.source)}
     </Text>
   </If>;
 }
 
+function SourceFilter(props: { name: string; source?: string }) {
+  const b = useApp().browse;
+  const chosen = () => b.searchSource() === props.source;
+  const stat = computed(() => b.searchStats().find(item => item.key === props.source));
+  const text = () => props.name + (stat()?.loading ? " …" : stat() ? "  " + stat()!.count : "");
+  return <View testID={props.source ? "search-source-" + props.source : "search-all-sources"} accessible focusable role="tab"
+    accessibilityLabel={text()} accessibilityState={{ selected: chosen(), busy: !!stat()?.loading }}
+    onPress={() => b.selectSearchSource(props.source)}
+    class={focusRing() + (chosen() ? "" : " " + hoverFill())}
+    style={{ ...row, height: 27, maxWidth: 155, gap: 4, paddingHorizontal: 9, cursor: "pointer",
+      borderRadius: 7, backgroundColor: chosen() ? c().tint : "transparent" }}>
+    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 12, fontWeight: chosen() ? 600 : 500,
+      color: chosen() ? c().ink : c().dim }}>{text()}</Text>
+    <If when={stat()?.error}><Icon name="warn" color={c().accent} size={13} /></If>
+  </View>;
+}
+
+function SourceFilters() {
+  const app = useApp(), b = app.browse;
+  const many = () => b.searchSources().length > 3;
+  const selected = computed(() => b.searchSources().find(item => item.key === b.searchSource()));
+  function show() {
+    void app.menu(b.searchSources().map(item => {
+      const stat = b.searchStats().find(row => row.key === item.key);
+      const status = stat?.loading ? "加载中" : stat?.error ? "加载失败" : stat?.count;
+      return { label: item.name + (status === undefined ? "" : " · " + status),
+        checked: b.searchSource() === item.key, onSelect: () => b.selectSearchSource(item.key) };
+    }));
+  }
+  return <View role="tablist" accessibilityLabel="搜索来源" style={{ ...row, flexWrap: "wrap", gap: 4 }}>
+    <SourceFilter name="全部来源" />
+    <If when={many()} else={
+      <Each of={b.searchSources()} key={item => item.key}>{item =>
+        <SourceFilter name={item().name} source={item().key} />
+      }</Each>
+    }>
+      <View role="button" accessible focusable testID="search-source-menu" accessibilityLabel="选择搜索来源"
+        class={focusRing() + " " + hoverFill()} onPress={show}
+        style={{ ...row, gap: 5, height: 27, maxWidth: 230, paddingHorizontal: 9, cursor: "pointer", borderRadius: 7 }}>
+        <Text style={{ ...ellipsis, flexShrink: 1, fontSize: 12, color: c().text }}>
+          {selected()?.name ?? b.searchSources().length + " 个来源"}
+        </Text>
+        <Icon name="down" color={c().hint} size={13} />
+      </View>
+    </If>
+  </View>;
+}
+
 function SearchHeader() {
   const app = useApp(), b = app.browse;
-  const link = () => /(?:https?:\/\/|www\.)/i.test(b.route().query ?? "");
+  const link = () => isShare(b.route().query ?? "");
+  const single = computed(() => {
+    const track = b.data().tracks[0];
+    if (link()) return track && trackSource(track);
+    return b.searchStats().length === 1 ? b.searchStats()[0].key : undefined;
+  });
+  const failures = computed(() => b.searchStats().length > 1 ? b.searchStats().filter(row => row.error) : []);
   return (
-    <View style={{ gap: 17, marginBottom: 14 }}>
-      <Heading large text={link() ? "来自" + app.plugins.name() : "“" + b.route().query + "” 的搜索结果"} />
-      <CatalogHint />
+    <View style={{ gap: 9, marginBottom: 6 }}>
+      <Heading large text={link() ? single() ? "来自" + app.plugins.name(single()) : "分享链接" : "“" + b.route().query + "” 的搜索结果"} />
+      <If when={single()}>{key => <CatalogHint source={key()} />}</If>
       <If when={!link()}>
-        <View style={{ ...row, gap: 9 }}>
-          <Each of={remoteTabs}>{tab =>
-            <Pill id={"tab-" + tab()} text={scopeNames[tab()]} height={32}
-              selected={b.route().tab === tab()} onPress={() => b.search(b.route().query!, tab())} />
-          }</Each>
-        </View>
+        <If when={b.searchTabs().length > 1}>
+          <View style={{ ...row, gap: 7 }}>
+            <Each of={b.searchTabs()}>{tab =>
+              <Pill id={"tab-" + tab()} text={scopeNames[tab()]} height={30}
+                selected={b.route().tab === tab()} onPress={() => b.search(b.route().query!, tab())} />
+            }</Each>
+          </View>
+        </If>
+        <If when={b.searchSources().length > 1 || b.searchSource()}><SourceFilters /></If>
+        <Each of={failures()} key={item => item.key}>{failure =>
+          <View style={{ ...row, gap: 7 }}>
+            <Icon name="warn" size={14} color={c().accent} />
+            <Text role="status" style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 12, color: c().dim }}>
+              {failure().name + " · " + failure().error}
+            </Text>
+            <Pill text="重试" id={"retry-source-" + failure().key} height={26} font={12}
+              onPress={() => void b.retrySource(failure().key)} />
+          </View>
+        }</Each>
       </If>
     </View>
   );
+}
+
+function MoreResults() {
+  const b = useApp().browse;
+  const sources = computed(() => b.searchStats().filter(item => item.hasMore && !item.error && !item.loading));
+  const multiple = () => b.searchStats().length > 1;
+  return <View style={{ ...row, justifyContent: "center", flexWrap: "wrap", gap: 7 }}>
+    <If when={!multiple() || sources().length > 1}>
+      <Pill text="加载更多" id="more-results" height={32} onPress={() => void b.results(true)} />
+    </If>
+    <If when={multiple()}>
+      <Each of={sources()} key={item => item.key}>{item =>
+        <View role="button" accessible focusable testID={"more-source-" + item().key}
+          accessibilityLabel={"加载更多" + item().name} class={focusRing() + " " + hoverFill()}
+          onPress={() => void b.moreFrom(item().key)}
+          style={{ ...row, cursor: "pointer", height: 32, borderRadius: 8, gap: 4, paddingHorizontal: 9, maxWidth: 180 }}>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 13, color: c().text }}>{item().name}</Text>
+          <Icon name="down" size={14} color={c().dim} />
+        </View>
+      }</Each>
+    </If>
+  </View>;
 }
 
 function EmptyLibrary(props: { list?: Playlist }) {
@@ -68,16 +157,23 @@ function EmptyLibrary(props: { list?: Playlist }) {
 
 function ResultStatus(props: { hasRows: boolean; local?: boolean; list?: Playlist }) {
   const app = useApp(), b = app.browse;
+  const name = () => {
+    const list = b.route().list;
+    if (list) return app.plugins.name(collectionSource(list));
+    const stats = b.searchStats();
+    return stats.length > 1 ? "各个来源" : stats[0]?.name ?? app.plugins.name(b.searchSource());
+  };
   const external = () => {
     const list = b.route().list;
-    return list && app.online() && !app.plugins.catalogOnly() && app.plugins.openable(list.kind, list.id) ? list : undefined;
+    return list && app.online() && !app.plugins.catalogOnly(collectionSource(list))
+      && app.plugins.openable(list.kind, list.id, collectionSource(list)) ? list : undefined;
   };
   return (
     <View style={{ ...center, paddingBottom: 30 }}>
       <If when={!props.local && b.loading()} else={
         <If when={!props.local && b.error()} else={
-          <If when={!props.hasRows} else={
-            <If when={!props.local && b.data().more}><Pill text="加载更多" id="more-results" height={34} onPress={() => void b.results(true)} /></If>
+          <If when={!props.hasRows && (props.local || !b.data().more)} else={
+            <If when={!props.local && b.data().more}><MoreResults /></If>
           }>
             <If when={props.local} else={
               <Empty icon="search" title="没有找到相关内容" text="试试其他关键词，或稍后再来看看。"
@@ -87,24 +183,26 @@ function ResultStatus(props: { hasRows: boolean; local?: boolean; list?: Playlis
             </If>
           </If>
         }>
-          <Empty icon={app.online() ? "warn" : "cloud"} title={app.online() ? "暂时无法显示" : app.plugins.name() + "已关闭"} text={b.error()}
-            action={app.online() ? "重试" : "开启" + app.plugins.name()} actionID="resume-results" onPress={() => {
+          <Empty icon={app.online() ? "warn" : "cloud"} title={app.online() ? "暂时无法显示" : name() + "已关闭"} text={b.error()}
+            action={app.online() ? "重试" : "开启" + name()} actionID="resume-results" onPress={() => {
               if (!app.online()) app.change({ online: true });
+              else if (b.searchStats().some(item => item.error)) void b.retrySource();
               else if (b.data().more) void b.results(true);
               else b.load(true);
             }} />
           <If when={!app.online()}><Pill id="source-settings" text="前往设置" icon="prefs"
             onPress={() => app.go({ page: "settings" })} /></If>
           <If when={external()}>{list =>
-            <Pill text={"在" + app.plugins.name() + "打开"} icon="arrow"
+            <Pill text={"在" + name() + "打开"} icon="arrow"
               onPress={() => app.openCollection(list())} />
           }</If>
         </If>
       }>
         <View style={{ ...row, height: props.hasRows ? 45 : 145, gap: 8 }}>
           <Icon name="cloud" color={c().dim} size={18} />
-          <Text role="status" style={{ fontSize: 13, color: c().dim }}>{"正在读取" + app.plugins.name() + "…"}</Text>
+          <Text role="status" style={{ fontSize: 13, color: c().dim }}>{"正在读取" + name() + "…"}</Text>
         </View>
+        <If when={b.searchStats().some(item => !item.loading && item.hasMore && !item.error)}><MoreResults /></If>
       </If>
     </View>
   );
@@ -138,7 +236,10 @@ function GridResults() {
       <If when={saved} else={<ResultStatus hasRows={!!lists().length} />}>
         <If when={!lists().length}>
           <Empty icon="playlist" title="还没有收藏" text="打开歌单、专辑或歌手，在详情页点收藏。"
-            action="浏览精选歌单" onPress={() => app.go({ page: "featured", category: app.plugins.categories()[0] ?? "全部" })} />
+            action={app.plugins.active()?.catalog?.recommendations ? "浏览精选歌单" : "浏览来源"}
+            onPress={() => app.plugins.active()?.catalog?.recommendations
+              ? app.go({ page: "featured", category: app.plugins.categories()[0] ?? "全部" })
+              : app.sources.open()} />
         </If>
       </If>
     </Scroll>
@@ -214,14 +315,14 @@ function Library() {
           }</Each>
         </View>
       </If>
-      <If when={app.plugins.installed()}>
+      <If when={app.plugins.searchable() && app.plugins.enabled().some(item => item.catalog?.resolveShare)}>
         <View style={{ gap: 13, marginTop: 8 }}>
-          <Heading text={"从" + app.plugins.name() + "添加"} />
+          <Heading text="从音乐来源添加" />
           <View style={{ ...row, gap: 20, padding: 18, borderRadius: 13, backgroundColor: c().card }}>
             <View style={{ flex: 1, gap: 7 }}>
               <Text style={{ fontSize: 15, color: c().ink, fontWeight: 600 }}>打开分享链接</Text>
               <Text style={{ color: c().dim, fontSize: 13, lineHeight: 20 }}>
-                {"将" + app.plugins.name() + "分享的单曲、歌单、专辑或歌手链接粘贴到搜索框，按回车打开。收藏只保存在" + onDevice + "。"}
+                {"将已启用来源的单曲、歌单、专辑或歌手分享链接粘贴到搜索框，按回车打开。收藏只保存在" + onDevice + "。"}
               </Text>
             </View>
             <Pill text="前往搜索" icon="search" bg={c().surface} onPress={() => app.focusSearch()} />
@@ -239,6 +340,7 @@ function TableRow(props: { track: Track; index: number; play: () => void; menu: 
   const hover = signal(false);
   const current = computed(() => props.track.id === p.track()?.id);
   const catalog = computed(() => app.plugins.browseOnly(props.track));
+  const source = computed(() => trackSource(props.track) ? app.plugins.label(props.track) : "");
   const time = () => props.track.duration || (current() ? p.duration() : 0);
   return (
     <View onContextMenu={() => props.menu()} onMouseEnter={() => hover.set(true)}
@@ -248,7 +350,7 @@ function TableRow(props: { track: Track; index: number; play: () => void; menu: 
       <View style={{ ...row, gap: 11, flex: 1.25, minWidth: 0, cursor: catalog() ? "default" : "pointer", borderRadius: 7 }}
         testID={"song-" + props.index} accessible role={catalog() ? "text" : "button"} focusable={!catalog()}
         class={catalog() ? "" : focusRing()} onFocus={() => props.onFocus()}
-        accessibilityLabel={(catalog() ? "仅浏览 " : "播放 ") + props.track.title + " · " + props.track.artist}
+        accessibilityLabel={(catalog() ? "仅浏览 " : "播放 ") + props.track.title + " · " + props.track.artist + (source() ? " · " + source() : "")}
         onPress={() => { if (!catalog()) props.play(); }}>
         <View style={{ ...center, width: 31, height: 34 }}>
           <If when={!catalog() && (hover() || current())} else={
@@ -260,7 +362,13 @@ function TableRow(props: { track: Track; index: number; play: () => void; menu: 
         <Cover track={props.track} size={43} radius={7} />
         <View style={{ gap: 4, flex: 1, minWidth: 0 }}>
           <Text style={{ ...uiFont, ...ellipsis, fontSize: 14, color: current() ? c().accent : c().ink, fontWeight: 500 }}>{props.track.title}</Text>
-          <Text style={{ ...ellipsis, fontSize: 12, color: c().dim }}>{props.track.artist}</Text>
+          <View style={{ ...row, gap: 5 }}>
+            <If when={source()}>
+              <Text style={{ ...ellipsis, maxWidth: "44%", fontSize: 12, color: c().dim }}>{source()}</Text>
+              <Text style={{ fontSize: 12, color: c().hint }}>·</Text>
+            </If>
+            <Text style={{ ...ellipsis, flex: 1, fontSize: 12, color: c().dim }}>{props.track.artist}</Text>
+          </View>
         </View>
       </View>
       <View style={{ ...row, flex: 0.87, minWidth: 0, gap: 7 }}>
@@ -282,6 +390,7 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
   const local = () => b.route().page === "local";
   const saved = () => !!props.list && app.saved().has(collectionKey(props.list));
   const search = () => b.route().page === "search";
+  const source = () => props.list ? collectionSource(props.list) : undefined;
   const all = () => props.playable.length === props.tracks.length;
   return (
     <View style={{ marginBottom: 6, gap: 11 }}>
@@ -295,6 +404,7 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
             </View>
           }>
             <Artwork src={props.list?.artwork ?? props.tracks[0]?.artwork} fallback="playlist"
+              source={props.list?.artwork ? source() : props.tracks[0] && trackSource(props.tracks[0])}
               demo={!props.list?.artwork && props.tracks[0]?.id === firstPlay.id}
               size={133} radius={props.list?.kind === "artist" ? 67 : 13} />
           </If>
@@ -304,7 +414,7 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
             <Text role="header" style={{ ...uiFont, fontSize: 24, fontWeight: 700, color: c().ink, letterSpacing: -0.4,
               numberOfLines: 2, textOverflow: "ellipsis" }}>{props.name}</Text>
             <Text style={{ ...ellipsis, fontSize: 13, color: c().dim }}>{props.detail}</Text>
-            <If when={props.list}><CatalogHint /></If>
+            <If when={props.list}><CatalogHint source={source()} /></If>
           </If>
           <View style={{ ...row, gap: 10, marginTop: 5 }}>
             <If when={props.playable.length}>
@@ -314,7 +424,7 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
                 background={c().card} box={35}
                 onPress={() => { app.player.enqueue(props.playable); app.notify("已加入 " + props.playable.length + " 首歌"); }} />
             </If>
-            <If when={app.plugins.catalogOnly() ? props.list : undefined}>{list =>
+            <If when={app.plugins.catalogOnly(source()) ? props.list : undefined}>{list =>
               <CollectionLink id="open-collection" list={list()} named />
             }</If>
             <If when={props.list}>
@@ -322,8 +432,8 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
                 <Pill id="save-collection" icon={saved() ? "check" : "playlist"} selected={saved()}
                   text={saved() ? "已收藏" : "收藏"} onPress={() => app.saveList(props.list!)} />
               </If>
-              <If when={props.list && !app.plugins.catalogOnly() && app.plugins.openable(props.list.kind, props.list.id)}>
-                <IconButton name="external" label={"在" + app.plugins.name() + "打开"}
+              <If when={props.list && !app.plugins.catalogOnly(source()) && app.plugins.openable(props.list.kind, props.list.id, source())}>
+                <IconButton name="external" label={"在" + app.plugins.name(source()) + "打开"}
                   onPress={() => app.openCollection(props.list!)} />
               </If>
             </If>
@@ -451,7 +561,7 @@ function TrackTable() {
     const list = created();
     app.songMenu(track, list && { listID: list.id, index: order()?.[i] ?? i });
   };
-  const name = computed(() => route.list ? route.list.title || app.plugins.name() + scopeNames[route.list.kind] :
+  const name = computed(() => route.list ? route.list.title || app.plugins.name(collectionSource(route.list)) + scopeNames[route.list.kind] :
     created()?.name ?? (route.page === "likes" ? "我喜欢的音乐" :
     route.page === "history" ? "最近播放" : route.page === "local" ? "本机音乐" : "歌单"));
   const info = computed(() => {
@@ -460,7 +570,8 @@ function TrackTable() {
     if (local && filter() && app.local().length) return "仅本次会话   ·   匹配 " + n + " / " + app.local().length + " 首";
     const total = route.list?.count;
     const count = total && total > n && route.list?.kind !== "artist" ? "可见 " + n + " / " + total + " 首" : n + " 首";
-    return (route.list?.subtitle || (route.page === "local" ? "仅本次会话" : "保存在本机")) + "   ·   " + count;
+    if (route.list) return [app.plugins.name(collectionSource(route.list)), route.list.subtitle, count].filter(Boolean).join("   ·   ");
+    return (route.page === "local" ? "仅本次会话" : "保存在本机") + "   ·   " + count;
   });
   const sort = () => void app.menu(["默认顺序", "按歌名", "按歌手", "按时长"].map((label, i) => ({
     label, checked: i === sorted(), onSelect: () => { sorted.set(i); selected.set(-1); },

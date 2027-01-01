@@ -3,13 +3,14 @@ import type { Action, Input, Screen } from "../../templates/theme/sdk";
 import type { Instance } from "./pool";
 import type { ThemeSlot } from "./catalog";
 import type { Toneply } from "../store";
-import { clamp, type Track } from "../media";
+import { clamp, trackSource, type Track } from "../media";
 import { singleWindow, windows, mainCaptionHeight } from "../desktopPlatform";
 import { c, isDark, width, height } from "../ui/kit";
 import { captionWidth } from "../ui/stageCaption";
 import { desktopSize } from "../placement";
 import { choicesFor, supplier } from "./mix";
 import { observeAudio } from "./visualizer";
+import { sourceScreen } from "./sources";
 
 // Bounded projections, not references to the engine or desktop resources.
 // Long text, invalid controls and virtual rows cannot inflate every message.
@@ -45,8 +46,9 @@ export function listen(app: Toneply, active: () => boolean, data: "audio" | "lyr
 }
 export function visible(app: Toneply, slot: ThemeSlot) {
   if (!app.showing()) return false;
-  if (slot === "mini") return app.mini();
   if (slot === "desktopLyrics") return app.desktop();
+  if (app.sources.visible()) return false;
+  if (slot === "mini") return app.mini();
   if (slot === "settings") return app.mainVisible() && app.themes.panel();
   return app.mainVisible() && !app.themes.panel() && !(singleWindow && app.settings());
 }
@@ -58,6 +60,10 @@ export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full:
   const topics = slot === "settings" ? [] : (manifest.subscriptions?.[slot] ?? []);
   const active = computed(() => visible(app, slot));
   const moving = computed(() => active() && p.playing() && !reduceMotion());
+  // Cache the opt-in source snapshot independently of the motion/clock rate.
+  const sources = topics.includes("sources")
+    ? computed(() => sourceScreen(app.plugins, p.track(), p.streamInfo(), !!p.excerpt()))
+    : undefined;
   const tick = signal(0);
   if (topics.includes("lyrics")) listen(app, active, "lyrics");
   if (topics.includes("audio")) listen(app, moving, "audio");
@@ -114,8 +120,9 @@ export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full:
     };
     if (topics.includes("clock") && active()) {
       screen.position = app.preview() ?? p.position();
-      screen.fraction = clamp(screen.position / (p.duration() || 1), 0, 1);
+      screen.fraction = p.duration() > 0 ? clamp(screen.position / p.duration(), 0, 1) : 0;
     }
+    if (sources && active()) Object.assign(screen, sources());
     if (topics.includes("lyrics") && active()) {
       const index = p.line(),
         doc = p.doc(),
@@ -177,7 +184,8 @@ export function dispatch(
   action: Action,
   kind: Input["kind"]
 ) {
-  if (app.themes.panel() || app.pluginPrompt() || !visible(app, screen.slot)) return;
+  if (screen.slot === "desktopLyrics" || screen.slot === "settings" ||
+    app.themes.panel() || app.pluginPrompt() || !visible(app, screen.slot)) return;
   const p = app.player;
   const continuous = kind === "start" || kind === "move" || kind === "cancel";
   if (continuous && (typeof action === "string" || !["seek", "volume", "set"].includes(action.type))) return;
@@ -217,6 +225,26 @@ export function dispatch(
         return app.focusSearch();
       case "open":
         return void app.importFiles();
+      case "openSources":
+        return app.sources.open();
+      case "openDevices": {
+        const current = app.plugins.active();
+        if (!current || (screen.sources && !screen.sources.some(source => source.active && source.key === current.key))) return;
+        if (typeof current.actions?.devices === "function" || typeof current.actions?.remoteState === "function")
+          app.sources.open(current.key, "devices");
+        return;
+      }
+      case "openQuality":
+      case "openComments": {
+        const track = p.track();
+        const key = track && trackSource(track);
+        if (!key || (screen.sources && screen.stream?.source !== key)) return;
+        const item = app.plugins.forKey(key);
+        if (action === "openComments") {
+          if (typeof item?.actions?.comments === "function") app.sources.open(key, "comments");
+        } else if (typeof item?.resolve === "function" && item.qualities?.length) app.sources.open(key, "quality");
+        return;
+      }
       case "demo":
         return app.demo();
       case "back":
@@ -233,8 +261,13 @@ export function dispatch(
     }
   }
   switch (action.type) {
+    case "source":
+      if (screen.sources?.some(source => source.key === action.key) &&
+          app.plugins.list().some(source => source.key === action.key))
+        app.sources.open(action.key);
+      return;
     case "page":
-      if (!screen.ownsShell || screen.slot === "mini" || screen.slot === "desktopLyrics") return;
+      if (!screen.ownsShell || screen.slot === "mini") return;
       app.cancelDrag?.();
       app.queueOpen.set(false);
       app.themes.page.set(action.name);

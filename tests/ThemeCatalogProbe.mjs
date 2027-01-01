@@ -43,7 +43,7 @@ try {
     const path = id + ".toneplytheme";
     const manifest = {
       id, version: "1.0.0", api: "1.0", name: id, author: "Demo", summary: "示例", slots: ["home"],
-      subscriptions: { home: ["clock"] },
+      subscriptions: { home: ["clock", "sources"] },
     };
     write(path, JSON.stringify({ format: "toneply.theme.v1", manifest, source: "(() => ({}))" }, null, 2));
     return path;

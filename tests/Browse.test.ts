@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import { Browse } from "../src/browse";
 import type { CollectionRef, Track } from "../src/media";
+import type { SearchOptions, SearchSource } from "../src/sourceSearch";
 import { list, origin, sampleCatalog, SampleError, track } from "./sampleCatalog";
 
 const tracks = (count: number, start = 1) => Array.from({ length: count }, (_, i) => track(start + i));
@@ -635,4 +636,274 @@ test("changing application access refreshes song search and cancels late results
   expect(b.data().tracks).toEqual([track(42)]);
   expect(publicSearch).toBe(2);
   expect(b.error()).toBe("");
+});
+
+function aggregate(items: SearchSource[], options: Partial<SearchOptions> = {}) {
+  const discovery = sampleCatalog(async () => { throw new Error("Unexpected discovery request"); });
+  const state = { enabled: true, items, active: "alpha" };
+  const b = new Browse(() => state.enabled, () => {}, discovery, undefined, () => state.active,
+    { sources: () => state.items, debounceMs: 0, ...options });
+  b.go({ page: "library" });
+  b.activate(true);
+  return { b, state, discovery };
+}
+
+const song = (key: string, id = 7): Track => ({ ...track(id, "春日"), id: key + ":" + id });
+
+test("discovery skips unsupported branches even when there are no search sources", async () => {
+  let capability: SearchSource["catalog"];
+  const { b, discovery } = aggregate([], { discovery: () => capability });
+  const calls: string[] = [];
+  discovery.charts = async () => { calls.push("charts"); return [list(1)]; };
+  discovery.recommendations = async () => { calls.push("picks"); return [list(2)]; };
+  discovery.songs = async () => { calls.push("songs"); return [track(1)]; };
+  b.go({ page: "home" });
+  await turn();
+  expect(calls).toEqual([]);
+  expect(b.homeBusy()).toBe(false);
+  capability = { charts: discovery.charts };
+  b.switchSource();
+  await turn();
+  expect(calls).toEqual(["charts"]);
+  expect(b.charts()).toEqual([list(1)]);
+  expect(b.homeError()).toBe("");
+  capability = { recommendations: discovery.recommendations };
+  b.switchSource();
+  await turn();
+  expect(calls).toEqual(["charts", "picks"]);
+  expect(b.charts()).toEqual([]);
+  expect(b.picks()).toEqual([list(2)]);
+});
+
+test("aggregate search caches source filters, resumes individual cursors and survives discovery changes", async () => {
+  const calls: string[] = [];
+  const sources: SearchSource[] = ["alpha", "beta"].map(key => ({
+    key, name: key, catalog: { searchSongs: async (query, offset) => {
+      calls.push(key + "/" + offset);
+      return { rows: [song(key, offset + 7)], more: offset === 0 };
+    } },
+  }));
+  const { b, state } = aggregate(sources);
+  b.search("春日");
+  await turn();
+  expect(b.searchTabs()).toEqual(["song"]);
+  expect(b.searchSources().map(item => item.key)).toEqual(["alpha", "beta"]);
+  expect(b.data().tracks).toEqual([song("alpha"), song("beta")]);
+  b.selectSearchSource("beta");
+  expect(b.searchSource()).toBe("beta");
+  expect(b.data().tracks).toEqual([song("beta")]);
+  await b.moreFrom("beta");
+  b.view().y = 125;
+  state.active = "beta";
+  b.switchSource();
+  expect(b.view().y).toBe(125);
+  expect(b.searchText()).toBe("春日");
+  b.back();
+  expect(b.searchSource()).toBe(undefined);
+  expect(b.data().tracks).toEqual([song("alpha"), song("beta"), song("beta", 8)]);
+  await b.results(true);
+  expect(calls).toEqual(["alpha/0", "beta/0", "beta/1", "alpha/1"]);
+  b.forward();
+  expect(b.searchSource()).toBe("beta");
+  expect(b.view().y).toBe(125);
+  expect(b.data().tracks).toEqual([song("beta"), song("beta", 8)]);
+});
+
+test("narrowing the filter reuses a pending query and cancels only the sources it hides", async () => {
+  const response = pending<Track[]>();
+  const pendingKeys: string[] = [], cancelled: string[] = [];
+  const sources: SearchSource[] = ["alpha", "beta"].map(key => ({
+    key, name: key, catalog: {
+      async searchSongs(_, __, ___, signal) {
+        pendingKeys.push(key);
+        signal.addEventListener("abort", () => cancelled.push(key));
+        return response.promise;
+      },
+    },
+  }));
+  const { b } = aggregate(sources);
+  b.search("春日");
+  b.selectSearchSource("beta");
+  expect(b.loading()).toBe(true);
+  expect(pendingKeys).toEqual(["alpha", "beta"]);
+  expect(cancelled).toEqual(["alpha"]);
+  response.resolve([song("beta")]);
+  await turn();
+  expect(b.data().tracks).toEqual([song("beta")]);
+  expect(b.loading()).toBe(false);
+});
+
+test("an explicitly selected collection-only source starts with an implemented search type", async () => {
+  const { b } = aggregate([
+    { key: "alpha", name: "甲", catalog: { searchSongs: async () => [song("alpha")] } },
+    { key: "beta", name: "乙", catalog: {
+      searchCollections: async (_, kind) => [{ ...list(7, kind), source: "beta" }],
+    } },
+  ]);
+  b.search("专辑", undefined, "beta");
+  await turn();
+  expect(b.route().tab).toBe("album");
+  expect(b.searchTabs()).toEqual(["album", "artist", "playlist"]);
+  expect(b.data().lists[0]?.source).toBe("beta");
+});
+
+test("an empty authorization list never falls back to discovery, even after leaving and returning", async () => {
+  let calls = 0;
+  const { b, state, discovery } = aggregate([]);
+  discovery.searchSongs = async () => { calls++; return []; };
+  b.search("不公开");
+  await turn();
+  expect(b.error()).toContain("来源");
+  expect(b.searchSources()).toEqual([]);
+  state.items = [{ key: "alpha", name: "甲", catalog: { searchSongs: async () => [song("alpha")] } }];
+  b.sourcesChanged("alpha");
+  await turn();
+  expect(b.data().tracks).toEqual([song("alpha")]);
+  b.go({ page: "likes" });
+  state.items = [];
+  b.sourcesChanged("alpha");
+  b.back();
+  expect(b.data().tracks).toEqual([]);
+  expect(b.searchStats()).toEqual([]);
+  expect(calls).toBe(0);
+});
+
+test("revocation drops one pending source, while a new grant only refreshes that source", async () => {
+  let signal: AbortSignal | undefined, connected = false, betaCalls = 0;
+  const late = pending<Track[]>();
+  const alpha = { key: "alpha", name: "甲", account: {
+    connected: () => connected, search: async () => [song("alpha", 8)],
+  }, catalog: { searchSongs: async (_: string, __: number, ___: number, s: AbortSignal) => {
+    signal = s;
+    return late.promise;
+  } } };
+  const beta = { key: "beta", name: "乙", catalog: { searchSongs: async () => {
+    betaCalls++;
+    return [song("beta")];
+  } } };
+  const { b, state } = aggregate([alpha, beta]);
+  b.search("春日");
+  await turn();
+  expect(b.loading()).toBe(true);
+  state.items = [beta];
+  b.sourcesChanged("alpha");
+  expect(signal?.aborted).toBe(true);
+  expect(b.data().tracks).toEqual([song("beta")]);
+  expect(b.loading()).toBe(false);
+  state.items = [alpha, beta];
+  connected = true;
+  b.sourcesChanged("alpha");
+  late.resolve([song("alpha")]);
+  await turn();
+  expect(b.data().tracks).toEqual([song("alpha", 8), song("beta")]);
+  expect(betaCalls).toBe(1);
+});
+
+test("suggestions debounce, honor the filter, cancel on navigation and never send links or local text", async () => {
+  const calls: string[] = [], old = pending<string[]>();
+  let signal: AbortSignal | undefined;
+  const sources: SearchSource[] = ["alpha", "beta"].map(key => ({
+    key, name: key, catalog: { suggest: async (q, request) => {
+      calls.push(key + "/" + q);
+      if (q === "慢") { signal = request; return old.promise; }
+      return [q + "日"];
+    } },
+  }));
+  const { b, state } = aggregate(sources);
+  b.selectSearchSource("alpha");
+  b.suggest("旧"); b.suggest("春");
+  await turn();
+  expect(b.suggestions()).toEqual(["春日"]);
+  b.suggest("慢");
+  await turn();
+  expect(b.suggesting()).toBe(true);
+  b.go({ page: "local" });
+  expect(signal?.aborted).toBe(true);
+  old.resolve(["过期"]);
+  b.suggest("私有");
+  await turn();
+  b.go({ page: "library" });
+  b.suggest(" https://other.invalid/sensitive ");
+  await turn();
+  state.enabled = false;
+  b.clearOnline();
+  b.suggest("离线");
+  await turn();
+  expect(b.suggestions()).toEqual([]);
+  expect(b.suggesting()).toBe(false);
+  expect(calls).toEqual(["alpha/春", "alpha/慢"]);
+});
+
+test("a share uses only its original source, including collection cache lookups, and never becomes a keyword", async () => {
+  const calls: string[] = [];
+  const items: SearchSource[] = ["alpha", "beta"].map(key => ({
+    key, name: key, catalog: {
+      searchSongs: async () => { calls.push(key + "/search"); return []; },
+      resolveShare: async text => {
+        calls.push(key + "/share");
+        return { kind: text.endsWith("song") ? "song" : "album", id: 7 };
+      },
+      song: async id => song(key, id),
+    },
+  }));
+  const { b, discovery } = aggregate(items, {
+    shareSource: text => text.startsWith("https://beta.invalid/") ? "beta" : undefined,
+  });
+  discovery.songs = async row => { calls.push(row.source + "/album"); return []; };
+  b.picks.set([{ ...list(7, "album"), source: "alpha" }]);
+  b.selectSearchSource("alpha");
+  b.search("https://beta.invalid/song");
+  await turn();
+  expect(b.data().tracks).toEqual([song("beta")]);
+  b.search("https://beta.invalid/album");
+  await turn();
+  expect(b.route().list?.source).toBe("beta");
+  expect(b.route().list?.title).toBe("");
+  for (const value of ["https://else.invalid/track", "ftp://else.invalid/path", "www.else.invalid"]) {
+    b.search(value);
+    await turn();
+    expect(b.error()).toContain("分享链接");
+  }
+  expect(calls).toEqual(["beta/share", "beta/share", "beta/album"]);
+});
+
+test("a cached share never migrates to a different plugin claiming the same host", async () => {
+  const calls: string[] = [];
+  let owner = "alpha";
+  const sources: SearchSource[] = ["alpha", "beta"].map(key => ({
+    key, name: key, catalog: {
+      resolveShare: async () => { calls.push(key); return { kind: "song", id: 7 }; },
+      song: async id => song(key, id),
+    },
+  }));
+  const { b, state } = aggregate(sources, { shareSource: () => owner });
+  b.search("https://share.invalid/song/7");
+  await turn();
+  b.sourcesChanged("beta");
+  await turn();
+  expect(b.data().tracks).toEqual([song("alpha")]);
+  owner = "beta";
+  state.items = sources.slice(1);
+  b.sourcesChanged("alpha");
+  await turn();
+  expect(b.error()).toContain("分享链接");
+  expect(b.data().tracks).toEqual([]);
+  expect(calls).toEqual(["alpha"]);
+});
+
+test("an unrelated grant never restarts a pending share resolution", async () => {
+  let calls = 0;
+  const waiting = pending<Track>();
+  const { b } = aggregate([{ key: "alpha", name: "甲", catalog: {
+    resolveShare: async () => { calls++; return { kind: "song", id: 7 }; },
+    song: async () => waiting.promise,
+  } }], { shareSource: () => "alpha" });
+  b.search("https://share.invalid/song/7");
+  await turn();
+  b.sourcesChanged("beta");
+  expect(calls).toBe(1);
+  expect(b.loading()).toBe(true);
+  waiting.resolve(song("alpha"));
+  await turn();
+  expect(b.data().tracks).toEqual([song("alpha")]);
 });

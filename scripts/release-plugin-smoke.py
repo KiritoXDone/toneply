@@ -1,4 +1,5 @@
-"""Check the unmodified, signed distribution in an isolated NSH macOS host."""
+"""Check a signed sources distribution in an isolated NSH macOS host."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,11 +11,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def check_release(work):
+def check_release(work, check_only):
     config = json.loads((ROOT / "nsh.json").read_bytes())
-    package = ROOT / "dist" / ("Toneply-Plugins-" + config["version"] + ".toneplyrepo")
-    if package.is_symlink() or not package.is_file() or not 72 < package.stat().st_size <= 16 * 1024 * 1024:
-        raise SystemExit("Expected a bounded, signed release under dist/.")
+    package = ROOT / "dist/sources" / ("Toneply-Plugins-" + config["version"] + ".toneplyrepo")
+    if not check_only and (package.is_symlink() or not package.is_file() or
+                           not 72 < package.stat().st_size <= 16 * 1024 * 1024):
+        raise SystemExit("Expected a bounded, signed release under dist/sources/.")
     cli = os.environ.get("NSH") or shutil.which(str(ROOT / ".tools/nsh/bin/nsh")) or shutil.which("nsh")
     if not cli:
         raise SystemExit("Set NSH to the NSH 0.12.0 CLI.")
@@ -25,12 +27,17 @@ def check_release(work):
     data = home / "Library/Application Support" / config["id"]
     for directory in [project / "src", project / "tests", work / "tmp", data]:
         directory.mkdir(parents=True, mode=0o700)
-    env = dict(PATH="/usr/bin:/bin:/usr/sbin:/sbin", HOME=str(home), CFFIXED_USER_HOME=str(home),
+    cargo = ROOT / ".nsh/cargo"
+    if not (cargo / "registry").is_dir():
+        cargo = Path.home() / ".cargo"
+    env = dict(PATH=os.environ["PATH"], HOME=str(home), CFFIXED_USER_HOME=str(home),
                LANG="en_US.UTF-8", TMPDIR=str(work / "tmp"), NSH_TSC=str(tsc), CARGO_NET_OFFLINE="true",
-               CARGO_HOME=str(work / "cargo"), CARGO_TARGET_DIR=str(work / "target"))
+               RUSTUP_HOME=os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup")),
+               CARGO_HOME=os.environ.get("CARGO_HOME", str(cargo)),
+               CARGO_TARGET_DIR=os.environ.get("CARGO_TARGET_DIR", str(ROOT / "target")))
 
     def run(*command):
-        result = subprocess.run(command, cwd=project, env=env, timeout=90, stdin=subprocess.DEVNULL,
+        result = subprocess.run(command, cwd=project, env=env, timeout=480 if "package" in command else 90, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         # A JS error in the window tree can coexist with a successful timer
         # and a zero process status. Never accept the marker alone.
@@ -38,24 +45,33 @@ def check_release(work):
             detail = result.stdout[-1800:].replace(str(work), "<isolated>")
             raise SystemExit(f"{Path(command[0]).name} failed ({result.returncode})\n{detail}")
 
-    for name in ["plugins", "pluginRepository", "repositoryKey", "source", "library", "media", "audioSource",
-                 "queue", "lyrics"]:
+    for name in ["plugins", "pluginRepository", "repositoryKey", "library", "media", "audioSource", "queue", "lyrics",
+                 "source", "sourceAdapter", "sourceData", "sourceFiles", "sourceGuest", "sourceLimits", "sourcePrefs",
+                 "sourceRuntime", "sourceSession"]:
         shutil.copyfile(ROOT / "src" / (name + ".ts"), project / "src" / (name + ".ts"))
-    for name in ["tsconfig.json", "tests/ReleasePluginProbe.tsx"]:
+    # The signed extension host now shares its registry with the source VM.
+    # Build its real native bindings from a fixed set of source directories.
+    for name in ["ext/toneply-native/src", "ext/toneply-native/icons"]:
+        shutil.copytree(ROOT / name, project / name)
+    for name in ["nsh.lock", "ext/toneply-native/Cargo.toml", "ext/toneply-native/Cargo.lock",
+                 "tsconfig.json", "tests/ReleasePluginProbe.tsx"]:
         shutil.copyfile(ROOT / name, project / name)
     # Keep the published host ID, trust root and permission ceiling. Do not
     # generate, use or copy any secret signing material into the test host.
     identity = {key: config[key] for key in ("id", "version", "build", "extensions")}
     identity["name"] = "ToneplyReleaseCheck"
     grants = {key: config["capabilities"][key] for key in ("network", "picker", "openUrl", "application", "fs")}
-    manifest = {**identity, "application": {"quitMode": "platform"},
+    manifest = {**identity, "application": {"quitMode": "platform"}, "dependencies": config["dependencies"],
                 "capabilities": {**grants, "windows": {"kinds": ["normal"], "overlay": True}}}
     (project / "nsh.json").write_text(json.dumps(manifest))
     (project / "App.tsx").write_text(
         'import { mount } from "nsh";\nimport { ReleasePluginProbe } from "./tests/ReleasePluginProbe";\n'
         'mount(ReleasePluginProbe, ' + json.dumps({"home": str(data)}) + ');\n')
-    shutil.copyfile(package, data / "release.toneplyrepo")
     run(cli, "--offline", "check")
+    if check_only:
+        print("PASS isolated sources release probe type check")
+        return
+    shutil.copyfile(package, data / "release.toneplyrepo")
     run(cli, "--offline", "package", "--target", "macos", "--arch", "arm64", "--sign", "-", "--out", work / "out")
     bundle = work / "out" / (identity["name"] + ".app")
     run("/usr/bin/codesign", "--verify", "--strict", "--deep", bundle)
@@ -73,8 +89,11 @@ def check_release(work):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-only", action="store_true", help="type-check the probe without reading a release")
+    args = parser.parse_args()
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise SystemExit("The production signature check requires macOS arm64.")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="toneply-release-check-") as directory:
-        check_release(Path(directory).resolve())
+        check_release(Path(directory).resolve(), args.check_only)

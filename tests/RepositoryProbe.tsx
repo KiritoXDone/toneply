@@ -2,12 +2,12 @@
 // No package is installed, activated or evaluated.
 import { expect, test } from "nsh/test";
 import type { ExtensionInfo } from "nsh/extensions";
-import { openRepository, repositoryAction, type Listing } from "../src/pluginRepository";
-import { packageLimit, repositoryLimit, sourceHostID } from "../src/plugins";
+import { openRepository, repositoryAction, RepositoryCompatibilityError, type Listing } from "../src/pluginRepository";
+import { packageLimit, repositoryLimit, sourceHostID } from "../src/sourceLimits";
 
 type Cases = Record<string, string>;
 type Fixtures = {
-  valid: string; future: string; framing: Cases; entries: Cases; packages: Cases;
+  valid: string; future: string; framing: Cases; incompatible: Cases; oldPackage: string; entries: Cases; packages: Cases;
   boundary: string; largeItem: string; largeFile: string;
 };
 type PublishedEntry = Pick<Listing, "key" | "name" | "version" | "build" | "api" | "playback" | "summary" | "size"> & {
@@ -43,7 +43,9 @@ export function repositoryTests(fixtures: Fixtures) {
         hosts: ["covers.example.invalid", "api.example.invalid"],
         grants: "2 个网络域名 · 选择文件 · 打开网页",
       });
-      expect(rows[1]).toMatchObject({ playback: "catalog", grants: "无需额外权限", hosts: [] });
+      expect(rows[1]).toMatchObject({
+        version: "0.1.0", build: 2, api: "1.0", playback: "catalog", grants: "无需额外权限", hosts: [],
+      });
       for (const row of rows) await packageHeader(row);
     }
   });
@@ -65,6 +67,7 @@ export function repositoryTests(fixtures: Fixtures) {
       id: sourceHostID + ".demo", version: row.version, build: row.build, state: "running", api: "1.0",
     };
     expect(repositoryAction(row)).toBe("install");
+    expect(repositoryAction({ ...row, build: 1 })).toBe("incompatible");
     expect(repositoryAction(row, installed)).toBe("current");
     expect(repositoryAction(row, { ...installed, state: "trial" })).toBe("current");
     for (const state of ["failed", "incompatible"] as const)
@@ -78,6 +81,20 @@ export function repositoryTests(fixtures: Fixtures) {
     const [future] = await openRepository(decode(fixtures.future));
     expect(repositoryAction(future)).toBe("incompatible");
     expect(repositoryAction(future, installed)).toBe("incompatible");
+  });
+
+  test("incompatible signed repositories and old package manifests give a specific error", async () => {
+    async function incompatible(kind: string, value: Promise<unknown>) {
+      try { await value; } catch (error) {
+        expect(error instanceof RepositoryCompatibilityError).toBe(true);
+        expect((error as Error).message).toContain(kind + "与当前版本不兼容");
+        return;
+      }
+      throw Error("Unexpected acceptance of incompatible source");
+    }
+    for (const data of Object.values(fixtures.incompatible)) await incompatible("插件仓库", openRepository(decode(data)));
+    const [row] = await openRepository(decode(fixtures.oldPackage));
+    await incompatible("插件包", row.packageBytes());
   });
 
   for (const group of ["framing", "entries"] as const) {
@@ -120,12 +137,15 @@ export function releaseTest(encoded: string) {
     // of the projection returned by the repository parser.
     const indexSize = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(4, true);
     const index = JSON.parse(new TextDecoder().decode(data.subarray(72, 72 + indexSize)));
+    expect(index).toMatchObject({ format: "toneply.repository.v1", runtime: "sources", host: sourceHostID });
     const entries: PublishedEntry[] = index.entries;
     expect(entries.length > 0).toBe(true);
     expect(rows.map(row => row.key)).toEqual(entries.map(item => item.key));
     expect(new Set(rows.map(row => row.key)).size).toBe(entries.length);
     for (const [i, row] of rows.entries()) {
       const { capabilities, ...fields } = entries[i];
+      expect(fields.build >= 2).toBe(true);
+      expect(fields.api).toBe("1.0");
       const { network } = capabilities;
       const hosts = [...new Set([...network.hosts, ...network.http.map(rule => rule.host)])];
       const labels = [hosts.length ? hosts.length + " 个网络域名" : "", capabilities.picker ? "选择文件" : "",

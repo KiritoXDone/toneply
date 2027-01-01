@@ -2,7 +2,7 @@ import { expect, open, test, type App } from "nsh/test";
 import { encodeState, initialState } from "../src/library";
 import { firstPlay } from "../src/media";
 
-const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/index.tpr?ref=main";
+const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/index.tpr?ref=main";
 
 function windowsApp(online = false) {
   const state = initialState();
@@ -131,6 +131,7 @@ for (const online of [true, false]) {
     expect(app.accessibility("id:contribute-plugin")?.label).toBe("提交插件");
     if (!online) {
       expect(app.texts().some(text => text.includes("当前处于离线模式"))).toBe(true);
+      expect(app.texts().some(text => text.includes(".toneplysource"))).toBe(true);
       expect(app.accessibility("id:refresh-repository")?.disabled).toBe(true);
       expect(app.accessibility("id:repository-online")?.label).toBe("开启在线并刷新");
       await app.clock!.fastForward(30000);

@@ -34,13 +34,16 @@ export function PluginProbe(fixture: Fixture) {
     throw Error("The extension smoke test is offline");
   };
   const api: SourceHost = {
+    runtime: "sources",
     online: key => enabled && source()?.key === key,
     settingsOpen: () => false,
     changed() {},
+    services() { throw Error("Unexpected service request"); },
     register(item) {
       registrations++;
       check(!source() && item.key === "example" && item.name === fixture.name, "Unexpected source registration");
-      check(item.playback === "catalog" && item.externalLinks === false && !item.account, "Unexpected example mode");
+      check(item.runtime === "sources" && !item.resolve && !item.url && !item.account && !item.permissions,
+        "Unexpected example capabilities");
       source.set(item);
       return () => {
         check(source() === item, "Unexpected cleanup");
@@ -77,16 +80,23 @@ export function PluginProbe(fixture: Fixture) {
     const current = source();
     check(current, "Missing registered source");
     const { catalog, key } = current;
+    check(catalog?.charts && catalog.songs && catalog.searchSongs && catalog.suggest &&
+      current.actions?.home && current.pages?.[0], "Incomplete example source");
     const signal = new AbortController().signal;
     check(await catalog.charts(signal).then(() => false, () => true), "Disabled example accepted a request");
     enabled = true;
     try {
       const [list] = await catalog.charts(signal);
-      check(list?.source === key && list.count > 0, "Missing example chart");
+      check(list?.source === key && list.count && list.count > 0, "Missing example chart");
       const rows = await catalog.songs(list, signal);
       check(rows.length === list.count && rows.every(row => row.id.startsWith(key + ":")), "Wrong example songs");
-      const matches = await catalog.searchSongs(rows[0].title, 0, 1, signal);
-      check(matches.length === 1 && matches[0].id === rows[0].id, "Example search failed");
+      const page = await current.actions.home({ page: current.pages[0].id }, signal);
+      check(page.sections[0]?.lists?.[0]?.id === list.id, "Example home failed");
+      const suggestions = await catalog.suggest(rows[0].artist, signal);
+      check(suggestions[0] === rows[0].title, "Example suggestions failed");
+      const matches = await catalog.searchSongs(rows[0].artist, 0, 1, signal);
+      check(!Array.isArray(matches) && matches.rows.length === 1 && matches.rows[0].id === rows[0].id &&
+        matches.more && matches.nextOffset === 1, "Example search failed");
     } finally {
       enabled = false;
     }

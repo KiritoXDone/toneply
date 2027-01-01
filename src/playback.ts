@@ -2,9 +2,10 @@ import { AudioPlayer, batch, computed, platform, signal } from "nsh";
 import demoAudio from "../assets/FirstPlay/tide.mp3";
 import demoText from "../assets/FirstPlay/tide.lrc?url";
 import { LyricDocument, type LyricLine } from "./lyrics";
-import { clamp, firstPlay, isCloudTrack, type Track } from "./media";
+import { clamp, firstPlay, isCloudTrack, trackSource, validSourceKey, type Track } from "./media";
 import * as order from "./queue";
-import { SourceError, notices, type StreamResolver, type Issue, type Excerpt } from "./audioSource";
+import { SourceError, notices, readStream, validQuality, type StreamResolver, type StreamInfo,
+  type Issue, type Excerpt } from "./audioSource";
 
 type Engine = "idle" | "loading" | "playing" | "waiting" | "paused" | "ended" | "error";
 type Attachment = { url: string; release: () => void };
@@ -15,6 +16,7 @@ type Dependencies = {
   lyrics: (track: Track) => Promise<LyricDocument | undefined>;
   loadCloudLyrics?: (track: Track, signal: AbortSignal) => Promise<LyricDocument | undefined>;
   resolve?: StreamResolver;
+  quality?: (track: Track) => string | undefined;
   makePlayer?: (url: string, volume: number) => AudioPlayer;
   online: () => boolean;
   hasSource?: (track: Track) => boolean;
@@ -26,6 +28,20 @@ type Dependencies = {
   outsideExcerpt?: () => void;
   userCommand?: () => void;
 };
+
+// In NSH 0.12 a rejected play() can arrive before the matching error event.
+// Exceptions and event payloads use different names for the same failures.
+function nativeIssue(error: unknown): Issue | undefined {
+  let code: unknown;
+  try { code = (error as { code?: unknown } | null)?.code; }
+  catch { return; }
+  switch (code) {
+    case "decode": case "not-supported": return "format";
+    case "not-allowed": case "ERR_ACCESS_DENIED": return "denied";
+    case "quota-exceeded": case "ERR_NSH_QUOTA_EXCEEDED": return "limit";
+    case "unavailable": case "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM": return "unavailable";
+  }
+}
 
 // This coordinator is owned by the application, never by a particular window.
 // UI events change intent. Only an event from the active generation can move
@@ -42,10 +58,15 @@ export class Playback {
   readonly failureSerial = signal(0);
   readonly issue = signal<Issue | undefined>();
   readonly excerpt = signal<Excerpt | undefined>();
+  private readonly stream = signal<Readonly<StreamInfo> | undefined>();
+  readonly streamInfo = computed(() => this.stream());
   readonly synced = signal(false);
   readonly isCloud = computed(() => !!(this.track() && isCloudTrack(this.track()!)));
   readonly seekable = computed(() => this.duration() > 0 && (!this.isCloud() || this.synced()));
   readonly doc = signal<LyricDocument | undefined>();
+  readonly lyricSource = signal<string | undefined>();
+  private readonly beforeMatch = signal<{ doc?: LyricDocument; source?: string; loading?: boolean } | undefined>();
+  readonly canUndoLyrics = computed(() => !!this.beforeMatch());
   readonly lyricState = signal<"empty" | "loading" | "ready" | "error">("empty");
   readonly offset: () => number;
   readonly adjustment: () => number;
@@ -60,6 +81,9 @@ export class Playback {
   private attachment?: Attachment;
   private streamRequest?: AbortController;
   private streamTimer?: number;
+  private expiryTimer?: number;
+  private selection?: { quality?: string };
+  private renewing = false;
   private refreshed = false;
   private requestedCloud = false;
   private generation = 0;
@@ -73,7 +97,6 @@ export class Playback {
   private nativeTimer?: number;
   private lyricRequest?: AbortController;
   private lyricRevision = 0;
-  private cloudDocument = false;
   private showText = false;
   private showWords = false;
   private visible = true;
@@ -92,6 +115,7 @@ export class Playback {
     batch(() => {
       this.queue.set(queue);
       this.requestedCloud = this.registered = false;
+      this.selection = undefined;
       this.excerpt.set(undefined);
       this.issue.set(undefined);
       this.problem.set("");
@@ -112,7 +136,7 @@ export class Playback {
   }
 
   private applyQueue(queue: order.Queue, play: boolean) {
-    const changed = queue.current !== this.queue().current;
+    const changed = queue.current !== this.queue().current || order.activeTrack(queue)?.id !== this.track()?.id;
     if (changed || play) {
       const track = order.activeTrack(queue);
       batch(() => {
@@ -123,6 +147,7 @@ export class Playback {
         this.issue.set(undefined);
         this.excerpt.set(undefined);
         this.requestedCloud = false;
+        this.selection = undefined;
         this.phase.set(track ? "paused" : "idle");
         this.intended.set(false);
         this.soft.set(false);
@@ -170,13 +195,28 @@ export class Playback {
     this.resume();
   }
 
+  // A paused or restored queue stays silent. Apply the choice on the next
+  // play. Keep the queue entry, confirmed position, lyrics and history.
+  changeQuality(quality?: string) {
+    if (this.disposed || !this.isCloud() || (quality !== undefined && !validQuality(quality))) return;
+    if (this.selection && this.selection.quality === quality) return;
+    this.dep.userCommand?.();
+    this.selection = { quality };
+    this.refreshed = this.renewing = false;
+    this.restartStream();
+  }
+
   private resume() {
     const track = this.track();
     if (!track || this.disposed) return;
     clearTimeout(this.releaseTimer);
     this.problem.set("");
     this.issue.set(undefined);
-    if (!this.intended()) this.refreshed = false;
+    if (!this.intended()) this.refreshed = this.renewing = false;
+    if (this.expired()) {
+      this.stopEngine();
+      this.phase.set("paused");
+    }
     this.intended.set(true);
     if (this.phase() === "ended" || (this.duration() && this.position() >= this.duration())) this.anchor(0);
     if (this.phase() === "playing") return;
@@ -226,21 +266,32 @@ export class Playback {
       if (remote) {
         if (!this.dep.resolve) throw new SourceError("setup");
         const request = this.streamRequest = new AbortController();
-        const result = await this.dep.resolve(track, request.signal);
+        if (!this.selection) {
+          const quality = this.dep.quality?.(track);
+          this.selection = { quality: validQuality(quality) ? quality : undefined };
+        }
+        this.loadTimer = setTimeout(() => {
+          if (this.streamRequest === request) this.failSource("network");
+        }, 15000);
+        const result = await this.dep.resolve(track, request.signal, this.selection.quality);
         if (generation !== this.generation || this.disposed || request.signal.aborted) return;
+        clearTimeout(this.loadTimer);
         this.streamRequest = undefined;
-        const segment = result.preview;
-        if (segment && (!Number.isFinite(segment.start) || !Number.isFinite(segment.end) ||
-            segment.start < 0 || segment.end <= segment.start || segment.end > 86400))
-          throw new SourceError("format");
+        const { excerpt: segment, info, url: mediaURL } = readStream(result);
+        if (generation !== this.generation) return;
+        // Only this exact host-issued token denotes the bundled sample.
+        if (mediaURL.startsWith("toneply:") && mediaURL !== "toneply:sample") throw new SourceError("format");
+        url = mediaURL === "toneply:sample" ? demoAudio : mediaURL;
+        if (info?.expiresAt !== undefined && info.expiresAt <= Date.now()) return this.renew();
+        this.stream.set(info);
+        if (info?.expiresAt !== undefined) this.watchExpiry(info.expiresAt, generation);
         const before = this.excerpt();
-        if (result.preview?.start !== before?.start || result.preview?.end !== before?.end) {
+        if (info?.live || segment?.start !== before?.start || segment?.end !== before?.end) {
           this.loop.set(undefined);
-          this.duration.set(segment ? segment.end - segment.start : track.duration);
+          this.duration.set(info?.live ? 0 : segment ? segment.end - segment.start : track.duration);
           this.anchor(0);
         }
-        this.excerpt.set(result.preview);
-        url = result.url;
+        this.excerpt.set(segment);
       } else if (track.id === firstPlay.id) url = demoAudio;
       else {
         const source = await this.dep.open(track);
@@ -253,15 +304,19 @@ export class Playback {
       const live = () => generation === this.generation && this.player === player && !this.disposed;
       player.on("load", ({ duration }) => {
         if (!live()) return;
+        if (remote && this.expired()) return this.renew();
         clearTimeout(this.loadTimer);
-        if (!Number.isFinite(duration) || duration <= 0)
+        // NSH reports Infinity for an indefinite stream. Require explicit
+        // provider intent and never treat a DVR window as a seekable song.
+        const broadcast = this.stream()?.live === true;
+        if (!(duration > 0) || (!Number.isFinite(duration) && !(broadcast && duration === Infinity)))
           return remote ? this.failSource("format") : this.fail("音频时长无效，请尝试其他文件。");
         // A preview is already clipped by the provider. Do not play a full
         // response when the provider authorized only an excerpt.
         const clip = this.excerpt();
         if (clip && duration > clip.end - clip.start + 0.5) return this.failSource("denied");
-        if (remote) this.synced.set(true);
-        this.duration.set(duration);
+        if (remote) this.synced.set(!broadcast);
+        this.duration.set(broadcast ? 0 : clip ? Math.min(clip.end - clip.start, duration) : duration);
         this.playerReady = true;
         // Media Foundation and GtkMediaFile may reopen a file on seek or replay.
         // Keep that lease until stopEngine has disposed the native player.
@@ -269,14 +324,16 @@ export class Playback {
           this.attachment?.release();
           this.attachment = undefined;
         }
-        const start = this.position() < duration ? this.position() : 0;
+        const start = this.position() < this.duration() ? this.position() : 0;
         if (start > 0) this.seekEngine(start);
         else this.anchor(start);
         if (this.intended()) this.playNative(generation);
         else this.freeze();
       });
-      player.on("progress", ({ currentTime }) => {
+      player.on("progress", ({ currentTime, duration }) => {
         if (!live() || !this.playerReady) return;
+        const clip = this.excerpt();
+        if (clip && duration > clip.end - clip.start + 0.5) return this.failSource("denied");
         if (player.state === "playing") {
           // A platform restart or late play acknowledgement must not undo
           // a pause. A seek can still report its new position while paused.
@@ -295,6 +352,7 @@ export class Playback {
         if ((remote || !this.registered) && this.position() > previous && player.state === "playing") {
           this.markPlaying();
           if (remote) {
+            this.renewing = false;
             clearTimeout(this.streamTimer);
             this.streamTimer = undefined;
             this.confirmStart();
@@ -307,12 +365,10 @@ export class Playback {
         else if (player.state === "playing" && (remote || this.registered)) this.markPlaying();
         else if (player.state === "paused") this.interrupted(player);
       });
-      player.on("error", ({ code }) => {
+      player.on("error", error => {
         if (!live()) return;
-        if (remote) {
-          if (code === "decode" || code === "not-supported") this.failSource("format");
-          else this.reconnect();
-        } else this.fail(code === "not-allowed" ? "无法读取文件，请重新选择。" : "此音频无法解码，请检查文件或格式。");
+        if (remote) this.handleStreamError(error);
+        else this.fail(error.code === "not-allowed" ? "无法读取文件，请重新选择。" : "此音频无法解码，请检查文件或格式。");
       });
       player.on("end", () => {
         if (!live() || !this.intended()) return;
@@ -336,7 +392,7 @@ export class Playback {
       player.preload();
     } catch (e) {
       if (generation !== this.generation) return;
-      if (remote) this.failSource(e instanceof SourceError ? e.reason : "network");
+      if (remote) this.failSource(e instanceof SourceError ? e.reason : nativeIssue(e) ?? "network");
       else this.fail("无法打开这首歌，请检查文件后重试。");
     }
   }
@@ -359,6 +415,12 @@ export class Playback {
     }, 15000);
   }
 
+  private handleStreamError(error: unknown) {
+    const issue = nativeIssue(error);
+    if (issue) this.failSource(issue);
+    else this.reconnect();
+  }
+
   private reconnect() {
     if (!this.intended()) {
       this.stopEngine();
@@ -366,12 +428,42 @@ export class Playback {
     }
     if (this.refreshed || !this.dep.online()) return this.failSource(this.dep.online() ? "interrupted" : "offline");
     this.refreshed = true;
+    this.restartStream();
+  }
+
+  private restartStream() {
     this.stopEngine();
+    if (!this.intended()) return;
     this.phase.set("waiting");
     this.resume();
   }
 
+  private expired() {
+    const until = this.stream()?.expiresAt;
+    return until !== undefined && until <= Date.now();
+  }
+
+  private watchExpiry(until: number, generation: number) {
+    const delay = Math.min(until - Date.now(), 2_147_483_647);
+    this.expiryTimer = setTimeout(() => {
+      if (generation !== this.generation) return;
+      if (Date.now() < until) this.watchExpiry(until, generation);
+      else this.renew();
+    }, Math.max(0, delay));
+  }
+
+  private renew() {
+    // An OS pause can precede a delayed expiry timer or a wake callback.
+    if (this.intended() && this.playerReady && this.player?.state === "paused") this.interrupted(this.player);
+    // Only real progress can rearm automatic renewal. A source returning
+    // stale URLs must not trigger an unbounded loop or spend the network retry.
+    if (this.intended() && this.renewing) return this.failSource("interrupted");
+    this.renewing = true;
+    this.restartStream();
+  }
+
   private playNative(generation: number) {
+    if (generation !== this.generation) return;
     const player = this.player!;
     const attempt = ++this.playAttempt;
     const preroll = !this.isCloud() && !this.registered;
@@ -384,9 +476,9 @@ export class Playback {
       if (attempt !== this.playAttempt) return;
       if (player.state === "playing" && !preroll) this.markPlaying();
       else if (player.state === "paused") this.interrupted(player);
-    }, () => {
+    }, error => {
       if (generation !== this.generation || attempt !== this.playAttempt || !this.intended()) return;
-      if (this.isCloud()) this.reconnect();
+      if (this.isCloud()) this.handleStreamError(error);
       else this.fail("播放失败，请重试或重新选择文件。");
     });
   }
@@ -427,22 +519,25 @@ export class Playback {
   }
 
   connectionChanged() {
-    if (!this.isCloud()) return;
     if (!this.dep.online()) return this.disconnect();
+    if (!this.isCloud()) return;
     if (this.phase() === "error") this.phase.set("paused");
     this.problem.set("");
     this.issue.set(undefined);
   }
 
-  disconnect(expired = false) {
-    if (!this.isCloud()) return;
+  disconnect(expired = false, source?: string) {
+    const track = this.track();
+    this.invalidateLyrics(source);
+    if (!track || !isCloudTrack(track) || (source !== undefined && source !== trackSource(track))) return;
     const active = this.intended() || !!this.problem();
     this.hold(this.estimatedTime());
     this.stopEngine();
     this.problem.set("");
     this.issue.set(undefined);
-    if (this.cloudDocument || this.lyricRequest) this.resetText();
+    if (this.lyricRequest) this.resetText();
     this.requestedCloud = false;
+    this.selection = undefined;
     if (expired && active) this.failSource("expired");
   }
 
@@ -491,6 +586,12 @@ export class Playback {
   }
 
   private failSource(reason: Issue) {
+    if (reason === "expired" || reason === "signIn") {
+      this.requestedCloud = false;
+      const track = this.track();
+      if (track) this.invalidateLyrics(trackSource(track));
+      if (this.lyricRequest) this.resetText();
+    }
     this.issue.set(reason);
     this.fail(notices[reason]);
   }
@@ -539,13 +640,13 @@ export class Playback {
 
   private anchor(seconds: number) {
     this.timeAnchor = performance.now();
-    this.position.set(clamp(seconds, 0, this.duration() || 86400));
+    this.position.set(clamp(seconds, 0, this.duration() || (this.stream()?.live ? Number.MAX_SAFE_INTEGER : 86400)));
     if (this.showText || this.loop()) this.updateText();
   }
 
   estimatedTime() {
     const dt = this.playing() ? clamp((performance.now() - this.timeAnchor) / 1000, 0, 0.55) : 0;
-    return Math.min(this.duration() || 86400, this.position() + dt);
+    return Math.min(this.duration() || (this.stream()?.live ? Number.MAX_SAFE_INTEGER : 86400), this.position() + dt);
   }
 
   seek(seconds: number) {
@@ -558,6 +659,11 @@ export class Playback {
     const target = clamp(seconds, 0, this.duration());
     const loop = this.loop();
     if (loop && (target < loop.start || target >= loop.end)) this.loop.set(undefined);
+    if (this.expired()) {
+      this.anchor(target);
+      this.renew();
+      return;
+    }
     this.requested = target;
     this.requestStart = performance.now();
     this.endRetry = false;
@@ -613,7 +719,8 @@ export class Playback {
     ++this.lyricRevision;
     this.lyricRequest?.abort();
     this.lyricRequest = undefined;
-    this.cloudDocument = false;
+    this.beforeMatch.set(undefined);
+    this.lyricSource.set(undefined);
     this.doc.set(undefined);
     this.loop.set(undefined);
     this.line.set(-1);
@@ -629,9 +736,55 @@ export class Playback {
     this.updateText();
   }
 
+  // Keep the original only for the current playback. A local import, a new
+  // track or a fresh default lookup supersedes any outstanding undo.
+  undoLyrics() {
+    const prior = this.beforeMatch();
+    if (!prior) return;
+    batch(() => {
+      if (prior.doc) {
+        this.useLyrics(prior.doc);
+        this.lyricSource.set(prior.source);
+      } else {
+        this.resetText();
+        if (prior.loading) this.ensureLyrics(false, true);
+      }
+    });
+  }
+
+  private invalidateLyrics(source?: string) {
+    const affected = (key?: string) => key && (!source || key === source);
+    // A secondary source may still be showing when the original loses
+    // access. Never resurrect that original after a later reconnect.
+    if (affected(this.beforeMatch()?.source)) this.beforeMatch.set({});
+    if (affected(this.lyricSource())) {
+      if (this.beforeMatch()) this.undoLyrics();
+      else this.resetText();
+    }
+  }
+
+  replaceLyrics(trackID: string, doc: LyricDocument, source?: string): boolean {
+    const track = this.track();
+    if (this.disposed || !track || track.id !== trackID ||
+        (source !== undefined && (!validSourceKey(source) || !this.dep.online()))) return false;
+    const revision = this.lyricRevision;
+    const safe = new LyricDocument(doc);
+    if (!safe.lines.length || revision !== this.lyricRevision) return false;
+    const prior = this.beforeMatch() ?? {
+      doc: this.doc(), source: this.lyricSource() ?? (this.lyricRequest ? trackSource(track) : undefined),
+      loading: !!this.lyricRequest,
+    };
+    batch(() => {
+      this.useLyrics(safe);
+      this.lyricSource.set(source ?? trackSource(track));
+      if (source) this.beforeMatch.set(prior);
+    });
+    return true;
+  }
+
   ensureLyrics(retry = false, preview = false) {
     const track = this.track();
-    if (!track || (!this.showText && !preview) || (!retry && (this.doc() || this.lyricState() === "loading"))) return;
+    if (this.disposed || !track || (!this.showText && !preview) || (!retry && (this.doc() || this.lyricState() === "loading"))) return;
     const remote = isCloudTrack(track);
     // A saved queue never contacts an audio source merely by being restored.
     if (remote && (!this.dep.online() || (this.dep.hasSource && !this.dep.hasSource(track)) || (!this.requestedCloud && !retry))) return;
@@ -646,8 +799,11 @@ export class Playback {
         : this.dep.lyrics(track);
     void result.then(doc => {
       if (revision !== this.lyricRevision || this.disposed) return;
+      if (remote && doc) doc = new LyricDocument(doc);
+      if (revision !== this.lyricRevision || this.disposed) return;
       this.lyricRequest = undefined;
-      this.cloudDocument = remote && !!doc;
+      this.beforeMatch.set(undefined);
+      this.lyricSource.set(doc?.lines.length ? trackSource(track) : undefined);
       this.doc.set(doc);
       this.lyricState.set(doc?.lines.length ? "ready" : "empty");
       this.updateText();
@@ -720,6 +876,7 @@ export class Playback {
 
   wake() {
     const player = this.player;
+    if (this.expired()) return this.renew();
     if (!player || !this.playerReady) return;
     if (this.intended() && player.state === "paused") {
       this.interrupted(player);
@@ -737,6 +894,9 @@ export class Playback {
 
   private stopEngine() {
     this.invalidateOpen();
+    clearTimeout(this.expiryTimer);
+    if (this.stream()?.live) this.position.set(0);
+    this.stream.set(undefined);
     this.synced.set(false);
     if (this.isCloud()) { this.line.set(-1); this.word.set(-1); }
     clearTimeout(this.streamTimer);

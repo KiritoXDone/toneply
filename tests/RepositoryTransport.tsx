@@ -3,7 +3,7 @@ import { Storage } from "nsh";
 // Only the disposable app in repository-ui-smoke imports this module. Its
 // manifest grants no network access. Never fall through to a real fetch.
 export function installTransport(release: string) {
-  const root = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/";
+  const root = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/";
   const all = Uint8Array.from(atob(release), c => c.charCodeAt(0));
   const end = 72 + new DataView(all.buffer).getUint32(4, true);
   const index = all.slice(0, end);

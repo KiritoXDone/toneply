@@ -56,22 +56,24 @@ class ManifestRegression(unittest.TestCase):
                     r.check_grants(bad, packaged)
     def test_repository_grants_are_separate_and_versioned(self):
         repositories = {
-            "api.github.com": "/repos/Kindness-Net/toneply-{}/contents/v1/",
-            "raw.githubusercontent.com": "/Kindness-Net/toneply-{}/main/v1/",
+            "api.github.com": "/repos/Kindness-Net/toneply-{}/contents/{}/",
+            "raw.githubusercontent.com": "/Kindness-Net/toneply-{}/main/{}/",
         }
         for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
             rows = grants['network']['http']
             for host, template in repositories.items():
                 indices = [i for i, row in enumerate(rows) if row['host'] == host]
                 prefixes = [rows[i]['pathPrefixes'][0] if packaged else rows[i]['pathPrefix'] for i in indices]
-                self.assertCountEqual(prefixes, [template.format(kind) for kind in ('plugins', 'themes')])
+                self.assertCountEqual(prefixes, [template.format("plugins", "sources"), template.format("themes", "v1")])
                 for i, prefix in zip(indices, prefixes):
                     other = next(p for p in prefixes if p != prefix)
                     with self.subTest(packaged=packaged, missing=prefix), self.assertRaises(SystemExit):
                         bad = copy.deepcopy(grants)
                         del bad['network']['http'][i]
                         r.check_grants(bad, packaged)
-                    for wrong in [other, prefix[:-1], prefix.replace('/v1/', '/v2/'), prefix.lower()]:
+                    wrong_channel = (prefix.replace('/sources/', '/v1/') if prefix.endswith('/sources/')
+                                     else prefix.replace('/v1/', '/v2/'))
+                    for wrong in [other, prefix[:-1], wrong_channel, prefix.lower()]:
                         with self.subTest(packaged=packaged, prefix=prefix, wrong=wrong), self.assertRaises(SystemExit):
                             bad = copy.deepcopy(grants)
                             if packaged:

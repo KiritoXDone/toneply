@@ -82,7 +82,11 @@ for source in map(pathlib.Path, ["src/playback.ts", "tests/Baseline.tsx"]):
         line = f'import {alias} from "../assets/FirstPlay/fixture.flac?url";'
         if body.count(line) != 1:
             sys.exit("Unexpected bundled audio import in " + source.name)
-        body = body.replace(line, f'const {alias} = "";')
+        # Route the benchmark's sample identifier to the validated loopback
+        # fixture. Production sources always retain HTTPS-only validation.
+        url = 'Application.launch().args[2]' if source.name == "playback.ts" else '""'
+        decl = 'import { Application } from "nsh";\n' if source.name == "playback.ts" else ""
+        body = body.replace(line, decl + f'const {alias} = {url};')
     source.write_text(body)
 def stamp(millis):
     return "%02d:%02d.%02d" % (millis//60000, millis//1000%60, millis//10%100)

@@ -11,6 +11,8 @@ import { LocalSession, chooseFiles, pickLyrics, selectedPath } from "./local";
 import { onDevice, singleWindow } from "./desktopPlatform";
 import { clamp, cloudID, collectionSource, firstPlay, trackSource, type CollectionRef, type Track } from "./media";
 import { Plugins, readPackage } from "./plugins";
+import { SourceCenter } from "./sourceCenter";
+import { readSourceFile } from "./sourceFiles";
 import type { ExtensionsModule } from "nsh/extensions";
 import { Playback } from "./playback";
 import { activeIndex, toggleShuffle } from "./queue";
@@ -46,6 +48,7 @@ type PluginPrompt = {
 };
 
 export class Toneply {
+  readonly sources = new SourceCenter(this);
   readonly themes = new ThemeManager(this);
   readonly ready = signal(false);
   readonly main = signal(true);
@@ -91,7 +94,8 @@ export class Toneply {
     open: track => this.files.open(track),
     cancelOpen: () => this.files.cancelOpen(),
     lyrics: track => this.files.lyrics(track),
-    resolve: (track, signal) => this.music.resolve(track, signal),
+    quality: track => this.plugins.session(trackSource(track) ?? "")?.policy().quality,
+    resolve: (track, signal, quality) => this.music.resolve(track, signal, quality),
     loadCloudLyrics: (track, signal) => this.music.lyrics(track, signal),
     outsideExcerpt: () => this.notify("当前为试听片段，这一句超出可播放范围。"),
     online: this.online,
@@ -128,15 +132,15 @@ export class Toneply {
       selected: source => {
         if (this.ready()) this.change({ source });
       },
-      changed: expired => {
+      changed: (expired, key) => {
         if (this.disposed) return;
-        this.player.disconnect(expired);
-        this.browse.clearOnline();
+        this.player.disconnect(expired, key);
+        this.sources.invalidated(key);
+        this.browse.sourcesChanged(key);
       },
-      switched: () => {
-        this.player.disconnect();
-        this.browse.switchSource(this.plugins.categories()[0]);
-      },
+      available: key => this.browse.sourcesChanged(key),
+      saved: () => this.saveSoon(),
+      switched: () => this.browse.switchSource(this.plugins.categories()[0]),
     }, runtime);
     this.music = this.plugins.music;
     this.collections = computed(() => {
@@ -144,7 +148,9 @@ export class Toneply {
       return key ? this.library().collections.filter(item => collectionSource(item) === key) : [];
     });
     this.browse = new Browse(this.online, text => this.notify(text), this.plugins.catalog,
-      this.music, () => this.plugins.active()?.key);
+      this.music, () => this.plugins.active()?.key,
+      { sources: () => this.plugins.searchSources(), shareSource: text => this.plugins.shareSource(text),
+        discovery: () => this.plugins.active()?.catalog });
     effect(() => {
       if (!this.settings() || this.repository() || !this.showing() || (singleWindow && !this.mainVisible())) untracked(() => this.music.cancelScan());
     });
@@ -170,6 +176,7 @@ export class Toneply {
         this.cancelSpace();
         this.cancelDrag?.();
         this.returnToLine?.();
+        this.sources.changedTrack();
         this.preview.set(undefined);
         if (!this.player.track()) this.immersive.set(false);
       });
@@ -267,7 +274,7 @@ export class Toneply {
       this.diskError.set("原存档无法读取，已保留原文件。本次离线打开，更改不会保存。");
     }
     if (this.disposed) return;
-    const loading = this.plugins.start(state.preferences.source);
+    const loading = this.plugins.start(state.preferences.source, state.preferences.sources);
     if (loading) await loading;
     if (this.disposed) return;
     const source = this.plugins.active()?.key;
@@ -279,6 +286,7 @@ export class Toneply {
       this.player.restore(state.queue, state.position);
       this.immersive.set(state.immersive && !!this.player.track());
       this.ready.set(true);
+      this.plugins.networkChanged();
     });
     if (state.preferences.appIcon !== "ink") void this.syncIcon(false);
   }
@@ -308,8 +316,10 @@ export class Toneply {
 
   snapshot(): Snapshot {
     return {
-      preferences: this.prefs(), library: this.library(),
-      queue: this.player.queue(), position: this.player.excerpt() ? 0 : this.player.position(), immersive: this.themes.savedStage(),
+      preferences: { ...this.prefs(), source: this.plugins.active()?.key, sources: this.plugins.snapshot() },
+      library: this.library(), queue: this.player.queue(),
+      position: this.player.excerpt() || this.player.streamInfo()?.live ? 0 : this.player.position(),
+      immersive: this.themes.savedStage(),
     };
   }
 
@@ -328,6 +338,7 @@ export class Toneply {
   }
   dispose() {
     this.disposed = true;
+    this.sources.close();
     this.themes.dispose();
     this.pluginPrompt()?.finish(false);
     this.browse.activate(false);
@@ -386,6 +397,7 @@ export class Toneply {
     reveal("main");
   }
   closeMain() {
+    this.sources.close();
     this.cancelDrag?.();
     this.cancelSpace();
     this.main.set(false);
@@ -407,6 +419,7 @@ export class Toneply {
     if (this.disposed || this.pluginPrompt()) return;
     if (this.themes.prompt()) return;
     if (this.themes.panel()) this.themes.close();
+    this.sources.close();
     batch(() => {
       if (singleWindow) {
         if (!this.settings()) this.returnToStage = this.immersive();
@@ -422,6 +435,7 @@ export class Toneply {
   }
 
   prepareThemeStudio() {
+    this.sources.close();
     this.cancelDrag?.();
     this.cancelSpace();
     if (singleWindow) this.leaveSettings(true);
@@ -433,7 +447,7 @@ export class Toneply {
     this.wake(false);
   }
 
-  // Windows hosts settings in the main pane. Keep browsing history intact
+  // Windows and Linux host settings in the main pane. Keep browsing history intact
   // and restore the previous player view only on an explicit return.
   private leaveSettings(restore = false) {
     if (!singleWindow || !this.settings()) return;
@@ -475,7 +489,7 @@ export class Toneply {
       for (const value of files) {
         const path = /^file:/i.test(value) === dropped ? selectedPath(value) : undefined;
         if (!path) return notice("请选择本机文件。");
-        if (/\.(?:toneplyrepo|nshpkg)$/i.test(path)) plugin = true;
+        if (/\.(?:toneplyrepo|nshpkg|toneplysource)$/i.test(path)) plugin = true;
         paths.push(path);
       }
       if (paths.some(path => /\.(?:toneplytheme|toneplymix)$/i.test(path))) {
@@ -502,7 +516,7 @@ export class Toneply {
     this.browse.search(query);
   }
 
-  // On Windows the app owns the confirmation inside its main window.
+  // On Windows and Linux the app owns the confirmation inside its main window.
   // macOS presents the system alert on the separate preferences window.
   async confirmPlugin(title: string, description: string, label: string, removing = false) {
     if (this.disposed || !this.settings() || this.pluginPrompt()) return false;
@@ -526,8 +540,8 @@ export class Toneply {
   installNotice(key?: string) {
     if (!this.prefs().online) return "当前为离线模式，安装后不会联网加载曲库。";
     const active = this.plugins.active()?.key;
-    if (!active) return "安装后将自动选用，并按当前联网设置加载公开曲库。";
-    if (key && active !== key) return "选用后将按当前联网设置加载公开曲库。";
+    if (!active) return "安装后将自动启用，并按当前联网设置加载公开曲库。";
+    if (key && active !== key) return "启用后将按当前联网设置加载公开曲库。";
     return "当前来源会按联网设置加载公开曲库。";
   }
 
@@ -538,9 +552,16 @@ export class Toneply {
       const path = selection ?? await FileDialog.openFile({
         title: "选择音乐来源插件",
         buttonLabel: "选择",
-        filters: [{ name: "NSH 签名插件", extensions: ["nshpkg"] }],
+        filters: [{ name: "音乐来源", extensions: ["nshpkg", "toneplysource"] }],
       });
       if (!path || !valid()) return;
+      if (/\.toneplysource$/i.test(path)) {
+        const file = await readSourceFile(path);
+        if (!valid()) return;
+        const intro = "独立音源 · " + file.name + "（" + file.key + "）\n运行在隔离环境。网络、独立存储和云端写入需要另行授权。";
+        if (await this.confirmPlugin("安装独立音源？", intro + "\n仅安装你信任的本机文件。", "安装")) return file;
+        return;
+      }
       // A picker or drop authorizes a read, not execution. Preview no
       // metadata from the package before NSH verifies the signature.
       const bytes = await readPackage(path);
@@ -551,18 +572,30 @@ export class Toneply {
     }, valid);
   }
 
+  async enableSource(key: string, value: boolean) {
+    const session = this.plugins.session(key);
+    if (!session || this.plugins.busy() || session.enabled() === value) return;
+    const track = this.player.track();
+    if (!value && (session.connected() || (track && trackSource(track) === key)) &&
+      !await this.confirmPlugin("停用「" + session.source.name + "」？",
+        "会暂停这个来源的账号会话并停止它的播放。其他来源和本机歌单不受影响。", "停用", true)) return;
+    if (session === this.plugins.session(key)) this.plugins.setEnabled(key, value);
+  }
+
   async uninstallSource(key: string) {
     const item = this.plugins.list().find(source => source.key === key);
-    const warning = this.plugins.active() === item ? "将断开连接并停止在线播放。" : "";
+    const warning = this.plugins.isEnabled(key) ? "将断开此来源并清除插件的独立存储。" : "将清除插件的独立存储。";
     if (!item || this.plugins.busy() || !await this.confirmPlugin("卸载「" + item.name + "」？",
       warning + "本机文件、歌单和收藏都会保留。", "卸载", true)) return;
     if (this.plugins.list().includes(item)) await this.plugins.uninstall(this.plugins.packageID(key));
   }
 
   async removePackage(id: string) {
-    if (!this.plugins.unavailable().some(item => item.id === id) || this.plugins.busy()) return;
-    if (await this.confirmPlugin("移除不可用的插件？", "歌单和收藏都会保留。", "移除", true) &&
-      this.plugins.unavailable().some(item => item.id === id)) await this.plugins.uninstall(id);
+    const failed = () => this.plugins.unavailable().some(item => item.id === id) ||
+      this.plugins.damaged().some(key => this.plugins.packageID(key) === id);
+    if (this.plugins.busy() || !failed()) return;
+    if (await this.confirmPlugin("移除不可用的插件？", "此插件的独立存储也会被移除。歌单和收藏都会保留。", "移除", true) &&
+      failed()) await this.plugins.uninstall(id);
   }
 
   toggleDesktop() {
@@ -572,6 +605,7 @@ export class Toneply {
   go(route: Route) {
     if (singleWindow && this.pluginPrompt()) return;
     if (route.page === "settings") return this.showSettings();
+    this.sources.close();
     batch(() => {
       this.leaveSettings();
       this.themes.page.set(undefined);
@@ -584,12 +618,13 @@ export class Toneply {
   }
   focusSearch() {
     if (singleWindow && this.pluginPrompt()) return;
+    this.sources.close();
     this.leaveSettings();
     this.themes.page.set(undefined);
     this.openMain();
     this.queueOpen.set(false);
     this.immersive.set(false);
-    if (!this.plugins.installed() && this.browse.route().page !== "local") this.browse.go({ page: "local" });
+    if (!this.plugins.searchable() && this.browse.route().page !== "local") this.browse.go({ page: "local" });
     queueMicrotask(() => {
       const text = this.browse.route().page === "local" ? this.localFilter() : this.browse.searchText();
       this.searchRef?.focus();
@@ -609,6 +644,7 @@ export class Toneply {
   }
   escape() {
     if (singleWindow && this.pluginPrompt()) this.pluginPrompt()?.finish(false);
+    else if (this.sources.visible()) this.sources.back();
     else if (this.themes.panel()) this.themes.close();
     else if (this.themes.preview()) this.themes.cancel();
     else if (this.scrubbing()) this.cancelDrag?.();
@@ -630,7 +666,8 @@ export class Toneply {
     this.prefs.set({ ...this.prefs(), ...patch });
     if (patch.appIcon) void this.syncIcon(true);
     if (patch.online !== undefined) {
-      if (!patch.online) this.music.disconnect();
+      if (!patch.online) this.sources.invalidated();
+      this.plugins.networkChanged();
       this.player.connectionChanged();
       this.browse.clearOnline();
     }
@@ -768,16 +805,16 @@ export class Toneply {
   }
   openTrack(track: Track) {
     const id = cloudID(track);
-    if (id && this.plugins.accepts(track)) void this.external("song", id);
+    if (id && this.plugins.accepts(track)) void this.external("song", id, trackSource(track));
   }
   openCollection(list: CollectionRef) {
-    if (this.plugins.active()?.key === collectionSource(list)) void this.external(list.kind, list.id);
+    if (this.plugins.isEnabled(collectionSource(list))) void this.external(list.kind, list.id, collectionSource(list));
   }
-  async external(kind: "song" | CollectionRef["kind"], id: number) {
-    const url = this.plugins.url(kind, id);
+  async external(kind: "song" | CollectionRef["kind"], id: number, key?: string) {
+    const url = this.plugins.url(kind, id, key);
     if (!url) return;
     try { if ((await openUrl(url)).opened) return; } catch {}
-    this.notify("无法在浏览器中打开" + this.plugins.name());
+    this.notify("无法在浏览器中打开" + this.plugins.name(key));
   }
   async menu(items: (MenuItem | false | undefined)[], at?: { x: number; y: number }) {
     this.menuOpen.set(true);
@@ -786,13 +823,15 @@ export class Toneply {
   songMenu(track: Track, source?: { listID: string; index: number }) {
     const active = this.plugins.accepts(track), playable = !this.plugins.browseOnly(track);
     const id = active ? cloudID(track) : undefined;
-    const link = id && this.plugins.url("song", id);
+    const key = trackSource(track);
+    const link = id && this.plugins.url("song", id, key);
     const lists = this.library().playlists;
     const add = (next: boolean) => {
       this.player.enqueue([track], next);
       this.notify(next ? "已设为下一首" : "已加入播放队列");
     };
     void this.menu([
+      active && { label: this.plugins.name(key) + " · 曲目选项…", onSelect: () => this.sources.forTrack(track) },
       playable && { label: "下一首播放", onSelect: () => add(true) },
       playable && { label: "加入播放队列", onSelect: () => add(false) },
       persistent(track) && { label: "添加到歌单", submenu: [
@@ -819,7 +858,7 @@ export class Toneply {
         void Clipboard.writeText(link!).then(status =>
           this.notify(status === "failed" ? "复制失败" : "链接已复制"), () => this.notify("复制失败"));
       } },
-      !!link && { label: "在" + this.plugins.name() + "中打开", onSelect: () => { if (this.plugins.accepts(track)) void this.external("song", id!); } },
+      !!link && { label: "在" + this.plugins.name(key) + "中打开", onSelect: () => { if (this.plugins.accepts(track)) void this.external("song", id!, key); } },
     ]);
   }
 }

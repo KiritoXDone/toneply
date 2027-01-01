@@ -2,7 +2,7 @@
   "name": "Example Music",
   "id": "io.github.kiritoxdone.toneply.example",
   "version": "0.1.0",
-  "build": 1,
+  "build": 2,
   "entry": "Plugin.tsx",
   "capabilities": {}
 }

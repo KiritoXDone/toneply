@@ -4,7 +4,7 @@ import { firstPlay } from "../src/media";
 import { replace } from "../src/queue";
 import { fixtureBase as origin } from "./sampleCatalog";
 
-const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/index.tpr?ref=main";
+const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/index.tpr?ref=main";
 
 function stateForTest() {
   const state = initialState();
@@ -49,7 +49,7 @@ function localHome(app: App) {
   absent(app, "search", "source", "nav-saved", "see-charts", "hero-page-1", "refresh", "load-home", "all-picks");
   expect(app.texts().filter(text => text === "打开本机音乐")).toEqual(["打开本机音乐"]);
   expect(app.texts()).toContain("从本机播放");
-  expect(app.texts().join(" ")).not.toMatch(/\.toneplyrepo|\.nshpkg/);
+  expect(app.texts().join(" ")).not.toMatch(/\.toneplyrepo|\.nshpkg|\.toneplysource/);
   expect(app.layout("id:home-sources")!.y > app.layout("id:home-stage")!.y).toBe(true);
   for (const [id, label] of [["home-import", "打开本机音乐"], ["install-source", "插件仓库"],
     ["home-stage", "双语播放页"], ["home-desktop", "桌面歌词"], ["home-mini", "迷你播放器"]]) {
@@ -160,6 +160,7 @@ test("an offline repository retains local actions and waits for explicit consent
   await app.press("id:browse-plugins");
   repositoryControls(app);
   expect(app.texts().some(text => text.includes("当前处于离线模式"))).toBe(true);
+  expect(app.texts().some(text => text.includes(".toneplysource"))).toBe(true);
   expect(app.accessibility("id:refresh-repository")?.disabled).toBe(true);
   expect(app.accessibility("id:repository-online")?.label).toBe("开启在线并刷新");
   absent(app, "retry-repository");
@@ -319,4 +320,35 @@ test("the network switch, canceled removal and confirmed removal have distinct e
   expect(app.openedUrls()).toEqual([]);
   await app.quitRequest();
   expect(decodeState(app.storage()["toneply.v1"]).library.collections).toMatchObject(state.library.collections);
+});
+
+test("settings keeps browsing, activation, global network and removal independent", async () => {
+  const state = stateForTest();
+  state.preferences.online = false;
+  const app = await open("./CatalogOnly.tsx", options(state));
+  await app.press("id:install-source");
+  const enabled = (key: string) => app.accessibility("id:enable-source-" + key)?.checked;
+  expect(enabled("spring")).toBe("false");
+  expect(enabled("autumn")).toBe("false");
+  await app.press("id:choose-source-spring");
+  await app.press("id:enable-source-autumn");
+  expect(enabled("spring")).toBe("true");
+  expect(enabled("autumn")).toBe("true");
+  expect(app.accessibility("id:choose-source-autumn")?.label).toBe("浏览");
+  await app.press("id:choose-source-autumn");
+  expect(enabled("spring")).toBe("true");
+  expect(app.accessibility("id:choose-source-spring")?.label).toBe("浏览");
+  await app.press("id:enable-source-spring");
+  expect(enabled("spring")).toBe("false");
+  expect(app.accessibility("id:choose-source-spring")?.label).toBe("启用并浏览");
+  app.onDialog(() => "卸载");
+  await app.press("id:uninstall-plugin-spring");
+  expect(enabled("spring")).toBe(undefined);
+  expect(enabled("autumn")).toBe("true");
+  expect(app.accessibility("id:online")?.checked).toBe("false");
+  await app.press("id:manage-sources");
+  expect(app.layout("id:sources-panel")).not.toBe(null);
+  await app.press("id:source-close");
+  expect(app.requests()).toEqual([]);
+  expect(app.audio()).toEqual([]);
 });

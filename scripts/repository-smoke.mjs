@@ -1,4 +1,4 @@
-// node scripts/repository-smoke.mjs [--release dist/Toneply-Plugins-0.1.0.toneplyrepo]
+// node scripts/repository-smoke.mjs [--release dist/sources/Toneply-Plugins-0.1.0.toneplyrepo]
 // Node creates disposable signed fixtures. All acceptance decisions run in NSH QuickJS.
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -37,7 +37,7 @@ function synthetic() {
   const single = fixture();
   const sealed = (rows, change = () => {}, options = {}) => {
     const index = {
-      format: "toneply.repository.v1", host,
+      format: "toneply.repository.v1", runtime: "sources", host,
       entries: rows.map(({ item, body }) => ({ ...item, size: body.length, sha256: digest(body) })),
     };
     change(index);
@@ -56,7 +56,13 @@ function synthetic() {
       picker: true, openUrl: { schemes: ["https"] },
     },
   });
-  const valid = sealed([first, fixture("second"), fixture("third")]);
+  const valid = sealed([first, fixture("second", { version: "0.1.0", build: 2 }), fixture("third")]);
+  const incompatible = {
+    missingRuntime: base64(sealed([single], index => { delete index.runtime; })),
+    wrongRuntime: base64(sealed([single], index => { index.runtime = "other"; })),
+    oldBuild: base64(sealed([single, fixture("old", { build: 1 })])),
+  };
+  const oldPackage = base64(sealed([fixture("demo", {}, header => { header.app.build = 1; })]));
   const corrupt = at => {
     const bytes = Buffer.from(valid);
     bytes[at] ^= 1;
@@ -79,6 +85,7 @@ function synthetic() {
   const entries = {};
   for (const [label, change] of Object.entries({
     badKey: { key: "Not-Valid" }, reserved: { key: "local" }, prefix: { key: "demo.other" },
+    constructor: { key: "constructor" }, prototype: { key: "prototype" },
     emptyName: { name: " " }, controls: { summary: "bad\u202evalue" },
     version: { version: "01.0.0" }, oldVersion: { version: "1.0" },
     build: { build: 0 }, buildOverflow: { build: 2 ** 32 }, playback: { playback: "browser" },
@@ -119,7 +126,8 @@ function synthetic() {
   return {
     key: [...publicKey.export({ format: "der", type: "spki" })],
     data: { valid: base64(valid), future: base64(sealed([fixture("demo", { api: "2.0" })])),
-      framing, entries, packages, boundary: sizes(1, max), largeItem: sizes(1, max + 1), largeFile: sizes(8, max) },
+      framing, incompatible, oldPackage, entries, packages, boundary: sizes(1, max),
+      largeItem: sizes(1, max + 1), largeFile: sizes(8, max) },
   };
 }
 
@@ -134,7 +142,7 @@ function probe(work, release) {
   const write = (name, content) => writeFileSync(join(project, name), content, { flag: "wx", mode: 0o600 });
   const copy = name => copyFileSync(join(root, name), join(project, name));
   for (const dir of ["src", "tests"]) mkdirSync(join(project, dir), { recursive: true, mode: 0o700 });
-  for (const name of ["plugins", "pluginRepository", "source", "library", "queue", "media", "audioSource", "lyrics"])
+  for (const name of ["pluginRepository", "sourceLimits", "media"])
     copy("src/" + name + ".ts");
   copy("tests/RepositoryProbe.tsx");
   write("nsh.json", JSON.stringify({ id: host + ".repositoryprobe", name: "Repository Probe", version: "0.1.0", capabilities: {} }));
@@ -168,7 +176,7 @@ function probe(work, release) {
     const report = JSON.parse(child.stdout);
     const tests = report.files.flatMap(file => file.tests);
     const failed = tests.filter(t => t.status !== "passed" || t.attempts !== 1);
-    const count = release ? 1 : 17;
+    const count = release ? 1 : 19;
     if (child.status !== 0 || !report.ok || tests.length !== count || report.summary.passed !== count || failed.length) {
       const label = JSON.stringify(failed).match(/Unexpected acceptance of [a-zA-Z0-9 -]+/)?.[0];
       throw Error("Repository probe failed: " + (label || failed.map(t => t.name).join(", ") || "missing test records"));

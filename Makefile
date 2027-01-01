@@ -43,7 +43,7 @@ smoke-repository-ui:
 	NSH="$(NSH)" scripts/repository-ui-smoke.sh
 
 plugin-template:
-	NSH="$(NSH)" python3 -B scripts/test-template.py --zip dist/Toneply-Music-Source.zip
+	NSH="$(NSH)" python3 -B scripts/test-template.py --zip dist/sources/Toneply-Music-Source.zip
 
 smoke-plugin:
 	NSH="$(NSH)" python3 -B scripts/plugin-smoke.py

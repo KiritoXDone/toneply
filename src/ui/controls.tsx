@@ -1,7 +1,7 @@
 import { cleanup, computed, signal, Text, untracked, View, type GestureResponderEvent } from "nsh";
 import { Slider } from "nsh/base";
 import { linux, singleWindow } from "../desktopPlatform";
-import { clamp, clock, collectionSource, sourceLabel, type CollectionRef, type Track } from "../media";
+import { clamp, clock, collectionSource, sourceLabel, trackSource, type CollectionRef, type Track } from "../media";
 import { persistent } from "../library";
 import { useApp } from "../store";
 import { c, center, Cover, ellipsis, focusRing, IconButton, nums, Pill, row, uiFont, width } from "./kit";
@@ -53,10 +53,10 @@ export function CatalogAction(props: { track: Track; id: string }) {
 
 export function CollectionLink(props: { list: CollectionRef; id: string; named?: boolean; bg?: string }) {
   const app = useApp();
-  const available = () => app.plugins.active()?.key === collectionSource(props.list)
-    && app.plugins.openable(props.list.kind, props.list.id);
+  const key = () => collectionSource(props.list);
+  const available = () => app.plugins.openable(props.list.kind, props.list.id, key());
   return <If when={available()}>
-    <Pill id={props.id} text={props.named && app.plugins.name().length <= 15 ? "在" + app.plugins.name() + "打开 ↗" : "打开 ↗"}
+    <Pill id={props.id} text={props.named && app.plugins.name(key()).length <= 15 ? "在" + app.plugins.name(key()) + "打开 ↗" : "打开 ↗"}
       height={props.named ? 34 : 28} font={props.named ? 13 : 12} bg={props.bg}
       onPress={() => { if (available()) app.openCollection(props.list); }} />
   </If>;
@@ -73,6 +73,16 @@ export function Heart(props: { track: Track; inverse?: boolean; compact?: boolea
 }
 
 export function SeekBar(props: { stage?: boolean; mini?: boolean }) {
+  const p = useApp().player;
+  return <If when={p.streamInfo()?.live} else={<TimedSeek stage={props.stage} mini={props.mini} />}>
+    <View style={{ ...row, flex: 1, justifyContent: "center", gap: 6 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: props.stage ? white : c().accent }} />
+      <Text style={{ ...uiFont, fontSize: 12, color: props.stage ? white : c().text }}>直播</Text>
+    </View>
+  </If>;
+}
+
+function TimedSeek(props: { stage?: boolean; mini?: boolean }) {
   const app = useApp(), p = app.player;
   const length = signal(1);
   const mouse = signal<number | undefined>();
@@ -272,17 +282,24 @@ export function Volume(props: { stage?: boolean }) {
 export function CloudBadge(props: { stage?: boolean }) {
   const app = useApp();
   const current = () => app.player.track() && app.plugins.accepts(app.player.track()!);
+  const key = () => app.player.track() && trackSource(app.player.track()!);
+  const provider = () => app.plugins.forKey(key());
+  const quality = () => !!provider()?.qualities?.length;
+  const label = () => {
+    const facts = app.player.streamInfo();
+    return app.player.excerpt() ? "试听片段" : facts?.live ? "直播" :
+      facts?.format?.toUpperCase() ?? (provider()?.qualities?.find(q => q.id === facts?.quality)?.label || "");
+  };
   return <View role="button" accessible focusable={singleWindow || undefined}
     class={singleWindow ? props.stage ? stageFocus : focusRing() : ""}
-    accessibilityLabel={current() && !app.plugins.catalogOnly() ?
-      app.plugins.name() + "连接设置" : "管理来源"} testID="source-options"
+    accessibilityLabel={current() ? app.plugins.name(key()) + (quality() ? "音质选择" : "来源设置") : "管理来源"} testID="source-options"
     style={{ ...row, gap: 5, backgroundColor: props.stage ? "#FFFFFF1F" : c().glow,
-      maxWidth: singleWindow ? 160 : undefined,
+      maxWidth: 156,
       paddingVertical: 3, paddingHorizontal: 7, borderRadius: 5, cursor: "pointer" }}
-    onPress={() => app.go({ page: "settings" })}>
-    <Text style={{ ...uiFont, ...(singleWindow ? { ...ellipsis, flexShrink: 1 } : {}), fontSize: 11, color: props.stage ? white : c().accent }}>
-      {!current() ? "管理来源" : app.plugins.catalogOnly() ? "仅浏览公开曲库" : app.player.excerpt() ? "试听片段" :
-        !app.plugins.active()?.account || app.music.connected() ? app.plugins.name() : "连接" + app.plugins.name()}
+    onPress={() => app.sources.open(key(), current() && quality() ? "quality" : "overview")}>
+    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 11, color: props.stage ? white : c().accent }}>
+      {!current() ? "管理来源" : app.plugins.catalogOnly(key()) ? "仅浏览公开曲库" :
+        label() || (!provider()?.account || app.music.connected(key()) ? app.plugins.name(key()) : "连接" + app.plugins.name(key()))}
     </Text>
   </View>;
 }
@@ -332,6 +349,8 @@ export function PlayerBar() {
                 }><CloudBadge /></If>
               </View>
             </View>
+            <If when={width() >= 1030 && p.isCloud() && !p.excerpt() &&
+              !!app.plugins.forKey(trackSource(track()))?.qualities?.length}><CloudBadge /></If>
             <Heart track={track()} />
           </>}
         </If>
@@ -341,6 +360,10 @@ export function PlayerBar() {
         <View style={{ ...row, height: 25 }}><Progress /></View>
       </View>
       <View style={{ flex: 1, minWidth: 0, ...row, gap: width() < 1030 ? 5 : 10, justifyContent: "flex-end" }}>
+        <If when={width() >= 1020 && p.isCloud() && p.track() && app.plugins.forKey(trackSource(p.track()!))?.actions?.devices}>
+          <IconButton id="remote-devices" name="computer" label="远程设备"
+            onPress={() => app.sources.open(trackSource(p.track()!), "devices")} />
+        </If>
         <Volume />
         <View style={{ width: 1, height: 16, marginHorizontal: 4, backgroundColor: c().line }} />
         <DesktopButton />

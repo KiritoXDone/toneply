@@ -7,7 +7,7 @@ const shortcut = { key: "F", label: "切换样式" };
 const sample: ThemeManifest = {
   id: "north-2", name: "北极光 🌌", author: "Jade", version: "1.10.0", api: "1.0", summary: "示例布局",
   slots: ["shell", "desktopLyrics", "playerBar"], mounts: ["home", "lyrics"],
-  subscriptions: { shell: ["audio", "motion"], desktopLyrics: ["lyrics"], playerBar: [] },
+  subscriptions: { shell: ["audio", "motion", "sources"], desktopLyrics: ["lyrics"], playerBar: [] },
   options: [option], shortcuts: [shortcut],
 };
 const pack = { format: "toneply.theme.v1", manifest: sample, source: '(() => { throw Error("inert"); })()' };
@@ -47,7 +47,7 @@ test("manifest rejects reserved identities, unsupported regions, duplicate setti
     { slots: [] }, { slots: ["shell", "shell"] }, { slots: ["shell", "unknown"] },
     { slots: ["home"], mounts: [], subscriptions: {} }, { mounts: ["home", "home"] },
     ...["shell", "mini", "desktopLyrics", "settings"].map(slot => ({ mounts: [slot] })),
-    ...["audio", "motion", "queue", "clock", "library"].map(topic => ({ subscriptions: { desktopLyrics: [topic] } })),
+    ...["audio", "motion", "queue", "clock", "library", "sources"].map(topic => ({ subscriptions: { desktopLyrics: [topic] } })),
     { subscriptions: { home: [] } }, { subscriptions: { shell: ["network"] } },
     { subscriptions: { shell: ["clock", "clock"] } }, { subscriptions: null },
     { options: [option, option] }, { options: [{ ...option, key: "constructor" }] },

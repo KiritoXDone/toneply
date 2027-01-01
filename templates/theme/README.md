@@ -58,6 +58,31 @@ export default bar;
 
 构建后拖入 `dist/quiet-bar.toneplytheme`，从「主题外观」加入搭配。运行时只提供已声明的受限数据。主题代码不能读文件、调用网络、接触账号、直接控制系统窗口或加载原生模块。构建时请只使用自己信任的开发依赖。
 
+### 显示来源和音质
+
+这组可选接口需要支持音源面板的 Toneply 预览版。原有主题无需新增订阅。模板的「水线」入口保持原样，可以按需导入 [SourceButtons.tsx](app/SourceButtons.tsx)。在 `theme.json` 里按区域订阅 `sources`，例如为上面的播控栏加入 `"subscriptions": { "playerBar": ["sources"] }`。桌面歌词只接受 `lyrics`，设置预览也拿不到音源数据。
+
+`s.sources` 最多列出 16 个已安装来源，优先保留正在播放和浏览的来源。每项只有 `key`、显示名 `name`、启用标记 `enabled`、当前浏览标记 `active` 和已实现能力列表 `capabilities`。能力不代表用户已经授权。跨来源队列中，当前曲目的 `s.stream.source` 可以与浏览来源不同。
+
+`s.stream` 只在当前曲目属于已启用来源时提供。可用字段包括 `preview`、`live` 和可选的音质标识 `quality`、格式 `format`、比特率 `bitrate`（bit/s）、采样率 `sampleRate`（Hz）、位深 `bitDepth`。直播时应隐藏进度拖动。账号、授权、文件路径、播放地址和歌词匹配请求都留在宿主。
+
+以下播控栏可用于试验来源、音质、设备和评论入口。点击按钮只打开宿主面板。选择音质、登录、授权、控制设备和修改云端内容都要由用户在宿主界面操作。
+
+```tsx
+import { h, type Theme } from "@toneply/theme";
+import { sourceButtons } from "./SourceButtons";
+
+const bar: Theme = {
+  playerBar: s => <view style={{ padding: 12, gap: 8, backgroundColor: s.colors.paper }}>
+    {sourceButtons(s)}
+    <native name="transport" compact />
+  </view>
+};
+export default bar;
+```
+
+`openSources` 打开浏览来源，未安装来源时打开设置。`openDevices` 跟随浏览来源，`openQuality` 和 `openComments` 跟随当前曲目。`{ type: "source", key }` 使用本区域当前列表中的 `key` 打开指定来源。宿主会忽略已卸载来源或不支持的能力。来源面板打开后，主题操作会暂停，Windows 保留系统标题栏控件。
+
 [完整接口和资源预算](https://github.com/KiritoXDone/toneply/blob/feat/tsx-themes/docs/THEMES.md) · [官方示例源码](https://github.com/KiritoXDone/toneply/tree/feat/tsx-themes/themes) · [在线主题目录](https://github.com/Kindness-Net/toneply-themes)
 
 与播放器源码一致，使用 GPL-3.0-only 许可证。

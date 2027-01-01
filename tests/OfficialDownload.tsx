@@ -9,11 +9,12 @@ async function exercise(expected: string) {
   const routes: string[] = [];
   const native = globalThis.fetch;
   globalThis.fetch = (input, init) => {
-    const url = String(input), path = url.split("?")[0];
+    const url = String(input), path = url.split("?")[0], api = url.startsWith("https://api.github.com/");
     if (init?.method !== "GET" || init.credentials !== "omit" || init.redirect !== "manual" ||
-        !/^https:\/\/(api\.github\.com\/repos\/Kindness-Net\/toneply-plugins\/contents|raw\.githubusercontent\.com\/Kindness-Net\/toneply-plugins\/main)\/v1\/(index\.tpr|packages\/[a-f0-9]{64}\.nshpkg)$/.test(path))
+        url !== path + (api ? "?ref=main" : "") ||
+        !/^https:\/\/(api\.github\.com\/repos\/Kindness-Net\/toneply-plugins\/contents|raw\.githubusercontent\.com\/Kindness-Net\/toneply-plugins\/main)\/sources\/(index\.tpr|packages\/[a-f0-9]{64}\.nshpkg)$/.test(path))
       throw Error("unexpected request");
-    routes.push((url.startsWith("https://api.") ? "api" : "raw") + (path.endsWith(".tpr") ? "-index" : "-package"));
+    routes.push((api ? "api" : "raw") + (path.endsWith(".tpr") ? "-index" : "-package"));
     return native(input, init);
   };
   const start = performance.now();

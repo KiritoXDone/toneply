@@ -45,7 +45,7 @@ function LocalFilter() {
     throw Error("offline catalog was invoked");
   };
   const source = installed("fixture", api => api.register({
-    key: "fixture", name: "测试曲库",
+    runtime: "sources", key: "fixture", name: "测试曲库",
     catalog: {
       charts: unexpected, recommendations: unexpected, songs: unexpected, song: unexpected,
       searchSongs: unexpected, searchCollections: unexpected, resolveShare: unexpected,

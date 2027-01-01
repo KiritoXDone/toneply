@@ -1,17 +1,24 @@
 import type { ExtensionInfo } from "nsh/extensions";
 import { validSourceKey } from "./media";
-import { packageLimit, repositoryLimit, sourceHostID } from "./plugins";
 import { repositoryKey } from "./repositoryKey";
+import { minSourceBuild, packageLimit, repositoryLimit, sourceHostID } from "./sourceLimits";
 
 type ObjectData = Record<string, unknown>;
 class InvalidRepository extends Error {}
 const invalid = () => new InvalidRepository("无法验证插件仓库。");
-const contents = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/";
-const raw = "https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/v1/";
+const contents = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/sources/";
+const raw = "https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/";
 type Connection = { endpoint: "contents" | "raw" };
 type PackageRef = { sha256: string; size: number };
 const headerSize = 72;
 const maxIndex = 256 * 1024;
+
+export class RepositoryCompatibilityError extends InvalidRepository {
+  constructor(kind: "插件仓库" | "插件包") {
+    super("此" + kind + "与当前版本不兼容。请从官方仓库获取新版音乐来源。");
+    this.name = "RepositoryCompatibilityError";
+  }
+}
 
 export class RepositoryNetworkError extends Error {
   constructor(readonly mayRetry = false) {
@@ -33,6 +40,11 @@ function object(value: unknown): ObjectData {
 function uint(value: unknown, max = 0xffffffff): number {
   ensure(typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= max);
   return value;
+}
+function sourceBuild(value: unknown, kind: "插件仓库" | "插件包") {
+  const build = uint(value);
+  if (build < minSourceBuild) throw new RepositoryCompatibilityError(kind);
+  return build;
 }
 function field(value: unknown, max: number) {
   ensure(typeof value === "string" && value.trim().length && value.length <= max &&
@@ -58,7 +70,7 @@ function permissions(value: unknown) {
     ensure(/^(?:\*\.)?[a-z0-9.-]+$/.test(name));
     hosts.add(name);
   }
-  // Display actual, signed declarations. All plugins still share the host VM.
+  // Display the signed declarations and check them against the NSHP manifest before installation.
   const grants = hosts.size ? [hosts.size + " 个网络域名"] : [];
   if (caps.picker) grants.push("选择文件");
   if (caps.openUrl) grants.push("打开网页");
@@ -74,7 +86,7 @@ type Action = "install" | "update" | "current" | "newer" | "incompatible" | "rep
 
 export function repositoryAction(candidate: Pick<Listing, "version" | "build" | "api">,
                                  installed?: ExtensionInfo): Action {
-  if (candidate.api !== "1.0") return "incompatible";
+  if (candidate.api !== "1.0" || candidate.build < minSourceBuild) return "incompatible";
   if (!installed) return "install";
   const current = installed.version.split(".").map(Number);
   const next = candidate.version.split(".").map(Number);
@@ -102,7 +114,7 @@ async function checkPackage(bytes: Uint8Array, item: ObjectData) {
   const app = object(header.app), extension = object(header.extension);
   ensure(app.id === sourceHostID + "." + item.key && extension.host === sourceHostID &&
     extension.api === item.api && app.name === item.name && app.version === item.version &&
-    app.build === item.build && JSON.stringify(header.capabilities) === JSON.stringify(item.capabilities));
+    sourceBuild(app.build, "插件包") === item.build && JSON.stringify(header.capabilities) === JSON.stringify(item.capabilities));
   return bytes;
 }
 
@@ -218,6 +230,8 @@ async function parseRepository(bytes: Uint8Array, remote?: Connection): Promise<
   ensure(await crypto.subtle.verify({ name: "Ed25519" }, key, bytes.slice(8, headerSize), index));
   const data = readJSON(index);
   ensure(data.format === "toneply.repository.v1" && data.host === sourceHostID);
+  // The original distribution also used TPR1 and API 1.0. Check the signed runtime first.
+  if (data.runtime !== "sources") throw new RepositoryCompatibilityError("插件仓库");
   ensure(Array.isArray(data.entries) && data.entries.length && data.entries.length <= 64);
   const keys = new Set<string>(), listings: Listing[] = [];
   let offset = start;
@@ -233,7 +247,7 @@ async function parseRepository(bytes: Uint8Array, remote?: Connection): Promise<
     const grants = permissions(item.capabilities);
     listings.push({
       key: item.key, name: field(item.name, 32), summary: field(item.summary, 100),
-      version: version(item.version), build: uint(item.build), api: field(item.api, 12),
+      version: version(item.version), build: sourceBuild(item.build, "插件仓库"), api: field(item.api, 12),
       playback: item.playback, grants: grants.label, hosts: grants.hosts, size,
       async packageBytes(signal) {
         active(signal);

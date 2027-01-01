@@ -8,6 +8,7 @@ import { readFile, writeFile } from "fs/promises";
 import process from "process";
 import { Plugins } from "../src/plugins";
 import { openRepository, repositoryAction } from "../src/pluginRepository";
+import { minSourceBuild } from "../src/sourceLimits";
 
 function check(ok: unknown, label: string): asserts ok {
   if (!ok) throw new Error(label);
@@ -20,7 +21,8 @@ async function run(dir: string) {
   globalThis.fetch = async () => { requests++; throw Error("offline probe"); };
   const entries = await openRepository(await readFile(dir + "/release.toneplyrepo"));
   const keys = entries.map(entry => entry.key);
-  check(keys.length && new Set(keys).size === keys.length, "invalid release inventory");
+  check(keys.length && new Set(keys).size === keys.length &&
+    entries.every(entry => entry.build >= minSourceBuild && entry.api === "1.0"), "invalid sources release inventory");
   const plugins = new Plugins({ enabled: () => false, settings: () => false,
     selected() {}, switched() { switches++; }, changed() {} });
   const count = phase === "restart" ? keys.length : 0;
@@ -48,11 +50,19 @@ async function run(dir: string) {
       plugins.choose(entry.key);
       const source = plugins.active();
       check(switches === expected && source?.key === entry.key && source.name === entry.name, "switch " + entry.key);
-      check((source.playback ?? "native") === entry.playback, "capability " + entry.key);
-      check(typeof source.catalog.searchSongs === "function", "missing catalog");
-      if (entry.playback === "native")
-        check(source.account?.status() === "disconnected" && source.settings, "unexpected account state");
+      check(source.runtime === "sources", "unexpected source runtime");
+      const canPlay = typeof source.resolve === "function";
+      check(canPlay === (entry.playback === "native") && plugins.catalogOnly(entry.key) === !canPlay,
+        "mismatched playback metadata " + entry.key);
+      const functions = [source.resolve, source.lyrics, source.findLyrics, source.findCover, source.account?.search,
+        ...Object.values(source.catalog ?? {}), ...Object.values(source.actions ?? {})];
+      check(functions.some(fn => typeof fn === "function"), "empty source " + entry.key);
+      if (source.account) {
+        const state = source.account.status();
+        check(state === "disconnected" || state === "guest", "unexpected account state");
+      }
     }
+    check(keys.every(key => plugins.isEnabled(key)), "switching disabled another source");
   }
   if (phase === "restart") {
     for (const key of keys) {

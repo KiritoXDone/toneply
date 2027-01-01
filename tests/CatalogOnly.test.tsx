@@ -8,8 +8,9 @@ const autumn = { ...spring, id: "autumn:1", title: "秋日曲库样本1" };
 const songURL = "https://spring.invalid/song/1";
 const listURL = "https://spring.invalid/playlist/7";
 
-function desktop(state = initialState()) {
+function desktop(state = initialState(), enabled = ["spring"]) {
   Object.assign(state.preferences, { source: "spring", online: true, muted: true, volume: 0 });
+  state.preferences.sources = { enabled, isolated: [], access: {} };
   return open("./CatalogOnly.tsx", {
     platform: "macos", clock: {}, reducedMotion: true, network: {},
     storage: { "toneply.v1": encodeState(state) },
@@ -61,7 +62,7 @@ test("browsing, organizing and explicitly opening songs leave muted local playba
 });
 
 test("home and collection links belong to the active source and only open on explicit press", async () => {
-  const app = await desktop();
+  const app = await desktop(initialState(), ["spring", "autumn"]);
   await app.press("id:hero-page-1");
   await app.hover("id:chart-0");
   absent(app, "hero-play", "chart-play-0", "open-new-1");
@@ -93,26 +94,45 @@ test("home and collection links belong to the active source and only open on exp
   expect(app.requests()).toEqual([]);
 });
 
-test("switching the selected source updates recent items without changing local playback", async () => {
+test("a disabled catalog offers management in recent items and stays out of the discovery picker", async () => {
   const state = initialState();
   state.library.history = [firstPlay, spring, autumn];
   const app = await desktop(state);
+  expect(app.accessibility("id:manage-recent-2")?.label).toBe("管理来源");
+  absent(app, "open-recent-2");
+  await app.press("id:source-menu");
+  const choices = app.menu()!.map(item => item.label);
+  expect(choices).toContain("春日曲库");
+  expect(choices).not.toContain("秋日曲库");
+  expect(app.requests()).toEqual([]);
+});
+
+test("switching discovery preserves recent items' own source actions and local playback", async () => {
+  const state = initialState();
+  state.library.history = [firstPlay, spring, autumn];
+  const app = await desktop(state, ["spring", "autumn"]);
   await app.press("id:recent-0");
   const playing = app.audio();
   expect(playing.some(call => call.command === "resume")).toBe(true);
   await app.press("id:recent-1");
   await app.press("id:recent-2");
   expect(app.accessibility("id:open-recent-1")?.label).toBe("打开 ↗");
-  expect(app.accessibility("id:manage-recent-2")?.label).toBe("管理来源");
+  absent(app, "manage-recent-1", "open-recent-2", "manage-recent-2");
   await app.press("id:source-menu");
   await app.chooseMenuItem("秋日曲库");
-  absent(app, "open-recent-1", "open-recent-2", "manage-recent-2");
-  expect(app.accessibility("id:manage-recent-1")?.label).toBe("管理来源");
-  expect(app.audio()).toEqual(playing);
+  expect(app.accessibility("id:source-menu")?.label).toBe("浏览 · 秋日曲库");
+  expect(app.accessibility("id:open-recent-1")?.label).toBe("打开 ↗");
+  absent(app, "manage-recent-1", "open-recent-2", "manage-recent-2");
   expect(app.openedUrls()).toEqual([]);
+  await app.press("id:open-recent-1");
+  expect(app.openedUrls()).toEqual([songURL]);
+  expect(app.audio()).toEqual(playing);
   expect(app.requests()).toEqual([]);
   await app.quitRequest();
-  expect(decodeState(app.storage()["toneply.v1"]).queue.entries.map(row => row.track)).toEqual([firstPlay]);
+  const saved = decodeState(app.storage()["toneply.v1"]);
+  expect(saved.queue.entries.map(row => row.track)).toEqual([firstPlay]);
+  expect(saved.preferences.source).toBe("autumn");
+  expect(saved.preferences.sources?.enabled).toEqual(["spring", "autumn"]);
 });
 
 test("mixed lists retain source identity and duplicate positions while new queues skip catalog rows", async () => {

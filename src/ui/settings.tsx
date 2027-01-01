@@ -31,19 +31,21 @@ function Group(props: { children: JSX.Element }) {
   </View>;
 }
 
-function Toggle(props: { id: string; text: string; checked: boolean; change: (next: boolean) => void; last?: boolean; detail?: string }) {
-  return (
-    <Option text={props.text} detail={props.detail} last={props.last}>
-      <View testID={props.id} accessible role="switch" accessibilityLabel={props.text}
-        accessibilityState={{ checked: props.checked }} focusable class={focusRing() + " active:opacity-74"}
-        onPress={() => props.change(!props.checked)} hitSlop={6}
-        style={{ width: 38, height: 23, padding: 2, borderRadius: 12, cursor: "pointer",
+function Switch(props: { id: string; text: string; checked: boolean; change: (next: boolean) => void; disabled?: boolean }) {
+  return <View testID={props.id} accessible role="switch" accessibilityLabel={props.text}
+        accessibilityState={{ checked: props.checked, disabled: props.disabled }} focusable={!props.disabled} class={focusRing() + " active:opacity-74"}
+        onPress={() => { if (!props.disabled) props.change(!props.checked); }} hitSlop={4}
+        style={{ width: 38, height: 23, padding: 2, borderRadius: 12, cursor: props.disabled ? "default" : "pointer",
           alignItems: props.checked ? "flex-end" : "flex-start", backgroundColor: props.checked ? c().hot : c().line }}>
         <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: "#FFFFFF",
           boxShadow: "0 1px 2px #00000028" }} />
-      </View>
-    </Option>
-  );
+      </View>;
+}
+
+function Toggle(props: { id: string; text: string; checked: boolean; change: (next: boolean) => void; last?: boolean; detail?: string }) {
+  return <Option text={props.text} detail={props.detail} last={props.last}>
+    <Switch id={props.id} text={props.text} checked={props.checked} change={props.change} />
+  </Option>;
 }
 
 function Stepper(props: { id: string; text: string; lower: string; higher: string; adjust: (d: number) => void;
@@ -80,17 +82,16 @@ function ProviderSettings() {
 
 function Sources(props: { open: () => void }) {
   const app = useApp(), plugins = app.plugins;
-  const trust = "只安装你信任的签名 .nshpkg 文件。插件与应用共享权限。";
-  const empty = () => plugins.unavailable().length ? "无可用来源" : "未安装";
-  const select = (name: string) => {
-    const chars = Array.from(name);
-    const label = chars.length > 20 ? chars.slice(0, 19).join("") + "…" : name;
-    return plugins.list().length === 1 ? "使用 " + label : label;
-  };
+  const trust = "签名插件与应用共享权限。独立音源在隔离环境中运行，按来源单独授权。";
+  const empty = () => plugins.unavailable().length || plugins.damaged().length ? "无可用来源" : "未安装";
   return <>
     <View style={{ ...row, gap: 10, paddingVertical: 7 }}>
       <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: 12, fontWeight: 600, paddingLeft: 3 }}>音乐来源</Text>
       <Spacer />
+      <If when={plugins.list().length}>
+        <Pill id="manage-sources" text="管理来源" font={12} height={29}
+          disabled={plugins.busy()} onPress={() => app.sources.open()} />
+      </If>
       <Pill id="browse-plugins" text="插件仓库" icon="layers" font={12} height={29}
         disabled={plugins.busy()} primary onPress={props.open} />
       <Pill id="install-plugin" text="安装来源插件…" icon="add" font={12} height={29}
@@ -103,41 +104,61 @@ function Sources(props: { open: () => void }) {
           <Text style={{ ...uiFont, fontSize: 12, lineHeight: 18, color: c().dim }}>{trust}</Text>
         </View>
       }>
-        <If when={plugins.list().length > 1 || !plugins.active()}>
-          <View style={{ gap: 9, paddingVertical: 11, marginHorizontal: 15,
-            borderBottomWidth: 1, borderBottomColor: c().rule }}>
-            <If when={!plugins.active()}>
-              <Text style={{ ...uiFont, fontSize: 13, color: c().dim }}>请选择要使用的来源。</Text>
-            </If>
-            <View style={{ ...row, flexWrap: "wrap", gap: 7 }}>
-              <Each of={plugins.list()} key={source => source.key}>{item =>
-                <Pill id={"choose-source-" + item().key} text={select(item().name)} height={29} font={12}
-                  selected={plugins.active() === item()} icon={plugins.active() === item() ? "check" : undefined}
-                  disabled={plugins.busy()} onPress={() => {
-                    if (plugins.active() !== item()) app.chooseSource(item().key);
-                  }} />
-              }</Each>
-            </View>
-          </View>
-        </If>
         <Each of={plugins.list()} key={source => source.key}>{item =>
-          <If when={plugins.active() === item()}>
-            <Option text={item().name} detail={plugins.version(item().key)}>
-              <Pill id="uninstall-plugin" text="卸载" height={29} font={12} disabled={plugins.busy()}
-                onPress={() => void app.uninstallSource(item().key)} />
-            </Option>
-            <Toggle id="online" text="允许联网" checked={app.prefs().online} detail={item().description}
-              change={online => app.change({ online })} last={!app.online() || !item().settings} />
-            <If when={app.online() && !!item().settings}><ProviderSettings /></If>
-          </If>
+          <View style={{ ...row, minHeight: 59, gap: 12, marginHorizontal: 15, paddingVertical: 9,
+            borderBottomWidth: 1, borderBottomColor: c().rule }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <View style={{ ...row, gap: 6 }}>
+                <Text style={{ ...uiFont, ...ellipsis, fontSize: 14, fontWeight: 600, color: c().ink, flexShrink: 1 }}>
+                  {item().name}
+                </Text>
+                <Text style={{ ...uiFont, ...nums, ...ellipsis, maxWidth: 65, fontSize: 11, color: c().dim }}>
+                  {plugins.version(item().key)}
+                </Text>
+              </View>
+              <Text style={{ ...uiFont, ...ellipsis, fontSize: 12, color: c().dim }}>
+                {plugins.isEnabled(item().key) ? "已启用" : "已停用"}
+              </Text>
+            </View>
+            <If when={plugins.active() === item()} else={
+              <Pill id={"choose-source-" + item().key} height={29} font={12}
+                text={plugins.isEnabled(item().key) ? "浏览" : "启用并浏览"}
+                disabled={plugins.busy()} onPress={() => app.chooseSource(item().key)} />
+            }>
+              <View style={{ backgroundColor: c().glow, paddingHorizontal: 12, borderRadius: 15,
+                height: 29, justifyContent: "center" }}>
+                <Text style={{ ...uiFont, fontSize: 12, fontWeight: 600, color: c().accent }}>当前浏览</Text>
+              </View>
+            </If>
+            <Switch id={"enable-source-" + item().key} text={"启用" + item().name}
+              disabled={plugins.busy()} checked={plugins.isEnabled(item().key)}
+              change={value => void app.enableSource(item().key, value)} />
+            <Pill id={plugins.active() === item() ? "uninstall-plugin" : "uninstall-plugin-" + item().key}
+              text="卸载" height={29} font={12} disabled={plugins.busy()}
+              onPress={() => void app.uninstallSource(item().key)} />
+          </View>
         }</Each>
       </If>
-      <If when={!plugins.installed()}>
-        <Toggle id="online" text="允许联网" checked={app.prefs().online}
-          detail="打开插件仓库时读取官方目录。安装插件前会先征得确认。"
-          change={online => app.change({ online })} last />
-      </If>
+      <Toggle id="online" text="允许联网" checked={app.prefs().online}
+        detail={plugins.list().length ? "关闭后暂停所有来源的联网，保留各自的启用状态。" :
+          "打开插件仓库时读取官方目录。安装插件前会先征得确认。"}
+        change={online => app.change({ online })} last={!app.online() || !plugins.active()?.settings} />
+      <Each of={plugins.list()} key={source => source.key}>{item =>
+        <If when={app.online() && plugins.active() === item() && !!item().settings}><ProviderSettings /></If>
+      }</Each>
     </Group>
+    <If when={plugins.damaged().length}>
+      <View style={{ marginTop: 7 }}>
+        <Group>
+          <Each of={plugins.damaged()} key={key => key}>{(key, index) =>
+            <Option text="无法读取独立音源" detail={key()} last={index() === plugins.damaged().length - 1}>
+              <Pill id={"remove-damaged-source-" + key()} text="移除" height={29} font={12}
+                disabled={plugins.busy()} onPress={() => void app.removePackage(plugins.packageID(key()))} />
+            </Option>
+          }</Each>
+        </Group>
+      </View>
+    </If>
     <If when={plugins.unavailable().length}>
       <View style={{ marginTop: 7 }}>
         <Group>

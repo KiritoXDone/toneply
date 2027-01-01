@@ -8,7 +8,7 @@ export const expectedSize = (bytes: number) => bytes < 1024 ? bytes + " B" : Mat
 export function expectedConsent(item: ExpectedEntry, online: boolean) {
   const lines = ["插件与应用共享运行权限。", expectedSize(item.size) + " · " + item.grants];
   if (item.hosts.length) lines.push("网络域名", item.hosts.join("、"));
-  lines.push("", online ? "安装后将自动选用，并按当前联网设置加载公开曲库。" : "当前为离线模式，安装后不会联网加载曲库。");
+  lines.push("", online ? "安装后将自动启用，并按当前联网设置加载公开曲库。" : "当前为离线模式，安装后不会联网加载曲库。");
   return { title: "安装「" + item.name + "」" + item.version + "？", message: lines.join("\n") };
 }
 
@@ -61,7 +61,7 @@ export function officialUITests(files: { valid: string; single: string }, entrie
     network(app, 1);
     app.onDialog(() => "下载并安装");
     await app.press(install);
-    await app.waitUntil(() => app.accessibility(install)?.label === "已选用");
+    await app.waitUntil(() => app.accessibility(install)?.label === "浏览中");
     network(app, 2, 1, 1);
     await app.quitRequest();
   });
@@ -91,7 +91,7 @@ export function officialUITests(files: { valid: string; single: string }, entrie
     network(app, 1);
     await app.press(install);
     await app.press("id:confirm-plugin-operation");
-    await app.waitUntil(() => app.accessibility(install)?.label === "已选用");
+    await app.waitUntil(() => app.accessibility(install)?.label === "浏览中");
     network(app, 2, 1, 1);
     await app.quitRequest();
   });
@@ -104,7 +104,7 @@ export function officialUITests(files: { valid: string; single: string }, entrie
     network(app, 2, 1);
     expect(app.texts()).toContain("目录签名已验证");
     await app.press("id:retry-download");
-    await app.waitUntil(() => app.accessibility(install)?.label === "已选用");
+    await app.waitUntil(() => app.accessibility(install)?.label === "浏览中");
     expect(app.dialogs()).toHaveLength(2);
     network(app, 3, 2, 1);
     await app.quitRequest();
@@ -157,7 +157,7 @@ export function officialUITests(files: { valid: string; single: string }, entrie
     await app.waitUntil(() => app.accessibility(install)?.disabled === false);
     app.onDialog(() => "安装");
     await app.press(install);
-    await app.waitUntil(() => app.accessibility(install)?.label === "已选用");
+    await app.waitUntil(() => app.accessibility(install)?.label === "浏览中");
     network(app, 1, 0, 1);
     await app.quitRequest();
   });

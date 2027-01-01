@@ -1,11 +1,12 @@
 import { Canvas, computed, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import { collectionKey } from "../library";
 import { singleWindow } from "../desktopPlatform";
-import { clamp, clock, firstPlay, isCloudTrack, type CollectionRef, type Track } from "../media";
-import { useApp } from "../store";
+import { clamp, clock, collectionSource, firstPlay, isCloudTrack, type CollectionRef, type Track } from "../media";
+import { useApp, type Toneply } from "../store";
 import { CatalogAction, CollectionLink, playableRows } from "./controls";
 import type { Glyph } from "./glyphs";
 import { LocalActions } from "./localActions";
+import { sourceLinks } from "./sourceNavigation";
 import { Artwork, c, center, Cover, ellipsis, focusRing, hoverFill, gutter, Heading, Icon, IconButton,
   height, isDark, nums, pageWidth, Pill, row, Spacer, spread, Vinyl } from "./kit";
 
@@ -18,7 +19,14 @@ const shortHome = () => singleWindow && height() < 620;
 const localHeight = () => Math.round(clamp(Math.min(pageWidth() * 0.28, height() - 400), shortHome() ? 190 : 220, 276));
 const mainCardWidth = () => Math.round(pageWidth() * (pageWidth() < 780 ? 0.61 : 0.625));
 
-function Record(props: { src?: string; demo: boolean; height: number }) {
+function hasSongs(app: Toneply, list: CollectionRef) {
+  return !!app.plugins.forKey(collectionSource(list))?.catalog?.songs;
+}
+function playable(app: Toneply, list: CollectionRef) {
+  return hasSongs(app, list) && !app.plugins.catalogOnly(collectionSource(list));
+}
+
+function Record(props: { src?: string; source?: string; demo: boolean; height: number }) {
   const size = () => Math.round(Math.min(mainCardWidth() * 0.295, props.height * 0.77));
   return (
     <View style={{ position: "absolute", top: (props.height - size()) * 0.48, right: mainCardWidth() * 0.047,
@@ -29,7 +37,7 @@ function Record(props: { src?: string; demo: boolean; height: number }) {
       </View>
       <View style={{ position: "absolute", left: 0, top: 0, borderRadius: 4,
         boxShadow: "0 17px 24px -9px #19372F66, 0 3px 8px #26383023" }}>
-        <Artwork size={size()} radius={4} src={props.src} demo={props.demo} />
+        <Artwork size={size()} radius={4} src={props.src} source={props.source} demo={props.demo} />
         <View style={{ ...spread, borderLeftColor: "#FFFFFF79", borderLeftWidth: 2, borderRadius: 3,
           backgroundImage: "linear-gradient(65deg, #FFFFFF00 30%, #FFFFFF0F 80%, #FFFFFF22)" }} />
       </View>
@@ -41,6 +49,8 @@ function Hero(props: { height: number }) {
   const app = useApp(), b = app.browse;
   const index = signal(app.library().history.some(isCloudTrack) ? 1 : 0);
   const list = computed(() => app.online() && index() > 0 ? b.picks()[index() - 1] : undefined);
+  const source = () => list() && collectionSource(list()!);
+  const details = () => !list() || hasSongs(app, list()!);
   const slot = () => list() ? index() : 0;
   const ink = () => isDark() ? "#F1F6F4" : ["#173938", "#602E25", "#22375E"][slot()];
   const bg = () => (isDark() ? [
@@ -55,7 +65,7 @@ function Hero(props: { height: number }) {
   const play = () => {
     const selected = list();
     if (!selected) app.demo();
-    else if (!app.plugins.catalogOnly()) void app.playCollection(selected);
+    else if (playable(app, selected)) void app.playCollection(selected);
   };
   return (
     <View testID="hero" style={{ width: mainCardWidth(), height: props.height, borderRadius: 18, overflow: "hidden",
@@ -69,16 +79,17 @@ function Hero(props: { height: number }) {
           ctx.stroke();
         }
       }} />
-      <View role="button" accessibilityLabel={list()?.title ?? firstPlay.title} testID="hero-art" accessible focusable class={focusRing()}
-        onPress={() => list() ? b.open(list()!) : app.demo()} style={{ ...spread, cursor: "pointer" }}>
-        <Record src={list()?.artwork} demo={!list()} height={props.height} />
+      <View role={details() ? "button" : "text"} accessibilityLabel={list()?.title ?? firstPlay.title} testID="hero-art"
+        accessible focusable={details()} class={focusRing()} onPress={() => { if (details()) list() ? b.open(list()!) : app.demo(); }}
+        style={{ ...spread, cursor: details() ? "pointer" : "default" }}>
+        <Record src={list()?.artwork} source={source()} demo={!list()} height={props.height} />
       </View>
       <View style={{ flex: 1, justifyContent: "center", alignItems: "flex-start", paddingLeft: mainCardWidth() * 0.058,
         width: mainCardWidth() * 0.54, gap: compact() ? 8 : 12, pointerEvents: "box-none" }}>
         <View style={{ ...row, gap: 9, pointerEvents: "none" }}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#E24F31" }} />
-          <Text style={{ fontSize: compact() ? 11 : 12, fontWeight: 700, letterSpacing: 1.3,
-            color: ink(), opacity: 0.8 }}>{list() ? app.plugins.name() + "  /  编辑精选" : "TONEPLY   /   原创试听"}</Text>
+          <Text style={{ ...ellipsis, flexShrink: 1, fontSize: compact() ? 11 : 12, fontWeight: 700, letterSpacing: 1.3,
+            color: ink(), opacity: 0.8 }}>{list() ? app.plugins.name(source()) + "  /  编辑精选" : "TONEPLY   /   原创试听"}</Text>
         </View>
         <Text style={{ fontSize: list() ? (compact() ? 22 : 26) : clamp(Math.round(mainCardWidth() * 0.066 / 4) * 4, mainCardWidth() < 430 ? 28 : 32, 48),
           fontWeight: 700, color: ink(), letterSpacing: -0.9, numberOfLines: list() ? 2 : 1, textOverflow: "ellipsis",
@@ -86,17 +97,19 @@ function Hero(props: { height: number }) {
         <Text style={{ ...ellipsis, fontSize: compact() ? 12 : 14, color: ink(), opacity: 0.78,
           pointerEvents: "none" }}>{list()?.subtitle ?? "纯音乐  ·  双语配文  ·  01:06"}</Text>
         <View style={{ ...row, gap: 10, marginTop: compact() ? 9 : 13 }}>
-          <If when={app.plugins.catalogOnly() ? list() : undefined} else={
+          <If when={list() && !playable(app, list()!) ? list() : undefined} else={
             <Pill id="hero-play" icon="play" text={list() ? "播放歌单" : "立即播放"}
               height={compact() ? 35 : 40} font={compact() ? 13 : 14} color={isDark() ? "#203D3B" : "#FFFFFF"}
               bg={isDark() ? "#F8F7F4" : ink()} onPress={play} />
           }>{item => <CollectionLink id="open-hero" list={item()} bg={c().surface} />}</If>
-          <IconButton id="hero-add" name={list() ? "right" : "add"} label={list() ? "查看歌单" : "加入播放队列"}
-            color={ink()} size={19} box={compact() ? 35 : 40} background="#FFFFFF61" hover="#FFFFFF89"
-            onPress={() => {
-              if (list()) b.open(list()!);
-              else { app.player.enqueue([firstPlay]); app.notify("已加入播放队列"); }
-            }} />
+          <If when={details()}>
+            <IconButton id="hero-add" name={list() ? "right" : "add"} label={list() ? "查看歌单" : "加入播放队列"}
+              color={ink()} size={19} box={compact() ? 35 : 40} background="#FFFFFF61" hover="#FFFFFF89"
+              onPress={() => {
+                if (list()) b.open(list()!);
+                else { app.player.enqueue([firstPlay]); app.notify("已加入播放队列"); }
+              }} />
+          </If>
         </View>
       </View>
       <If when={app.online() && b.picks().length}>
@@ -118,18 +131,20 @@ export function CompactSong(props: { track: Track; onPress: () => void; id?: str
   const app = useApp();
   const current = () => app.player.track()?.id === props.track.id;
   const catalog = computed(() => app.plugins.browseOnly(props.track));
+  const detail = () => isCloudTrack(props.track) && app.plugins.list().length > 1
+    ? app.plugins.label(props.track) + " · " + props.track.artist : props.track.artist;
   return (
     <View style={{ ...row, height: props.height ?? 62, gap: 11, borderRadius: 9, paddingHorizontal: 7 }}
       class={hoverFill()} onContextMenu={() => app.songMenu(props.track)}>
       <View testID={props.id} accessible role={catalog() ? "text" : "button"} focusable={!catalog()}
-        accessibilityLabel={(catalog() ? "仅浏览 " : "播放 ") + props.track.title}
+        accessibilityLabel={(catalog() ? "仅浏览 " : "播放 ") + props.track.title + (isCloudTrack(props.track) ? " · " + detail() : "")}
         onPress={() => { if (!catalog()) props.onPress(); }}
         style={{ ...row, gap: 12, flex: 1, minWidth: 0, cursor: catalog() ? "default" : "pointer", borderRadius: 7 }}
         class={catalog() ? "" : focusRing()}>
         <Cover track={props.track} size={Math.min(44, (props.height ?? 62) - 10)} radius={7} />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text style={{ ...ellipsis, fontSize: 14, fontWeight: 600, color: current() ? c().accent : c().ink }}>{props.track.title}</Text>
-          <Text style={{ ...ellipsis, fontSize: 12, color: c().dim }}>{props.track.artist}</Text>
+          <Text style={{ ...ellipsis, fontSize: 12, color: c().dim }}>{detail()}</Text>
         </View>
       </View>
       <If when={catalog()} else={
@@ -145,10 +160,10 @@ export function CompactSong(props: { track: Track; onPress: () => void; id?: str
   );
 }
 
-function LocalDropZone() {
+function LocalDropZone(props: { height: number }) {
   const app = useApp();
   // The main window owns file drops, including ones anywhere in this card.
-  return <View testID="home-drop" style={{ ...center, flex: 1, height: localHeight(), minWidth: 0,
+  return <View testID="home-drop" style={{ ...center, flex: 1, height: props.height, minWidth: 0,
     gap: shortHome() ? 7 : compactHome() ? 10 : 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1,
     borderColor: c().rule, backgroundColor: c().side }}>
     <Icon name="folder" size={shortHome() ? 34 : 44} color={c().dim} />
@@ -234,13 +249,15 @@ function Quick() {
           <Each of={picks()} key={collectionKey}>{(item, i) => {
             const hover = signal(false);
             const loading = () => b.audition() === collectionKey(item());
+            const details = () => hasSongs(app, item());
             return (
               <View style={{ ...row, height: h(), paddingHorizontal: 7, marginHorizontal: -7, borderRadius: 9 }}
                 onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)} class={hoverFill()}>
-                <View style={{ ...row, gap: 13, flex: 1, minWidth: 0, height: h(), cursor: "pointer", borderRadius: 8 }}
-                  testID={"chart-" + i()} onPress={() => b.open(item())}
-                  class={focusRing()} accessible role="button" accessibilityLabel={item().title}>
-                  <Artwork src={item().artwork} size={Math.round(clamp(h() - 14, 42, 55))} radius={8} fallback="radio" />
+                <View style={{ ...row, gap: 13, flex: 1, minWidth: 0, height: h(), cursor: details() ? "pointer" : "default", borderRadius: 8 }}
+                  testID={"chart-" + i()} onPress={() => { if (details()) b.open(item()); }}
+                  class={focusRing()} accessible focusable={details()} role={details() ? "button" : "text"} accessibilityLabel={item().title}>
+                  <Artwork src={item().artwork} source={collectionSource(item())}
+                    size={Math.round(clamp(h() - 14, 42, 55))} radius={8} fallback="radio" />
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                     <Text style={{ ...ellipsis, fontSize: 15, color: c().ink, fontWeight: 600 }}>{item().title}</Text>
                     <Text style={{ ...ellipsis, fontSize: 12, color: c().dim }}>
@@ -248,7 +265,7 @@ function Quick() {
                     </Text>
                   </View>
                 </View>
-                <If when={app.plugins.catalogOnly()} else={
+                <If when={!playable(app, item())} else={
                   <If when={hover() || loading()} else={
                     <View style={{ ...center, width: 29 }}><Icon name="right" size={16} color={c().hint} /></View>
                   }>
@@ -274,22 +291,29 @@ function Quick() {
 
 export function Cards(props: { lists: CollectionRef[]; wrap?: boolean }) {
   const app = useApp(), b = app.browse;
+  const names = () => b.route().page === "search" || (b.route().page === "saved" && app.plugins.list().length > 1);
   return (
     <View style={{ flexDirection: "row", flexWrap: props.wrap ? "wrap" : "nowrap", columnGap: spacing(), rowGap: 22 }}>
       <Each of={props.lists} key={item => collectionKey(item)}>
         {(item, i) => {
           const hover = signal(false);
+          const details = () => b.route().page === "saved" || hasSongs(app, item());
+          const label = () => item().title + (names() ? " · " + app.plugins.name(collectionSource(item())) : "");
           return (
             <View style={{ width: cardSize(), gap: 10 }} onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)}>
-              <View role="button" accessible accessibilityLabel={item().title} testID={"card-" + i()}
-                style={{ width: cardSize(), gap: 9, cursor: "pointer", borderRadius: 10 }} class={focusRing()}
-                onPress={() => b.open(item())}>
-                <Artwork src={item().artwork} size={cardSize()} radius={item().kind === "artist" ? cardSize() / 2 : 11} fallback="playlist" />
+              <View role={details() ? "button" : "text"} accessible focusable={details()} accessibilityLabel={label()} testID={"card-" + i()}
+                style={{ width: cardSize(), gap: 9, cursor: details() ? "pointer" : "default", borderRadius: 10 }} class={focusRing()}
+                onPress={() => { if (details()) b.open(item()); }}>
+                <Artwork src={item().artwork} source={collectionSource(item())} size={cardSize()}
+                  radius={item().kind === "artist" ? cardSize() / 2 : 11} fallback="playlist" />
                 <Text style={{ fontSize: 13, lineHeight: 19, color: c().ink, numberOfLines: 2, textOverflow: "ellipsis",
                   fontWeight: 500 }}>{item().title}</Text>
+                <If when={names()}>
+                  <Text style={{ ...ellipsis, fontSize: 12, color: c().dim }}>{app.plugins.name(collectionSource(item()))}</Text>
+                </If>
               </View>
-              <If when={hover() && app.online()}>
-                <If when={app.plugins.catalogOnly()} else={
+              <If when={(hover() || !details()) && app.online()}>
+                <If when={!playable(app, item())} else={
                   <IconButton name="play" id={"card-play-" + i()} label="播放全部" color="#201F1D" box={34}
                     size={15} background="#FFFFFFF0" hover="#FFFFFF" style={{ position: "absolute", top: cardSize() - 45, right: 10,
                       boxShadow: "0 4px 12px #00000020" }}
@@ -308,14 +332,40 @@ export function Cards(props: { lists: CollectionRef[]; wrap?: boolean }) {
   );
 }
 
+function HomePages() {
+  const app = useApp();
+  const pages = computed(() => sourceLinks(app).filter(item => item.action));
+  return <If when={pages().length}>
+    <Spacer />
+    <View style={{ ...row, gap: 4, flexShrink: 1 }}>
+      <Each of={pages().slice(0, 3)} key={item => item.id!}>{item =>
+        <View testID={"home-" + item().id} accessible focusable role="button" accessibilityLabel={item().text}
+          class={focusRing() + " " + hoverFill()} onPress={() => item().action?.()}
+          style={{ ...row, cursor: "pointer", height: 30, borderRadius: 8, paddingHorizontal: 10,
+            maxWidth: 118, flexShrink: 1, backgroundColor: c().card }}>
+          <Text style={{ ...ellipsis, flexShrink: 1, fontSize: 13, color: c().text }}>{item().text}</Text>
+        </View>
+      }</Each>
+      <If when={pages().length > 3}>
+        <IconButton id="home-more-pages" name="more" label="更多栏目" box={30} size={17}
+          onPress={() => void app.menu(pages().slice(3).map(item => ({ label: item.text, onSelect: item.action! })))} />
+      </If>
+    </View>
+  </If>;
+}
+
 export function Home() {
   const app = useApp(), b = app.browse;
   const page = b.view();
   const pickStart = signal(0);
-  const localOnly = () => !app.online() || (!b.homeBusy() && !b.charts().length && !b.picks().length);
-  const hasPlugins = () => !!(app.plugins.list().length || app.plugins.unavailable().length);
-  const cold = () => !hasPlugins() && !app.library().history.length && !app.local().length;
-  // At the minimum Windows height a single recent row and the local actions
+  const charts = () => !!app.plugins.active()?.catalog?.charts;
+  const featured = () => !!app.plugins.active()?.catalog?.recommendations;
+  const discovery = () => charts() || featured();
+  const localOnly = () => !app.online() || !discovery() || (!b.homeBusy() && !b.charts().length && !b.picks().length);
+  const quick = () => !localOnly() && (charts() || app.library().history.length >= 3);
+  const heroHeight = () => localOnly() ? localHeight() : openingHeight();
+  const cold = () => !discovery() && !app.plugins.unavailable().length && !app.library().history.length && !app.local().length;
+  // At the minimum single-window height a single recent row and the local actions
   // fit together. Keep the 44px covers and the full transport hit targets.
   const tight = computed(() => {
     if (!shortHome() || app.plugins.installed() || app.local().length) return false;
@@ -333,26 +383,28 @@ export function Home() {
       contentStyle={{ paddingHorizontal: gutter(), paddingBottom: tight() ? 10 : cold() && compactHome() ? 12 : 35, paddingTop: 4 }}
       onScroll={({ offset }) => { page.y = offset.y; }}>
       <View style={{ ...row, marginBottom: tight() ? 8 : localOnly() && compactHome() ? 12 : 18 }}>
-        <Heading text={app.plugins.installed() ? "为你推荐" : "首页"} large />
+        <Heading text={app.online() && featured() ? "为你推荐" : "首页"} large />
         <View style={{ width: 8 }} />
         <If when={!localOnly()}>
-          <IconButton name="refresh" label="刷新推荐" size={17} box={30} id="refresh" disabled={b.homeBusy()} color={c().dim} onPress={() => b.load(true)} />
+          <IconButton name="refresh" label={featured() ? "刷新推荐" : "刷新榜单"} size={17} box={30} id="refresh"
+            disabled={b.homeBusy()} color={c().dim} onPress={() => b.load(true)} />
         </If>
+        <HomePages />
       </View>
       <View style={{ flexDirection: "row", gap: localOnly() ? compactHome() ? 14 : 20 : Math.round(pageWidth() * 0.035),
         alignItems: "flex-start" }}>
-        <Hero height={localOnly() ? localHeight() : openingHeight()} />
-        <If when={localOnly()} else={<Quick />}><LocalDropZone /></If>
+        <Hero height={heroHeight()} />
+        <If when={quick()} else={<LocalDropZone height={heroHeight()} />}><Quick /></If>
       </View>
       <If when={!localOnly()} else={
         <View style={{ marginTop: tight() ? 10 : compactHome() ? 14 : 20, gap: tight() ? 8 : compactHome() ? 14 : 20 }}>
-          <If when={app.plugins.installed()}>
+          <If when={discovery()}>
             <View style={{ ...row, gap: 15, paddingVertical: 14, paddingHorizontal: 17,
               backgroundColor: c().card, borderRadius: 12 }}>
               <Icon name="cloud" size={20} color={c().dim} />
               <Text role="status" style={{ flex: 1, fontSize: 13, color: c().dim, lineHeight: 20 }}>
-                {app.online() ? b.homeError() || "暂时没有可用的推荐。"
-                  : app.plugins.name() + "已关闭。开启后可浏览榜单、搜索音乐和打开分享链接。"}
+                {app.online() ? b.homeError() || (featured() ? "暂时没有可用的推荐。" : "暂时没有可用的榜单。")
+                  : app.plugins.name() + "已关闭。开启后可浏览此来源的内容。"}
               </Text>
               <Pill id="load-home" text={app.online() ? "重试" : "开启" + app.plugins.name()} bg={c().surface}
                 onPress={() => app.online() ? b.load(true) : app.change({ online: true })} />
@@ -369,45 +421,47 @@ export function Home() {
           <If when={!app.plugins.installed()}><LocalActions /></If>
         </View>
       }>
-        <View style={{ ...row, marginTop: 25, marginBottom: 14 }}>
-          <Heading text="精选歌单" />
-          <Spacer />
-          <View style={{ ...row, gap: 3 }}>
-            <If when={app.plugins.categories().length}>
-              <View role="button" accessibilityLabel="选择歌单风格" onPress={() => void app.menu(app.plugins.categories().map(name => ({
-                label: name, checked: name === b.selectedGenre(), onSelect: () => {
-                  pickStart.set(0); b.selectedGenre.set(name); void b.home(true);
-                },
-              })))} style={{ ...row, gap: 4, padding: 6, cursor: "pointer", borderRadius: 7 }} class={hoverFill()}>
-                <Text style={{ fontSize: 13, color: c().dim }}>{b.selectedGenre() === "全部" ? "全部风格" : b.selectedGenre()}</Text>
-                <Icon name="down" size={13} color={c().hint} />
-              </View>
-              <View style={{ width: 1, height: 13, backgroundColor: c().line, marginHorizontal: 6 }} />
-            </If>
-            <IconButton name="left" label="上一组" box={25} size={15} disabled={!start()}
-              onPress={() => pickStart.set(Math.max(0, start() - columns()))} />
-            <IconButton name="right" label="下一组" box={25} size={15} disabled={start() + columns() >= b.picks().length}
-              onPress={() => pickStart.set(Math.min(b.picks().length - columns(), start() + columns()))} />
-            <View style={{ width: 8 }} />
-            <Heading text="" link="全部" id="all-picks"
-              onPress={() => app.go({ page: "featured", category: b.selectedGenre() })} />
+        <If when={featured()}>
+          <View style={{ ...row, marginTop: 25, marginBottom: 14 }}>
+            <Heading text="精选歌单" />
+            <Spacer />
+            <View style={{ ...row, gap: 3 }}>
+              <If when={app.plugins.categories().length}>
+                <View role="button" accessibilityLabel="选择歌单风格" onPress={() => void app.menu(app.plugins.categories().map(name => ({
+                  label: name, checked: name === b.selectedGenre(), onSelect: () => {
+                    pickStart.set(0); b.selectedGenre.set(name); void b.home(true);
+                  },
+                })))} style={{ ...row, gap: 4, padding: 6, cursor: "pointer", borderRadius: 7 }} class={hoverFill()}>
+                  <Text style={{ fontSize: 13, color: c().dim }}>{b.selectedGenre() === "全部" ? "全部风格" : b.selectedGenre()}</Text>
+                  <Icon name="down" size={13} color={c().hint} />
+                </View>
+                <View style={{ width: 1, height: 13, backgroundColor: c().line, marginHorizontal: 6 }} />
+              </If>
+              <IconButton name="left" label="上一组" box={25} size={15} disabled={!start()}
+                onPress={() => pickStart.set(Math.max(0, start() - columns()))} />
+              <IconButton name="right" label="下一组" box={25} size={15} disabled={start() + columns() >= b.picks().length}
+                onPress={() => pickStart.set(Math.min(b.picks().length - columns(), start() + columns()))} />
+              <View style={{ width: 8 }} />
+              <Heading text="" link="全部" id="all-picks"
+                onPress={() => app.go({ page: "featured", category: b.selectedGenre() })} />
+            </View>
           </View>
-        </View>
-        <If when={visible().length} else={
-          <If when={b.homeBusy()} else={
-            <View style={{ ...row, gap: 14, paddingVertical: 20 }}>
-              <Text style={{ color: c().dim, fontSize: 13 }}>{b.homeError() || "暂时没有推荐歌单。"}</Text>
-              <Pill text="重试" onPress={() => b.load(true)} />
-            </View>
+          <If when={visible().length} else={
+            <If when={b.homeBusy()} else={
+              <View style={{ ...row, gap: 14, paddingVertical: 20 }}>
+                <Text style={{ color: c().dim, fontSize: 13 }}>{b.homeError() || "暂时没有推荐歌单。"}</Text>
+                <Pill text="重试" onPress={() => b.load(true)} />
+              </View>
+            }>
+              <View style={{ ...row, gap: spacing() }}>
+                <Each of={Array.from({ length: columns() }, (_, n) => n)}>{() =>
+                  <View style={{ width: cardSize(), height: cardSize(), borderRadius: 11, backgroundColor: c().card }} />
+                }</Each>
+              </View>
+            </If>
           }>
-            <View style={{ ...row, gap: spacing() }}>
-              <Each of={Array.from({ length: columns() }, (_, n) => n)}>{() =>
-                <View style={{ width: cardSize(), height: cardSize(), borderRadius: 11, backgroundColor: c().card }} />
-              }</Each>
-            </View>
+            <Cards lists={visible()} />
           </If>
-        }>
-          <Cards lists={visible()} />
         </If>
         <If when={songs().length}>
           <View style={{ marginTop: 24, marginBottom: 10 }}>

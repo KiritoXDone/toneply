@@ -27,9 +27,9 @@ GET_PREFIXES = {
     "mobiles.kugou.com": ("/api/v3/",),
     "m.kugou.com": ("/plist/index",),
     "imgessl.kugou.com": ("/",),
-    "api.github.com": ("/repos/Kindness-Net/toneply-plugins/contents/v1/",
+    "api.github.com": ("/repos/Kindness-Net/toneply-plugins/contents/sources/",
                        "/repos/Kindness-Net/toneply-themes/contents/v1/"),
-    "raw.githubusercontent.com": ("/Kindness-Net/toneply-plugins/main/v1/",
+    "raw.githubusercontent.com": ("/Kindness-Net/toneply-plugins/main/sources/",
                                   "/Kindness-Net/toneply-themes/main/v1/"),
 }
 HTTP = [

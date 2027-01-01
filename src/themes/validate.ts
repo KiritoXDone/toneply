@@ -1,5 +1,6 @@
 import type { Action, Element, Press, Shape, Style, Tags, Widget } from "../../templates/theme/sdk";
 import { glyphs } from "../ui/glyphs";
+import { validSourceKey } from "../media";
 import type { ThemeManifest, ThemeSlot } from "./catalog";
 
 // External results are JSON. Apply the same rules to local TSX and copy only
@@ -54,7 +55,7 @@ function name(value: unknown, pattern = /^[a-z][a-zA-Z0-9_-]{0,47}$/): value is 
 
 const simple = oneOf("toggle", "play", "pause", "previous", "next", "shuffle", "repeat", "mute",
   "queue", "stage", "desktop", "mini", "expand", "settings", "themes", "search", "open", "demo",
-  "back", "replayLine", "loopLine", "translation");
+  "back", "replayLine", "loopLine", "translation", "openSources", "openQuality", "openDevices", "openComments");
 const page = oneOf("home", "library", "local", "likes", "history");
 const indexAction = oneOf("choose", "playLocal", "line", "libraryOffset", "queueOffset");
 const index = integer(0, 0x7fffffff), seek = range(0, 7 * 86400), unit = range(0, 1);
@@ -75,6 +76,10 @@ function press(raw: unknown): Press {
     return { type, key, value };
   }
   check(count === 2);
+  if (type === "source") {
+    check(validSourceKey(key));
+    return { type, key };
+  }
   if (type === "event" || type === "page") {
     check(name(item.name));
     return { type, name: item.name };

@@ -3,9 +3,13 @@
 Example:
     python3 -B scripts/measure-plugins.py --package ../one --package ../two --package ../three --output .nsh/work/plugins.json
 
-Pass three trusted, standalone source directories. The first supplies the
-startup selection and rollback target. No downloads are performed.
-Verification of an existing report needs no plugin sources.
+Pass three trusted source extensions in standalone directories (API 1.0, build 2 or newer).
+Startup enables only the first input, also the rollback target. Browsing a
+source enables it and leaves previously enabled sources available. Fetch is
+blocked throughout. Each run uses temporary homes and a disposable trust root.
+
+Replace --output FILE with --build-only to check the arm64 release host and
+test signatures offline without launching it. --verify needs no plugin sources.
 
 Use --quick for a development check. The same executable runs all cases. Its
 small, transparent click-through window measures NSH layout and frame callbacks,
@@ -19,7 +23,6 @@ import math
 import os
 import platform
 import re
-import secrets
 import select
 import shutil
 import statistics
@@ -49,9 +52,10 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--output", "--out", type=Path, help="a new JSON file below .nsh/work/")
+    action.add_argument("--build-only", action="store_true", help="build and verify offline without running trials")
     action.add_argument("--verify", type=Path, help="recompute an existing report without building or running NSH")
     parser.add_argument("--package", type=Path, action="append", default=[], metavar="DIR",
-                        help="trusted external plugin source directory (repeat exactly three times for --output)")
+                        help="trusted external plugin source directory (repeat three times for --output or --build-only)")
     parser.add_argument("--runs", type=int, default=9, help="measured startup repetitions per mode after one warmup")
     parser.add_argument("--cycles", type=int, default=10, help="matched hot cycles, plus one cold cycle")
     parser.add_argument("--quick", action="store_true", help="one startup per case with short windows, for testing only")
@@ -62,7 +66,9 @@ def arguments():
             parser.error("--verify takes a report only. No --package inputs are required.")
         return args
     if len(args.package) != 3:
-        parser.error("New measurements require three external source directories, each supplied with --package DIR.")
+        parser.error("Building requires three external source directories, each supplied with --package DIR.")
+    if args.build_only:
+        return args
     args.output = args.output.resolve()
     if WORK not in args.output.parents or args.output.suffix != ".json" or args.output.exists():
         parser.error("--output must be a new JSON file below the project's .nsh/work/")
@@ -123,11 +129,11 @@ def sources(args):
             key = config["id"].removeprefix(PREFIX)
             if (not KEY.fullmatch(key) or config["id"] != PREFIX + key or config.get("dependencies")
                     or not isinstance(config["capabilities"], dict) or not isinstance(config["version"], str)
-                    or type(config["build"]) is not int or config["build"] < 1
+                    or type(config["build"]) is not int or config["build"] < 2
                     or not config["entry"].endswith((".ts", ".tsx")) or config["entry"].endswith(".d.ts")):
                 raise ValueError
         except (AttributeError, KeyError, ValueError, TypeError):
-            raise SystemExit(f"Expected a standalone music source manifest in {folder}.") from None
+            raise SystemExit(f"Expected a standalone sources manifest with build >= 2 in {folder}.") from None
         if key in packages:
             raise SystemExit(f"Duplicate plugin key {key}. Select three distinct --package directories.")
         files = source_files(folder, config["entry"])
@@ -147,16 +153,29 @@ def build(work, args, windows, inputs):
     keys = work / "keys"
     for folder in [project / "src", project / "tests", keys, work / "tmp", work / "build-home"]:
         folder.mkdir(mode=0o700, parents=True)
-    app_id = PREFIX + "bench.p" + secrets.token_hex(8)
+    # The registry validates the host ID in each signed package. Keep that
+    # identity, but isolate the data directories and replace the trust root.
+    config = json.loads((ROOT / "nsh.json").read_bytes())
+    app_id = config["id"]
+    if app_id + "." != PREFIX or config["extensions"]["api"] != API:
+        raise SystemExit("Unexpected Toneply extension identity or API.")
     name = "ToneplyPluginBench"
-    identity = {"id": app_id, "name": name, "version": "0.0.1", "build": 1}
-    env = dict(os.environ, HOME=str(work / "build-home"), CFFIXED_USER_HOME=str(work / "build-home"),
+    identity = {"id": app_id, "name": name, "version": config["version"], "build": config["build"]}
+    cargo = ROOT / ".nsh/cargo"
+    if not (cargo / "registry").is_dir():
+        cargo = Path.home() / ".cargo"
+    env = dict(PATH=os.environ["PATH"], LANG="en_US.UTF-8",
+               HOME=str(work / "build-home"), CFFIXED_USER_HOME=str(work / "build-home"),
                TMPDIR=str(work / "tmp"), NSH_TSC=str(tsc), CARGO_NET_OFFLINE="true",
-               CARGO_HOME=str(work / "cargo"), CARGO_TARGET_DIR=str(work / "target"))
+               RUSTUP_HOME=os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup")),
+               CARGO_HOME=os.environ.get("CARGO_HOME", str(cargo)),
+               CARGO_TARGET_DIR=os.environ.get("CARGO_TARGET_DIR", str(ROOT / "target")))
 
     def run(*command):
+        # Linking a release with the native VM can take several minutes on a cold cache.
         completed = subprocess.run(command, env=env, cwd=project, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   timeout=480 if "package" in command else 60)
         if completed.returncode:
             raise SystemExit(f"Build command failed ({completed.returncode})\n{completed.stdout[-2400:]}")
         return completed.stdout.strip()
@@ -168,10 +187,7 @@ def build(work, args, windows, inputs):
     if not version:
         raise SystemExit("Could not identify the NSH version.")
 
-    # Only source files are copied. Use the production permission union for
-    # NSH's grant checks, but omit audio, Rust, app assets and signing roots.
-    caps = json.loads((ROOT / "nsh.json").read_text())["capabilities"]
-    grants = {key: caps[key] for key in ("network", "picker", "openUrl")}
+    grants = {key: config["capabilities"][key] for key in ("network", "picker", "openUrl")}
     plugins = {}
     for key, (cfg, files) in inputs.items():
         if not set(cfg["capabilities"]).issubset(grants):
@@ -187,9 +203,15 @@ def build(work, args, windows, inputs):
             digest.update(hashlib.sha256(content).digest())
         plugins[key] = {"version": cfg["version"], "build": cfg["build"], "source_sha256": digest.hexdigest()}
 
-    for item in ("plugins", "source", "audioSource", "media", "lyrics", "library", "queue"):
+    # Signed sources share the registry with the native isolated-source VM.
+    for item in ("plugins", "audioSource", "media", "lyrics", "library", "queue", "source", "sourceAdapter",
+                 "sourceData", "sourceFiles", "sourceGuest", "sourceLimits", "sourcePrefs", "sourceRuntime",
+                 "sourceSession"):
         shutil.copyfile(ROOT / "src" / (item + ".ts"), project / "src" / (item + ".ts"))
-    shutil.copyfile(ROOT / "tests/PluginBench.tsx", project / "tests/PluginBench.tsx")
+    for item in ("ext/toneply-native/src", "ext/toneply-native/icons"):
+        shutil.copytree(ROOT / item, project / item)
+    for item in ("nsh.lock", "ext/toneply-native/Cargo.toml", "ext/toneply-native/Cargo.lock", "tests/PluginBench.tsx"):
+        shutil.copyfile(ROOT / item, project / item)
     broken = project / "plugins" / plugin_keys[0] / "_rollback.tsx"
     broken.write_text('export default function activate() { throw Error("intentional benchmark rollback"); }\n')
 
@@ -203,6 +225,7 @@ def build(work, args, windows, inputs):
     extensions = {"api": API, "roots": [(keys / "root.pub").read_text().strip()]}
     manifest = {
         **identity, "extensions": extensions, "application": {"quitMode": "platform"},
+        "dependencies": config["dependencies"],
         "capabilities": {**grants, "windows": {"kinds": ["normal"], "overlay": True}, "application": True,
                          "fs": {"read": ["${dataDir}"], "write": ["${dataDir}"]}},
     }
@@ -214,7 +237,8 @@ def build(work, args, windows, inputs):
         data.mkdir(mode=0o700, parents=True)
         roots.append(str(data))
         homes[group] = (data, dict(env, HOME=str(home), CFFIXED_USER_HOME=str(home)))
-    fixture = {"roots": roots, "keys": plugin_keys, "cycles": args.cycles, "tailMs": windows["tail_ms"]}
+    fixture = {"roots": roots, "keys": plugin_keys, "cycles": args.cycles, "tailMs": windows["tail_ms"],
+               "builds": {key: plugin["build"] for key, plugin in plugins.items()}}
     for mode, field in [("startup", "startupMs"), ("rest", "restMs")]:
         fixture[field] = windows[mode]["settle_ms"] + windows[mode]["sample_ms"] + windows["guard_ms"]
     (project / "nsh.json").write_text(json.dumps(manifest))
@@ -243,8 +267,8 @@ def build(work, args, windows, inputs):
     nsh("package", "--target", "macos", "--arch", "arm64", "--sign", "-", "--out", work / "out")
     app = work / "out" / (name + ".app")
     run("/usr/bin/codesign", "--verify", "--strict", "--deep", app)
-    config = app / "Contents/Resources/nsh/assets/nsh-updater.json"
-    if json.loads(config.read_text()) != {**identity, "extensions": extensions}:
+    packaged = app / "Contents/Resources/nsh/assets/nsh-updater.json"
+    if json.loads(packaged.read_text()) != {**identity, "extensions": extensions}:
         raise SystemExit("Unexpected benchmark host signature configuration.")
     return app / "Contents/MacOS" / name, homes, plugins, version.group(1)
 
@@ -476,16 +500,19 @@ def main():
         "interval_ms": 25 if args.quick else 100, "guard_ms": 160 if args.quick else 300,
         "tail_ms": 900 if args.quick else 12_000,
     }
-    sample = reader()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=SCRATCH, prefix="plugin-bench-") as temporary:
+    if not args.build_only:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=None if args.build_only else SCRATCH, prefix="plugin-bench-") as temporary:
         executable, homes, packages, version = build(Path(temporary).resolve(), args, windows, inputs)
+        print(f"Built and verified the isolated NSH {version} release host, 3 sources and rollback package.", flush=True)
+        if args.build_only:
+            return
+        sample = reader()
 
         def run(mode):
             return trial(executable, homes, mode, windows, args.cycles, sample)
 
-        print("Built and verified the isolated release host and signed packages.", flush=True)
         seed = run("seed")
         warmup = [run(mode) for mode in CASES]
         startup = []
@@ -503,16 +530,16 @@ def main():
         summary = recompute(raw, args.runs, args.cycles, windows, packages)
         report = {
             "schema": 1, "quick": args.quick, "os": "macOS " + platform.mac_ver()[0], "arch": platform.machine(),
-            "nsh": version, "api": API,
+            "nsh": version, "api": API, "runtime": "sources",
             "packages": packages, "windows": windows, "runs_per_mode": args.runs, "cycles": args.cycles,
             "scope": {
-                "build": "Isolated signed arm64 NSH release, real plugin registry and packages, no Rust addon.",
-                "modes": "One executable. Empty or 3 persisted plugins. Offline selects the first input with all online gates closed. Active permits only that input. No provider command, player or album art.",
+                "build": "Arm64 NSH release with toneply-native, the player host ID, temporary trust root and isolated homes.",
+                "modes": "One executable. Empty or 3 persisted sources. Offline and active both enable and browse only the first input. Offline closes all online gates. Active opens the enabled source's gate. No provider command, player or album art.",
                 "frame": "Python monotonic spawn to file event from first requestAnimationFrame after a nonzero native layout. Includes launch, scheduling and marker creation, not display presentation.",
                 "context": "NSH performance.now in ms since context startup. Ready also waits for activation, marker write and selected-state layout.",
                 "operations": "In-process performance.now through registry completion, changed native layout and its next frame callback. Install includes bounded file read and validation. No file picker, prompt or network latency.",
                 "memory": "One child PID, proc_pid_rusage v2 ri_phys_footprint. Raw samples are [ms since marker, bytes]. Per-window median in MiB (1048576 bytes). Includes instrumentation. No forced GC.",
-                "cycles": "Cold compares rounds 0 and N. Warm compares 1 and N+1. Switch-only keeps 3 installed. Single keeps the named plugin, alternates installing one other, switches to it and back, uninstalls it.",
+                "cycles": "Cold compares rounds 0 and N. Warm compares 1 and N+1. Browsing enables the target and keeps prior sources enabled. Switch-only keeps 3 installed, all enabled after round 1. Single keeps the named plugin, alternates installing one other, switches to it and back, uninstalls it.",
                 "stress": "Cycles installs all 3, switches 3 times, rolls back a signed failing replacement and uninstalls all 3 per round. Its tail window follows additional idle. Reopen checks an empty registry.",
                 "weak_refs": "Seen, still accessible and distinct weak targets after each idle window. Plain and self-referencing controls distinguish pending cycle collection. Prototype methods may survive independently of retired objects. A live weak target alone does not prove a leak.",
                 "stats": "One excluded warmup per mode, then rotating order. Median differences vs empty. Nearest-rank p95. Hot operation summaries exclude round 1.",

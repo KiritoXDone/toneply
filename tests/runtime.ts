@@ -7,7 +7,7 @@ export function installed(key: string, activate: ActivateSource): ExtensionsModu
   const id = "io.github.kiritoxdone.toneply." + key;
   let present = true, cleanup: (() => void) | undefined;
   return {
-    list: () => present ? [{ id, state: "running", api: "1.0", build: 1, version: "0.1.0" }] : [],
+    list: () => present ? [{ id, state: "running", api: "1.0", build: 2, version: "0.1.0" }] : [],
     async activate(api) {
       if (!present) return [];
       cleanup ??= activate(api as SourceHost);

@@ -89,6 +89,7 @@ export function applicationServices(app: Toneply) {
       { label: app.mini() ? (singleWindow ? "返回主窗口" : "关闭迷你播放器") : "切换到迷你播放器",
         onSelect: () => app.mini() ? (singleWindow ? open() : app.mini.set(false)) : app.openMini() },
       sep, ...lyrics(), sep,
+      { label: "音乐来源…", onSelect: () => app.sources.open() },
       { label: "主题与搭配…", onSelect: () => app.themes.show() },
       { label: "恢复默认外观", onSelect: () => app.themes.reset() },
     ];
@@ -140,7 +141,7 @@ export function applicationServices(app: Toneply) {
 export function windowKeys(app: Toneply, mini = false) {
   const p = app.player, b = app.browse;
   const wrap = (fn: () => void) => () => {
-    if ((singleWindow && app.pluginPrompt()) || app.themes.panel()) return;
+    if ((singleWindow && app.pluginPrompt()) || app.themes.panel() || app.sources.visible()) return;
     app.wake();
     fn();
   };
@@ -149,7 +150,7 @@ export function windowKeys(app: Toneply, mini = false) {
     w?.setMode(w.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
   };
   const bindings: Record<string, () => void> = {
-    space: () => { if (!app.themes.panel() && (!singleWindow || !app.pluginPrompt())) app.pressSpace(); },
+    space: () => { if (!app.themes.panel() && !app.sources.prompt() && (!singleWindow || !app.pluginPrompt())) app.pressSpace(); },
     left: wrap(() => p.seek(p.position() - 5)), right: wrap(() => p.seek(p.position() + 5)),
     "mod+left": wrap(() => p.previous()), "mod+right": wrap(() => p.next()),
     "mod+up": wrap(() => app.volume(app.prefs().volume + 0.05)),
@@ -181,14 +182,15 @@ export function windowKeys(app: Toneply, mini = false) {
       "mod+k": wrap(() => app.focusSearch()),
       "mod+f": wrap(() => app.focusSearch()),
       "mod+j": wrap(() => app.queueOpen.update(visible => !visible)),
-      "alt+left": wrap(() => app.back()),
+      "alt+left": () => app.sources.visible() ? app.sources.back() : wrap(() => app.back())(),
       "alt+right": wrap(() => { if (!app.settings() && !app.immersive()) b.forward(); }),
       // NSH owns F11 on Windows and Linux, and Alt+F4 on Windows.
     }, { scope: "window", when: "always" }));
   }
   cleanup(keymap.bind({
-    "mod+shift+0": () => app.themes.reset(),
-    "mod+shift+t": () => app.themes.show(),
+    "mod+shift+0": () => { if (!app.sources.visible()) app.themes.reset(); },
+    "mod+shift+t": () => { if (!app.sources.visible()) app.themes.show(); },
+    "mod+shift+s": () => { if (!app.sources.visible()) app.sources.open(); },
   }, { scope: "window", when: "always" }));
   if (!mini) {
     effect(() => {

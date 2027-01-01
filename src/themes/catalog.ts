@@ -2,7 +2,7 @@ import { catalogKey } from "./catalogKey.ts";
 
 const slots = ["shell", "home", "library", "player", "playerBar", "queue", "lyrics", "mini",
   "desktopLyrics", "settings"] as const;
-const topics = ["clock", "lyrics", "audio", "queue", "library", "motion"] as const;
+const topics = ["clock", "lyrics", "audio", "queue", "library", "motion", "sources"] as const;
 const mountable = ["home", "library", "player", "playerBar", "queue", "lyrics"] as const;
 export type ThemeSlot = typeof slots[number];
 export type ThemeSubscription = typeof topics[number];

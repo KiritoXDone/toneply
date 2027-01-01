@@ -1,7 +1,7 @@
 import { Tooltip } from "nsh/base";
 import { Canvas, colorScheme, computed, context, effect, Image, Path2D, reduceMotion, Text, View, type ViewStyle } from "nsh";
 import demoCover from "../../assets/FirstPlay/tide.png";
-import { clamp, firstPlay, type Track } from "../media";
+import { clamp, firstPlay, trackSource, type Track } from "../media";
 import { useApp } from "../store";
 import { linux, singleWindow, windows } from "../desktopPlatform";
 import { compactPane, mainHeight, mainWidth } from "./frame";
@@ -142,15 +142,16 @@ export function Heading(props: { text: string; large?: boolean; link?: string; o
 }
 
 export function Artwork(props: {
-  src?: string; size: number; radius?: number; demo?: boolean; fallback?: Glyph; style?: ViewStyle;
+  src?: string; source?: string; track?: Track; size: number; radius?: number; demo?: boolean; fallback?: Glyph; style?: ViewStyle;
   hero?: boolean;
 }) {
   const app = useApp();
-  const src = computed(() => app.plugins.artwork(props.src, props.size));
+  const override = computed(() => props.track && app.sources.artwork(props.track));
+  const src = computed(() => override() ?? app.plugins.artwork(props.src, props.size, props.source));
   const radius = () => props.radius ?? Math.min(12, Math.round(props.size / 6));
   return (
     <View style={[{ ...center, flexShrink: 0, width: props.size, height: props.size, borderRadius: radius(), overflow: "hidden", backgroundColor: c().tint }, props.style]}>
-      <If when={props.demo} else={
+      <If when={props.demo && !override()} else={
         <>
           <Icon name={props.fallback ?? "music"} size={Math.min(52, props.size * 0.43)} color={c().dim} />
           <If when={src()}>
@@ -179,9 +180,9 @@ export function Cover(props: { track?: Track; size: number; radius?: number; her
     const id = localID();
     if (id) return app.files.watchCover(id);
   });
-  const palette = computed(() => localPalette(props.track));
+  const palette = computed(() => app.sources.artwork(props.track) ? undefined : localPalette(props.track));
   return <If when={palette()} else={
-    <Artwork size={props.size} src={props.track?.artwork} demo={props.track?.id === firstPlay.id}
+    <Artwork size={props.size} track={props.track} source={props.track && trackSource(props.track)} src={props.track?.artwork} demo={props.track?.id === firstPlay.id}
       radius={props.radius} hero={props.hero} />
   }>{colors => <LocalSleeve size={props.size} radius={props.radius} colors={colors()} />}</If>;
 }

@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
 
 if (process.env.TONEPLY_LIVE_REPOSITORY !== "1") {
   console.log("Skipped the live repository check. Set TONEPLY_LIVE_REPOSITORY=1 to run it.");
@@ -11,11 +12,11 @@ if (process.env.TONEPLY_LIVE_REPOSITORY !== "1") {
 }
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const manifest = JSON.parse(readFileSync(join(root, "nsh.json"), "utf8"));
-const release = resolve(process.argv[2] || join(root, "dist", "Toneply-Plugins-" + manifest.version + ".toneplyrepo"));
+const release = resolve(process.argv[2] || join(root, "dist", "sources", "Toneply-Plugins-" + manifest.version + ".toneplyrepo"));
 const stat = lstatSync(release);
 if (!stat.isFile() || stat.size <= 72 || stat.size > 16 * 1024 * 1024 || !release.endsWith(".toneplyrepo"))
   throw Error("Expected a regular .toneplyrepo release file.");
-const target = { darwin: "macos", win32: "windows" }[process.platform];
+const target = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
 if (!target) throw Error("Run the release check on a supported desktop.");
 const local = join(root, ".tools/nsh/bin", process.platform === "win32" ? "nsh.exe" : "nsh");
 const binary = process.env.NSH || (existsSync(local) ? local : "nsh");
@@ -28,14 +29,20 @@ try {
   const env = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, CARGO_NET_OFFLINE: "true",
     NSH_TSC: resolve(process.env.NSH_TSC || join(root, ".tools/typescript/lib/tsc")),
     HOME: work, CFFIXED_USER_HOME: work, USERPROFILE: work, APPDATA: work, LOCALAPPDATA: work,
-    TMPDIR: work, TMP: work, TEMP: work };
+    XDG_CONFIG_HOME: work, XDG_DATA_HOME: work, XDG_CACHE_HOME: work, TMPDIR: work, TMP: work, TEMP: work };
   for (const dir of ["src", "tests"]) mkdirSync(join(project, dir), { recursive: true });
-  for (const file of ["plugins", "pluginRepository", "source", "library", "queue", "media", "audioSource", "lyrics", "repositoryKey"])
+  for (const file of ["pluginRepository", "sourceLimits", "media", "repositoryKey"])
     copyFileSync(join(root, "src", file + ".ts"), join(project, "src", file + ".ts"));
   for (const file of ["tsconfig.json", "tests/OfficialDownload.tsx"]) copyFileSync(join(root, file), join(project, file));
-  const hosts = ["api.github.com", "raw.githubusercontent.com"];
-  const http = manifest.capabilities.network.http.filter(item => hosts.includes(item.host));
-  if (http.length !== 2) throw Error("Missing official repository grants.");
+  // Themes use both GitHub hosts too. Grant only the two exact source paths.
+  const http = [
+    ["api.github.com", "/repos/Kindness-Net/toneply-plugins/contents/sources/"],
+    ["raw.githubusercontent.com", "/Kindness-Net/toneply-plugins/main/sources/"],
+  ].map(([host, pathPrefix]) => ({ host, methods: ["GET"], scheme: "https", port: 443, pathPrefix }));
+  for (const rule of http) {
+    if (manifest.capabilities.network.http.filter(item => isDeepStrictEqual(item, rule)).length !== 1)
+      throw Error("Missing or duplicate official repository grant for " + rule.host);
+  }
   writeFileSync(join(project, "nsh.json"), JSON.stringify({
     id: manifest.id + ".distributionprobe", name: "Distribution Probe", version: manifest.version,
     capabilities: { windows: { kinds: ["normal"] }, network: { http } },

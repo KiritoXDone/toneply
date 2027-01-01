@@ -59,7 +59,7 @@ export class ThemeManager {
   };
   // The host retains all native hit targets. Themes contribute color only.
   captionOverride(dark: boolean) {
-    if (this.panel() || this.host.settings() || this.host.pluginPrompt() || this.customCaption()) return;
+    if (this.panel() || this.host.settings() || this.host.pluginPrompt() || this.host.sources.visible() || this.customCaption()) return;
     const shell = this.headers.shell()?.();
     const tone = shell === "player" ? this.headers.player()?.() : shell;
     if (!tone || tone === "player" || tone === "stage" || tone === (dark ? "dark" : "light")) return;
@@ -70,6 +70,7 @@ export class ThemeManager {
       !this.panel() &&
       !this.host.settings() &&
       !this.host.pluginPrompt() &&
+      !this.host.sources.visible() &&
       this.host.immersive() &&
       this.headers.shell()?.() === "player" &&
       this.headers.player()?.() === "stage"
@@ -180,7 +181,7 @@ export class ThemeManager {
     await this.load();
   }
   show(tab: Tab = "appearance") {
-    if (this.host.pluginPrompt() || this.disposed) return;
+    if (this.host.pluginPrompt() || this.host.sources.visible() || this.disposed) return;
     if (!this.panel()) {
       this.host.prepareThemeStudio();
       this.draft.set(this.active());
@@ -465,6 +466,7 @@ export class ThemeManager {
     if (action === "newer" || action === "current") return this.notice("已安装相同或更高版本。");
     const verb = existing ? "更新" : "安装";
     const from = listing ? "已验证官方目录" : "本机文件，作者信息未经认证";
+    const sources = m.slots.some(slot => slot !== "settings" && m.subscriptions?.[slot]?.includes("sources"));
     const detail =
       from +
       " · " +
@@ -472,6 +474,7 @@ export class ThemeManager {
       " · " +
       m.version +
       "。主题可读取当前曲目信息和声明的数据，不能直接访问文件和网络。" +
+      (sources ? "此主题还可查看来源名称、标识、启用状态、功能和当前音质，无法读取账号或播放地址。" : "") +
       safety;
     this.ask(verb + "「" + m.name + "」？", detail, verb, () => {
       if (listing && !this.host.prefs().online) return this.notice("已关闭联网。");

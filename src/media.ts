@@ -28,7 +28,8 @@ export const legacySource = "netease";
 const reservedSources = new Set(["local", "toneply", "file", "blob", "data", "http", "https", "nsh"]);
 
 export function validSourceKey(key: unknown): key is string {
-  return typeof key === "string" && /^[a-z][a-z0-9]{0,31}$/.test(key) && !reservedSources.has(key);
+  return typeof key === "string" && /^[a-z][a-z0-9]{0,31}$/.test(key) && !reservedSources.has(key) &&
+    !Object.hasOwn(Object.prototype, key) && key !== "prototype";
 }
 
 export function collectionSource(list: CollectionRef): string {

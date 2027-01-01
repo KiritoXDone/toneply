@@ -126,3 +126,29 @@ test("Linux desktop lyrics can be unlocked from the player without a tray", asyn
   await app.quitRequest();
   expect(app.quit()).toBe(true);
 });
+
+test("Linux source menus and the main-window source panel stay usable at minimum width", async () => {
+  const state = initialState();
+  state.preferences.source = "alpha";
+  state.preferences.sources = { enabled: ["alpha", "beta"], isolated: [], access: {} };
+  const app = await open("./AggregateSearch.tsx", {
+    platform: "linux", clock: {}, reducedMotion: true, width: 760, height: 540,
+    network: {}, storage: { "toneply.v1": encodeState(state) },
+  });
+  await app.type("id:search", "春");
+  await app.clock!.fastForward(240);
+  await app.keyboard.press("down");
+  await app.keyboard.press("enter");
+  expect(app.value("id:search")).toBe("春风");
+  await app.press("id:source-menu");
+  await app.chooseMenuItem("来源…");
+  const panel = app.layout("id:sources-panel")!;
+  expect(panel.clipped || panel.x < 0 || panel.y < 0 || panel.x + panel.width > 760 || panel.y + panel.height > 540).toBe(false);
+  expect(app.windowIds()).toEqual(["main"]);
+  await app.press("id:source-close");
+  expect(app.layout("id:sources-panel")).toBe(null);
+  expect(app.value("id:search")).toBe("春风");
+  expect(app.accessibility("id:song-1")?.label).toContain("乙曲库");
+  expect(app.requests()).toEqual([]);
+  expect(app.audio()).toEqual([]);
+});

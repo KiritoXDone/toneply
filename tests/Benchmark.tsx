@@ -65,22 +65,19 @@ repo.read = async () => {
 function Benchmark() {
   const empty = async () => [];
   const runtime = streaming ? installed("fixture", api => api.register({
-    key: "fixture", name: "合成音频",
+    runtime: "sources", key: "fixture", name: "合成音频",
     catalog: {
       charts: empty, recommendations: empty, songs: empty, searchSongs: empty, searchCollections: empty,
       resolveShare: async () => undefined, song: async () => { throw Error("unexpected song request"); },
     },
-    account: {
-      status: () => "guest", connected: () => true, disconnect() {},
-      async resolve(track, signal) {
-        signal.throwIfAborted();
-        if (track.id !== sourceId || ++resolutions !== 1) throw Error("unexpected source");
-        return { url: fixture };
-      },
-      async lyrics(_track, signal) {
-        const text = await (await fetch(sheet, { signal })).text();
-        return new LyricDocument(text);
-      },
+    async resolve(track, signal) {
+      signal.throwIfAborted();
+      if (track.id !== sourceId || ++resolutions !== 1) throw Error("unexpected source");
+      return { url: "toneply:sample" };
+    },
+    async lyrics(_track, signal) {
+      const text = await (await fetch(sheet, { signal })).text();
+      return new LyricDocument(text);
     },
   })) : undefined;
   const app = new Toneply(repo, runtime), p = app.player;
