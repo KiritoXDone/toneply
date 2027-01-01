@@ -205,7 +205,7 @@ export default theme;
 `view` 和 `scroll` 接收子节点。`text` 接收文字或数字，也支持上面的 `runs`。其他标签为叶节点。可以把界面拆成多个纯函数，返回值必须是一个根节点。所有属性都要能转成 JSON。
 
 - `view` 支持 `press`、`hold`、`gesture`、`disabled`、`selected`。只有 `shell`、`player` 和 `mini` 中的 `view` 可用 `dragWindow` 声明可拖动区域。
-- Linux 使用原生 GTK 标题栏，主题不需要绘制标题栏按钮。沿用 Windows 风格的紧凑侧栏与页内设置，内容区使用完整宽度。
+- Linux 将原生 GTK 按钮放在主窗顶栏。自定义顶栏应按 `safeArea.left`、`safeArea.right` 在两侧留位，并给空白处加 `dragWindow`。这两个值会随桌面设置变化，全屏时归零。系统负责按钮外观和操作。
 - Windows 会为右上角三个窗口按钮保留宽 138、高 48 的区域。请用 `safeArea.right` 留出空位，把标题栏放在纵向布局的开头，并在 `dragWindow` 上设置不透明的 `backgroundColor`。宿主会根据该底色选择按钮前景，无法判断时会加深按钮背景。窗口操作和贴靠布局由系统处理。
 - `cover` 显示当前曲目封面，`size` 为 1 到 1024，可选 `radius`。`icon` 使用[内置图标名](../src/ui/glyphs.ts)，可指定 `color` 和 1 到 256 的 `size`。
 - `key` 帮助宿主保留组件身份，同级不能重名。用小写字母或数字开头，其后可加连字符，最长 64 个字符。避免使用随时间变化的键。

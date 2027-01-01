@@ -1,10 +1,11 @@
 import { computed, effect, reduceMotion, signal, untracked } from "nsh";
+import { currentWindow } from "nsh/desktop";
 import type { Action, Input, Screen } from "../../templates/theme/sdk";
 import type { Instance } from "./pool";
 import type { ThemeSlot } from "./catalog";
 import type { Toneply } from "../store";
 import { clamp, trackSource, type Track } from "../media";
-import { singleWindow, windows, mainCaptionHeight } from "../desktopPlatform";
+import { linux, singleWindow, windows, mainCaptionHeight } from "../desktopPlatform";
 import { c, isDark, width, height } from "../ui/kit";
 import { captionWidth } from "../ui/stageCaption";
 import { desktopSize } from "../placement";
@@ -57,6 +58,7 @@ export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full:
   const manifest = instance.manifest,
     p = app.player,
     t = app.themes;
+  const gtkWindow = linux && slot !== "mini" && slot !== "desktopLyrics" ? currentWindow() : undefined;
   const topics = slot === "settings" ? [] : (manifest.subscriptions?.[slot] ?? []);
   const active = computed(() => visible(app, slot));
   const moving = computed(() => active() && p.playing() && !reduceMotion());
@@ -88,10 +90,13 @@ export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full:
       prefs = app.prefs(),
       queue = p.queue();
     const ownsShell = supplier(t.active(), "shell", t.installed()).id === manifest.id;
+    const bar = gtkWindow?.titleBar();
     const safeArea =
       slot === "mini" || slot === "desktopLyrics"
         ? { top: 0, left: 0, right: 0 }
-        : { top: mainCaptionHeight, left: singleWindow ? 0 : 78, right: windows ? captionWidth : 0 };
+        : bar
+          ? { top: bar.height, left: bar.left, right: bar.right }
+          : { top: mainCaptionHeight, left: singleWindow ? 0 : 78, right: windows ? captionWidth : 0 };
     const screen: Screen = {
       slot,
       full: full(),

@@ -2,7 +2,7 @@ import { Canvas, computed, effect, pixelRatio, signal, View } from "nsh";
 import { currentWindow, type WindowControl } from "nsh/desktop";
 import { mainCaptionHeight } from "../desktopPlatform";
 import { useApp } from "../store";
-import { center, hoverFill, row } from "./kit";
+import { center, hoverFill, isDark, row } from "./kit";
 
 // NSH's Windows caption uses 46 DIP slots and 10 DIP glyphs. Keep their
 // coordinates when switching to the borderless playback overlay.
@@ -41,6 +41,25 @@ function CaptionButton(props: { action: WindowControl; label: string; restore?: 
       ctx.stroke();
     }} />
   </View>;
+}
+
+// GTK paints its own glyphs according to the app appearance. A stage or theme
+// with opposing contrast needs a backing only under the occupied corners.
+export function GtkControlBackground() {
+  const app = useApp(), win = currentWindow();
+  const needed = computed(() => app.themes.customCaption() ? !isDark() : !!app.themes.captionOverride(isDark()));
+  const plate = () => ({
+    position: "absolute", top: 5, height: win.titleBar().height - 10, borderRadius: 19,
+    backgroundColor: isDark() ? "#1A1C20C7" : "#FFFFFFB8", zIndex: 50, pointerEvents: "none",
+  } as const);
+  return <If when={needed() && win.titleBar().height > 10}>
+    <If when={win.titleBar().left > 0}>
+      <View style={{ ...plate(), left: 3, width: win.titleBar().left - 6 }} />
+    </If>
+    <If when={win.titleBar().right > 0}>
+      <View style={{ ...plate(), right: 3, width: win.titleBar().right - 6 }} />
+    </If>
+  </If>;
 }
 
 // Ordinary themed headers never inherit the stage's auto-hide or wake delay.

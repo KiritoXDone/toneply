@@ -1,8 +1,9 @@
 import { computed, Image, reduceMotion, Text, View, type JSX } from "nsh";
-import { currentWindow, Menu, Window, type MenuItem } from "nsh/desktop";
+import { currentWindow, Menu, titleBar, Window, type MenuItem } from "nsh/desktop";
 import { linux, mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
 import { clamp, clock, cloudID, firstPlay, sourceLabel, trackSource, type Track } from "../media";
 import { useApp } from "../store";
+import { gtkStage } from "./linuxHeader";
 import { localPalette } from "./localCover";
 import { center, Cover, ellipsis, height, IconButton, row, spread, uiFont, Vinyl, width } from "./kit";
 import { captionWidth, controlsFadeMs, StageCaption } from "./stageCaption";
@@ -208,6 +209,7 @@ export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
   const available = computed(() => !!p.doc()?.lines.length);
   const full = computed(() => available() && app.layout() === "lyrics");
   const main = windows ? currentWindow() : undefined;
+  const gtk = linux ? computed(() => gtkStage(titleBar())) : undefined;
   const caption = () => windows && app.themes.customCaption() && main?.state()?.mode !== "fullScreen";
   const wake = () => app.wake();
   return (
@@ -216,13 +218,14 @@ export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
       onFocusIn={singleWindow ? wake : undefined}
       onContextMenu={() => { const track = p.track(); if (track) app.songMenu(track); }}>
       <Atmosphere />
-      <View desktop={linux ? undefined : { windowDrag: true }} onPress={singleWindow ? wake : undefined}
+      <View desktop={{ windowDrag: true }} onPress={singleWindow ? wake : undefined}
         style={{ position: "absolute", top: 0, left: 0, right: 0,
           height: singleWindow ? mainToolbarHeight : 51, zIndex: singleWindow ? 3 : undefined }} />
       <If when={caption()}><StageCaption duration={fade()} /></If>
       <View accessibilityElementsHidden={singleWindow && !app.hasControls()}
-        style={{ ...row, position: "absolute", top: singleWindow ? 0 : 5, left: singleWindow ? 8 : 85,
-        right: singleWindow ? (caption() ? captionWidth : 0) + 16 : 20, height: singleWindow ? mainToolbarHeight : 37, zIndex: 4,
+        style={{ ...row, position: "absolute", top: singleWindow ? 0 : 5, left: gtk?.().left ?? (windows ? 8 : 85),
+        right: gtk?.().right ?? (windows ? (caption() ? captionWidth : 0) + 16 : 20),
+        height: singleWindow ? mainToolbarHeight : 37, zIndex: 4,
         pointerEvents: app.hasControls() ? "box-none" : "none", opacity: app.hasControls() ? 1 : 0,
         transitionProperty: "opacity", transitionDuration: fade() }}>
         <IconButton id="collapse" name="down" label="收起播放页  Esc"
@@ -233,7 +236,7 @@ export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
           <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, maxWidth: "60%", color: faint,
             pointerEvents: singleWindow ? "none" : undefined, fontSize: 14, marginLeft: 8 }}>{p.track()?.title + "  ·  " + p.track()?.artist}</Text>
         </If>
-        <View desktop={windows ? { windowDrag: true } : undefined}
+        <View desktop={singleWindow ? { windowDrag: true } : undefined}
           style={{ flex: 1, minWidth: 0, alignSelf: singleWindow ? "stretch" : undefined }} />
         <If when={p.isCloud()}><CloudBadge stage /></If>
         <View style={{ width: 7 }} />

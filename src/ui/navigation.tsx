@@ -1,6 +1,7 @@
 import { cleanup, computed, effect, keymap, Overlay, Scroll, signal, Text, View, type ViewRef } from "nsh";
 import { Input } from "nsh/base";
 import { titleBar } from "nsh/desktop";
+import { gtkToolbar } from "./linuxHeader";
 import { PaneToggle } from "./windowsNavigation";
 import { linux, mainToolbarHeight, shortcut, singleWindow, windows } from "../desktopPlatform";
 import { AppMark } from "./brand";
@@ -56,11 +57,13 @@ function SourceMenu(props: { extra: NavigationLink[] }) {
 export function Sidebar() {
   const app = useApp();
   const links = computed(() => sourceLinks(app));
+  const leftControls = () => linux && titleBar().left > 0;
+  const headingTop = () => leftControls() ? titleBar().height + 6 : singleWindow ? 18 : compact() ? 40 : 48;
   // Preserve the fixed library shortcuts at the minimum window height.
-  const visible = () => Math.min(3, Math.max(0, Math.floor((height() - (singleWindow ? 662 : 700)) / 40)));
+  const visible = () => Math.min(3, Math.max(0, Math.floor((height() - (singleWindow ? 662 : 700) - (leftControls() ? headingTop() - 18 : 0)) / 40)));
   return (
     <View testID={singleWindow ? "win-nav" : undefined} style={{ width: side(), flexShrink: 0, backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
-      <View desktop={linux ? undefined : { windowDrag: true }} style={{ paddingTop: singleWindow ? 18 : compact() ? 40 : 48, paddingBottom: compact() ? 12 : 21, paddingHorizontal: 22 }}>
+      <View desktop={{ windowDrag: true }} style={{ paddingTop: headingTop(), paddingBottom: compact() ? 12 : 21, paddingHorizontal: 22 }}>
         <View style={{ ...row, gap: 8 }}>
           <AppMark id="sidebar-icon" value={app.prefs().appIcon} />
           <Text style={{ fontSize: 24, fontWeight: 700, letterSpacing: -0.95, color: c().ink }}>Toneply</Text>
@@ -203,9 +206,12 @@ export function TopBar() {
   const app = useApp(), b = app.browse;
   // The extra breathing room belongs below the caption, not above its center.
   const inset = () => singleWindow && !app.settings() ? 8 : 0;
+  const gtk = linux ? computed(() => gtkToolbar(titleBar(), side(), gutter())) : undefined;
   return (
-    <View testID={singleWindow ? "win-title" : undefined} style={{ ...row, height: singleWindow ? mainToolbarHeight + inset() : 72,
-      paddingLeft: gutter(), paddingRight: windows ? titleBar().right + 16 : gutter(), paddingBottom: inset(), gap: 7,
+    <View testID={singleWindow ? "win-title" : undefined} desktop={linux ? { windowDrag: true } : undefined}
+      style={{ ...row, height: singleWindow ? mainToolbarHeight + inset() : 72,
+      paddingLeft: gtk?.().left ?? gutter(), paddingRight: windows ? titleBar().right + 16 : gtk?.().right ?? gutter(),
+      paddingBottom: inset(), gap: 7,
       backgroundColor: singleWindow && app.settings() ? c().side : c().paper }}>
       <View style={{ ...row, marginLeft: -8, marginRight: singleWindow ? 5 : 12 }}>
         <If when={singleWindow}><PaneToggle /></If>
@@ -221,7 +227,7 @@ export function TopBar() {
           <SearchBox local />
         </If>
       </If>
-      <View desktop={linux ? undefined : { windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : 0, alignSelf: "stretch", marginBottom: -inset() }} />
+      <View desktop={{ windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : linux ? 48 : 0, alignSelf: "stretch", marginBottom: -inset() }} />
       <If when={app.plugins.installed() && (!singleWindow || (!app.settings() && width() >= 1190))}>
         <View role="button" testID="source" accessible focusable accessibilityLabel="音乐来源设置" onPress={() => app.go({ page: "settings" })}
           style={{ ...row, gap: 7, maxWidth: 170, flexShrink: 1, minWidth: 0,

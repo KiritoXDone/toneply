@@ -1,4 +1,5 @@
 import { expect, open, test, type App } from "nsh/test";
+import { gtkStage, gtkToolbar } from "../src/ui/linuxHeader";
 import { encodeState, initialState } from "../src/library";
 
 function desktop() {
@@ -17,13 +18,34 @@ function noCustomCaption(app: App) {
   }
 }
 
-test("Linux adapts navigation and keeps the full toolbar width below the native title bar", async () => {
+test("GTK reserves only the occupied corners across desktop layouts and fullscreen", () => {
+  const right = { height: 48, left: 0, right: 116 };
+  const left = { height: 48, left: 116, right: 0 };
+  const split = { height: 48, left: 81, right: 47 };
+  const full = { height: 0, left: 0, right: 0 };
+  expect(gtkToolbar(right, 203, 36)).toEqual({ left: 36, right: 132 });
+  expect(gtkToolbar(left, 203, 36)).toEqual({ left: 36, right: 36 });
+  expect(gtkToolbar(full, 56, 20)).toEqual({ left: 20, right: 20 });
+  for (const area of [left, right, split]) {
+    const nav = gtkToolbar(area, 56, 20);
+    expect(56 + nav.left - 8 >= area.left + 12).toBe(true);
+    expect(nav.right >= area.right + 16).toBe(true);
+  }
+  expect(gtkStage(split)).toEqual({ left: 93, right: 63 });
+  expect(gtkStage(left)).toEqual({ left: 128, right: 16 });
+  expect(gtkStage(right)).toEqual({ left: 8, right: 132 });
+  expect(gtkStage(full)).toEqual({ left: 8, right: 16 });
+});
+
+test("Linux shares the toolbar with GTK and uses both edges when no buttons are reported", async () => {
   const app = await desktop();
   for (const [width, height] of [[760, 540], [900, 620], [1230, 798]]) {
     await app.setViewport(width, height);
     noCustomCaption(app);
     expect(app.layout("id:win-nav")?.width).toBe(width < 1008 ? 56 : 203);
     const title = app.layout("id:win-title")!, mini = app.layout("id:mini")!;
+    expect(title.y).toBe(0);
+    expect(title.height).toBe(56);
     const margin = title.x + title.width - mini.x - mini.width;
     expect(margin >= 16 && margin <= 46).toBe(true);
     const footer = app.layout("id:footer")!, play = app.layout("id:play")!;
@@ -144,6 +166,7 @@ test("Linux source menus and the main-window source panel stay usable at minimum
   await app.chooseMenuItem("来源…");
   const panel = app.layout("id:sources-panel")!;
   expect(panel.clipped || panel.x < 0 || panel.y < 0 || panel.x + panel.width > 760 || panel.y + panel.height > 540).toBe(false);
+  expect(panel.y >= 48).toBe(true);
   expect(app.windowIds()).toEqual(["main"]);
   await app.press("id:source-close");
   expect(app.layout("id:sources-panel")).toBe(null);

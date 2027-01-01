@@ -20,7 +20,7 @@ macOS、Windows 和 Linux 的构建都不预装插件。随包的《潮汐来信
 
 [Desktop](../src/Desktop.tsx) 在浏览视图和[播放页](../src/ui/stage.tsx)之间切换。浏览时，三端共用[侧栏和顶栏](../src/ui/navigation.tsx)、[首页](../src/ui/home.tsx)和[音乐库](../src/ui/library.tsx)。[播放条](../src/ui/controls.tsx)位于整个浏览区下方，播放页复用其中的播控和进度条。
 
-- **窗口宽度。** Windows 和 Linux 根据[主窗测量值](../src/ui/frame.ts)和用户选择切换到[紧凑侧栏](../src/ui/windowsNavigation.tsx)。切换只替换导航控件，页面和筛选条件仍由应用持有。Linux 通过 GTK 提供原生标题栏，工具栏占用完整内容宽度。
+- **窗口宽度。** Windows 和 Linux 根据[主窗测量值](../src/ui/frame.ts)和用户选择切换到[紧凑侧栏](../src/ui/windowsNavigation.tsx)。切换只替换导航控件，页面和筛选条件仍由应用持有。Linux 将 GTK 原生窗口按钮叠在导航行上。[顶栏布局](../src/ui/linuxHeader.ts)根据两端占用宽度实时留位。浏览页扣除侧栏已覆盖的宽度，播放页和主题按整个窗口计算。
 - **队列与反馈。** [队列抽屉](../src/ui/queue.tsx)和[状态提示](../src/ui/feedback.tsx)挂在主窗内，浏览视图和播放页共用。抽屉直接操作当前播放器的队列。
 - **设置。** 三端共用[设置内容](../src/ui/settings.tsx)。Mac 在独立窗口中显示，Windows 和 Linux 在主窗内容区内显示，保留底栏。单窗口模式的插件确认框由主窗单独挂载，确认期间隐藏消息和拖放遮罩。
 

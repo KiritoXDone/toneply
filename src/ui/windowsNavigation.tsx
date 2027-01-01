@@ -1,6 +1,6 @@
 import { computed, Scroll, Text, View } from "nsh";
 import { Tooltip } from "nsh/base";
-import type { MenuItem } from "nsh/desktop";
+import { titleBar, type MenuItem } from "nsh/desktop";
 import type { Place, Route } from "../browse";
 import { linux } from "../desktopPlatform";
 import { useApp } from "../store";
@@ -65,12 +65,13 @@ function Item(props: { id: string; icon: Glyph; title: string; selected?: boolea
 // or the user has explicitly collapsed it. Full windows share Sidebar.
 export function CompactSidebar() {
   const app = useApp(), plugins = app.plugins;
+  const inset = () => linux && titleBar().left > 0 ? titleBar().height : 0;
   const page = computed(() => app.settings() ? "settings" : app.browse.route().page);
   const go = (route: Route) => app.go(route);
   const playlists = playlistCommands();
   return <View testID="win-nav" style={{ width: side(), alignItems: "center", paddingBottom: 8, flexShrink: 0,
     backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
-    <View desktop={linux ? undefined : { windowDrag: true }} style={{ ...center, height: 56, alignSelf: "stretch" }}>
+    <View desktop={{ windowDrag: true }} style={{ ...center, height: 56 + inset(), paddingTop: inset(), alignSelf: "stretch" }}>
       <AppMark id="sidebar-icon" size={30} value={app.prefs().appIcon} />
     </View>
     <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ gap: 2, paddingHorizontal: 5, paddingBottom: 6 }}>

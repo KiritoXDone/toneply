@@ -7,7 +7,7 @@ import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
 import { accentPalette, colors, c, isDark } from "./ui/kit";
-import { ThemeCaption } from "./ui/stageCaption";
+import { GtkControlBackground, ThemeCaption } from "./ui/stageCaption";
 import { compactPane, measureFrame } from "./ui/frame";
 import { CompactSidebar } from "./ui/windowsNavigation";
 import { PluginConfirmation, WindowsSettings } from "./ui/settings";
@@ -47,6 +47,7 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
         <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
         <If when={app.themes.panel()}><ThemeStudio /></If>
         <If when={app.sources.visible()}><SourcesPanel /></If>
+        <If when={linux}><GtkControlBackground /></If>
         <If when={props.caption}><ThemeCaption tone={props.caption!} /></If>
       </If>
       <If when={singleWindow && app.pluginPrompt()}><PluginConfirmation /></If>
@@ -79,7 +80,7 @@ export function Shell(props: { app: Toneply }) {
       <Window id="main" open={app.main()} onOpenChange={mainChange}
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
-        title="Toneply" titleBar={linux ? { style: "default" } : { style: "hidden", height: mainCaptionHeight,
+        title="Toneply" titleBar={{ style: "hidden", height: mainCaptionHeight,
           controls: windows && (app.themes.customCaption() || caption()) ? "app" : "system" }}
         defaultSize={{ width: 1230, height: 798 }} minSize={singleWindow ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
         <Main themesReady={themesReady()} caption={caption()} />

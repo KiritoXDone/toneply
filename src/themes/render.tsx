@@ -16,7 +16,7 @@ import {
 import type { Element, Input, Press, Screen } from "../../templates/theme/sdk";
 import { useApp } from "../store";
 import { clamp } from "../media";
-import { mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
+import { mainToolbarHeight, singleWindow } from "../desktopPlatform";
 import { c, Cover, focusRing, Icon, IconButton, row, spread } from "../ui/kit";
 import type { Glyph } from "../ui/glyphs";
 import { Sidebar, TopBar } from "../ui/navigation";
@@ -368,7 +368,7 @@ function Mounted(props: SlotProps & { manifest: ThemeManifest }) {
   const { instance, release } = themes.pool.acquire(manifest);
   const { active, current } = project(app, instance, name, () => !!props.full);
   const output = signal<Element | undefined>();
-  if (windows && (name === "shell" || name === "player")) {
+  if (singleWindow && (name === "shell" || name === "player")) {
     const header = themes.headers[name];
     const tone = computed(() => {
       const root = output();
