@@ -189,16 +189,16 @@ function LocalShortcuts() {
   </View>;
 }
 
-function RecentSongs() {
+function RecentSongs(props: { compact: boolean }) {
   const app = useApp();
   const recent = computed(() => app.library().history.slice(0, 4));
   const queue = playableRows(recent);
-  return <View style={{ gap: 8 }}>
+  return <View style={{ gap: props.compact ? 4 : 8 }}>
     <Heading text="最近播放" link="全部" id="all-recent" onPress={() => app.go({ page: "history" })} />
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24 }}>
       <Each of={recent()} key="index">{(track, i) =>
         <View style={{ width: Math.floor((pageWidth() - 24) / 2) }}>
-          <CompactSong track={track()} id={"recent-" + i()} onPress={() => queue.start(i())} />
+          <CompactSong track={track()} id={"recent-" + i()} height={props.compact ? 54 : 62} onPress={() => queue.start(i())} />
         </View>
       }</Each>
     </View>
@@ -315,6 +315,13 @@ export function Home() {
   const localOnly = () => !app.online() || (!b.homeBusy() && !b.charts().length && !b.picks().length);
   const hasPlugins = () => !!(app.plugins.list().length || app.plugins.unavailable().length);
   const cold = () => !hasPlugins() && !app.library().history.length && !app.local().length;
+  // At the minimum Windows height a single recent row and the local actions
+  // fit together. Keep the 44px covers and the full transport hit targets.
+  const tight = computed(() => {
+    if (!shortHome() || app.plugins.installed() || app.local().length) return false;
+    const count = app.library().history.length;
+    return count > 0 && count <= 2;
+  });
   const start = () => Math.max(0, Math.min(pickStart(), b.picks().length - columns()));
   const visible = computed(() => b.picks().slice(start(), start() + columns()));
   const songs = computed(() => b.highlights().slice(0, 8));
@@ -323,9 +330,9 @@ export function Home() {
   queueMicrotask(() => { if (page.y) scroll?.scrollTo({ y: page.y, animated: false }); });
   return (
     <Scroll testID="home" style={{ flex: 1 }} ref={node => { scroll = node; }}
-      contentStyle={{ paddingHorizontal: gutter(), paddingBottom: cold() && compactHome() ? 12 : 35, paddingTop: 4 }}
+      contentStyle={{ paddingHorizontal: gutter(), paddingBottom: tight() ? 10 : cold() && compactHome() ? 12 : 35, paddingTop: 4 }}
       onScroll={({ offset }) => { page.y = offset.y; }}>
-      <View style={{ ...row, marginBottom: localOnly() && compactHome() ? 12 : 18 }}>
+      <View style={{ ...row, marginBottom: tight() ? 8 : localOnly() && compactHome() ? 12 : 18 }}>
         <Heading text={app.plugins.installed() ? "为你推荐" : "首页"} large />
         <View style={{ width: 8 }} />
         <If when={!localOnly()}>
@@ -338,7 +345,7 @@ export function Home() {
         <If when={localOnly()} else={<Quick />}><LocalDropZone /></If>
       </View>
       <If when={!localOnly()} else={
-        <View style={{ marginTop: compactHome() ? 14 : 20, gap: compactHome() ? 14 : 20 }}>
+        <View style={{ marginTop: tight() ? 10 : compactHome() ? 14 : 20, gap: tight() ? 8 : compactHome() ? 14 : 20 }}>
           <If when={app.plugins.installed()}>
             <View style={{ ...row, gap: 15, paddingVertical: 14, paddingHorizontal: 17,
               backgroundColor: c().card, borderRadius: 12 }}>
@@ -352,7 +359,7 @@ export function Home() {
             </View>
           </If>
           <If when={cold()}><LocalShortcuts /></If>
-          <If when={app.library().history.length}><RecentSongs /></If>
+          <If when={app.library().history.length}><RecentSongs compact={tight()} /></If>
           <If when={app.local().length}>
             <Heading text="本次导入" link="全部" onPress={() => app.go({ page: "local" })} />
             <Each of={app.local().slice(0, 7)}>{(track, i) =>

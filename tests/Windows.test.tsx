@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { encodeState, initialState } from "../src/library";
+import { firstPlay } from "../src/media";
 
 const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/index.tpr?ref=main";
 
@@ -32,6 +33,22 @@ test("Windows gives local playback priority and lets users open extensions expli
   expect(app.layout("id:plugin-repository")).not.toBe(null);
   expect(app.requests().map(request => request.url)).toEqual([officialIndex]);
   await app.quitRequest();
+});
+
+test("a single recent row leaves the home actions above the Windows player at minimum height", async () => {
+  const state = initialState();
+  state.library.history = [firstPlay];
+  const app = await open("../App.tsx", { width: 760, height: 540, platform: "windows", clock: {},
+    reducedMotion: true, storage: { "toneply.v1": encodeState(state) } });
+  for (const [width, height] of [[760, 540], [1008, 540], [900, 619], [900, 620], [1230, 798], [760, 540]]) {
+    await app.setViewport(width, height);
+    const recent = app.layout("id:recent-0")!, actions = app.layout("id:home-sources")!;
+    const button = app.layout("id:install-source")!, bar = app.layout("id:footer")!;
+    expect(recent.height >= 44 && recent.y + recent.height <= actions.y).toBe(true);
+    expect(button.hidden || button.clipped).toBe(false);
+    expect(actions.y + actions.height <= bar.y - 6).toBe(true);
+  }
+  expect(app.requests()).toEqual([]);
 });
 
 test("Windows playlist controls name the action without decorative Fluent icon codepoints", async () => {
