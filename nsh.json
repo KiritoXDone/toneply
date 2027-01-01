@@ -1,8 +1,8 @@
 {
   "name": "Toneply",
   "id": "io.github.kiritoxdone.toneply",
-  "version": "0.1.0",
-  "build": 2,
+  "version": "0.1.1",
+  "build": 3,
   "icon": "assets/toneply.svg",
   "application": { "quitMode": "platform" },
   "dependencies": { "toneply-native": { "path": "ext/toneply-native" } },

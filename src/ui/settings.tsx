@@ -1,4 +1,4 @@
-import { cleanup, keymap, Scroll, signal, Text, View, type JSX } from "nsh";
+import { appInfo, cleanup, keymap, Scroll, signal, Text, View, type JSX } from "nsh";
 import { ArtworkCache } from "toneply-native";
 import { Window } from "nsh/desktop";
 import { Dialog } from "nsh/base";
@@ -275,7 +275,7 @@ function Options(props: { open: () => void }) {
         </View>
       }</Each>
     </Group>
-    <Text style={{ ...uiFont, marginTop: 20, textAlign: "center", color: c().hint, fontSize: 12 }}>Toneply   叠音    ·    0.1.0</Text>
+    <Text style={{ ...uiFont, marginTop: 20, textAlign: "center", color: c().hint, fontSize: 12 }}>Toneply   叠音    ·    {appInfo().version ?? "开发版"}</Text>
   </Scroll>;
 }
 
