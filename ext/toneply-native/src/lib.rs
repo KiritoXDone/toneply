@@ -9,10 +9,13 @@ mod icon;
 mod stage;
 #[forbid(unsafe_code)]
 mod tags;
+#[forbid(unsafe_code)]
+mod theme_vm;
 
 #[native_module("toneply-native")]
 fn native(registry: &mut Registry) {
     registry.module::<stage::StagedAudio>();
     registry.module::<cache::ArtworkCache>();
     registry.module::<icon::DockIcon>();
+    registry.module::<theme_vm::ThemeVm>();
 }
