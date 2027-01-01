@@ -387,14 +387,25 @@ function Mounted(props: SlotProps & { manifest: ThemeManifest }) {
       if (!local) themes.rendered();
     }
   };
+  // A newer clock or drag sample must not starve a slower renderer. Only
+  // discard a completed frame if it belongs to a superseded view or track.
+  const superseded = (screen: Screen, serial: number) =>
+    pending &&
+    (serial !== app.player.serial() ||
+      screen.page !== pending.page ||
+      screen.customPage !== pending.customPage ||
+      screen.immersive !== pending.immersive ||
+      screen.queueOpen !== pending.queueOpen ||
+      screen.ownsShell !== pending.ownsShell);
   const pump = async () => {
     rendering = true;
     try {
       while (alive && !failed && pending) {
-        const screen = pending;
+        const screen = pending,
+          serial = app.player.serial();
         pending = undefined;
         const tree = await instance.call(screen);
-        if (!pending) accept(tree);
+        if (!superseded(screen, serial)) accept(tree);
       }
     } catch {
       fail();

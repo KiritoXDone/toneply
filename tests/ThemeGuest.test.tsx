@@ -12,9 +12,10 @@ state.queue = replace(state.queue, [firstPlay, firstPlay], 1);
 state.position = 15.5;
 const snapshot = encodeState(state);
 
-async function load(current: Mix, platform: "macos" | "windows") {
+async function load(current: Mix, platform: "macos" | "windows", gate = false) {
   const app = await open("./ThemeGuest.tsx", {
     platform, width: 1230, height: 798, clock: {}, reducedMotion: true, network: {},
+    host: { params: { gate } },
     storage: {
       "toneply.v1": snapshot,
       [key]: JSON.stringify({ format: "toneply.wardrobe.v1", current, saved: [], starting: false }),
@@ -41,6 +42,36 @@ async function checkSaved(app: App, mix: Mix) {
   expect(app.openedUrls()).toEqual([]);
   expect(app.requests()).toEqual([]);
 }
+
+test("a busy clock shows completed frames and coalesces pending seek previews", async () => {
+  const mix = freshMix("guest");
+  const app = await load(mix, "macos", true);
+  const frame = (value: number) => firstPlay.title + " · 2 · " + value;
+  await app.host.send("move", 16);
+  await app.waitUntil(() => app.storage()["pending-frame"] === "16");
+  await app.host.send("move", 17);
+  await app.host.send("move", 18);
+  await app.host.send("resume");
+  await app.waitUntil(() => app.storage()["pending-frame"] === "18");
+  expect(app.texts()).toContain(frame(16));
+  await app.host.send("resume");
+  await app.waitUntil(() => app.texts().includes(frame(18)));
+  // A frame from the previous route, unlike one from the same drag, must
+  // never replace what is displayed while the following result is pending.
+  await app.host.send("move", 19);
+  await app.waitUntil(() => app.storage()["pending-frame"] === "19");
+  await app.keyboard.press("mod+l");
+  await app.host.send("move", 20);
+  await app.host.send("resume");
+  await app.waitUntil(() => app.storage()["pending-frame"] === "20");
+  expect(app.texts()).toContain(frame(18));
+  await app.host.send("resume");
+  await app.waitUntil(() => app.texts().includes(frame(20)));
+  await app.host.send("move", null);
+  await app.waitUntil(() => app.texts().includes(frame(15.5)));
+  await app.keyboard.press("mod+l");
+  await checkSaved(app, mix);
+});
 
 test("a guest shell mounts the default player bar and opens the host queue via a VM event", async () => {
   const mix = freshMix("guest");

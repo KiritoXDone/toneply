@@ -1,4 +1,4 @@
-import { mount } from "nsh";
+import { cleanup, host, mount, Storage } from "nsh";
 import { Shell } from "../src/Desktop";
 import { Toneply } from "../src/store";
 import { parseTheme, type ThemePackage } from "../src/themes/catalog";
@@ -49,6 +49,26 @@ function ThemeGuest() {
     if (id !== pack.manifest.id) throw Error("Unknown test package");
     return parseTheme(bytes);
   };
+  if (host.params.gate) {
+    // Delay delivery of a real VM result without spending CPU or relying
+    // on wall time. The playhead can move again while a frame is in flight.
+    const { instance, release } = app.themes.pool.acquire(parseTheme(bytes).manifest);
+    cleanup(release);
+    const render = instance.call.bind(instance);
+    let resume: (() => void) | undefined;
+    instance.call = async (screen, event) => {
+      const tree = await render(screen, event);
+      if (!event && screen.slot === "shell" && (screen.position ?? 0) >= 16) {
+        await new Promise<void>(resolve => {
+          resume = resolve;
+          void Storage.setItem("pending-frame", String(screen.position));
+        });
+      }
+      return tree;
+    };
+    cleanup(host.on("move", data => app.preview.set(typeof data === "number" ? data : undefined)));
+    cleanup(host.on("resume", () => resume?.()));
+  }
   return <Shell app={app} />;
 }
 
