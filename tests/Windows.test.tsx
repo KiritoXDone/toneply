@@ -1,4 +1,4 @@
-import { expect, open, test } from "nsh/test";
+import { expect, open, test, type App } from "nsh/test";
 import { encodeState, initialState } from "../src/library";
 import { firstPlay } from "../src/media";
 
@@ -222,4 +222,125 @@ test("Windows returns from settings to the stage without starting playback", asy
   await app.keyboard.press("escape");
   expect(app.accessibility("id:nav-home")?.selected).toBe(true);
   expect(app.audio()).toEqual([]);
+});
+
+const captionButtons = ["id:stage-minimize", "id:stage-maximize", "id:stage-close"];
+const captionWake = "id:stage-caption-wake";
+
+function expectNoCaptionButtons(app: App) {
+  for (const id of captionButtons) expect(app.layout(id)).toBe(null);
+}
+
+function expectStageCaption(app: App, width: number) {
+  expect(app.layout(captionWake)).toBe(null);
+  const zoom = app.window("main").state()?.mode === "maximized" ? "还原" : "最大化";
+  expect(captionButtons.map(id => app.accessibility(id)?.label)).toEqual(["最小化", zoom, "关闭"]);
+  captionButtons.forEach((id, i) => {
+    expect(app.layout(id)).toMatchObject({
+      x: width - 138 + i * 46, y: 0, width: 46, height: 48, clipped: false, hidden: false,
+    });
+    expect(app.viewStyle(id)?.effectiveOpacity).toBe(1);
+  });
+  const options = app.layout("id:options")!;
+  expect(!options.clipped && options.x + options.width <= width - 138).toBe(true);
+}
+
+test("Windows overlays the stage caption without moving playback or covering the menu", async () => {
+  const app = await windowsApp();
+  for (const [width, height] of [[760, 540], [1230, 798]]) {
+    await app.setViewport(width, height);
+    expectNoCaptionButtons(app);
+    expect(app.layout(captionWake)).toBe(null);
+    await app.press("id:open-stage");
+    await app.waitFor("id:lines");
+    await app.clock!.fastForward(5000);
+    expectStageCaption(app, width);
+    for (const id of ["id:lines", "id:play", "id:seek", "id:queue"]) {
+      const box = app.layout(id)!;
+      expect(!box.clipped && box.y >= 48 && box.y + box.height <= height && box.x + box.width <= width).toBe(true);
+    }
+    await app.press("id:collapse");
+    expect(app.layout("id:win-title")?.height).toBe(56);
+    expectNoCaptionButtons(app);
+    expect(app.layout(captionWake)).toBe(null);
+  }
+  expect(app.audio()).toEqual([]);
+});
+
+test("full screen and the macOS stage leave no Windows caption or wake target", async () => {
+  const app = await windowsApp();
+  await app.press("id:open-stage");
+  await app.keyboard.press("f");
+  expect(app.window("main").state()?.mode).toBe("fullScreen");
+  expectNoCaptionButtons(app);
+  expect(app.layout(captionWake)).toBe(null);
+  await app.keyboard.press("f");
+  expect(app.window("main").state()?.mode).toBe("normal");
+  expectStageCaption(app, 1230);
+  const mac = await open("../App.tsx", { platform: "macos", width: 1230, height: 798, clock: {}, network: {} });
+  await mac.press("id:open-stage");
+  expectNoCaptionButtons(mac);
+  expect(mac.layout(captionWake)).toBe(null);
+  expect(mac.audio()).toEqual([]);
+});
+
+async function playingWindowsStage(autoHide = true) {
+  const state = initialState();
+  state.immersive = true;
+  state.preferences.autoHide = autoHide;
+  state.preferences.online = false;
+  state.preferences.muted = true;
+  // Headless playback needs one advancing sample to start the idle timer.
+  const app = await open("./PlaybackTick.tsx", { platform: "windows", width: 760, height: 540, clock: {},
+    reducedMotion: true, network: {}, storage: { "toneply.v1": encodeState(state) } });
+  await app.press("id:play");
+  await app.clock!.runFor(300);
+  expect(app.audio().filter(call => call.command === "open").map(call => call.volume)).toEqual([0]);
+  expect(app.audio().some(call => call.command === "seek" && call.position === 0.25)).toBe(true);
+  return app;
+}
+
+test("a click over the hidden Windows close button only wakes controls and guards against a second hit", async () => {
+  const app = await playingWindowsStage();
+  await app.clock!.fastForward(5000);
+  for (const id of ["id:collapse", "id:options", "id:play"]) expect(app.viewStyle(id)?.effectiveOpacity).toBe(0);
+  expectNoCaptionButtons(app);
+  expect(app.layout(captionWake)).toMatchObject({ x: 622, y: 0, width: 138, height: 48, clipped: false });
+  app.clock!.pause();
+  await app.press(captionWake, { position: { x: 115, y: 24 } });
+  expect(app.viewStyle("id:play")?.effectiveOpacity).toBe(1);
+  expect(app.viewStyle("id:collapse")?.effectiveOpacity).toBe(1);
+  await app.clock!.runFor(150);
+  expectNoCaptionButtons(app);
+  expect(app.layout(captionWake)).not.toBe(null);
+  await app.clock!.runFor(50);
+  expectStageCaption(app, 760);
+  expect(app.quit()).toBe(false);
+  expect(app.window("main").state()).toMatchObject({ mode: "normal", minimized: false });
+  expect(app.audio().some(call => call.command === "pause")).toBe(false);
+});
+
+test("keyboard and mouse wake Windows stage controls and pausing keeps them visible", async () => {
+  const app = await playingWindowsStage();
+  for (const input of ["keyboard", "mouse"]) {
+    await app.clock!.fastForward(5000);
+    expectNoCaptionButtons(app);
+    expect(app.layout(captionWake)).not.toBe(null);
+    if (input === "keyboard") await app.keyboard.press("t");
+    else await app.hover(captionWake);
+    await app.clock!.runFor(200);
+    expectStageCaption(app, 760);
+    expect(app.viewStyle("id:play")?.effectiveOpacity).toBe(1);
+  }
+  await app.press("id:play");
+  expect(app.audio().some(call => call.command === "pause")).toBe(true);
+  await app.clock!.fastForward(5000);
+  expectStageCaption(app, 760);
+});
+
+test("disabling auto-hide preserves the Windows caption while music plays", async () => {
+  const app = await playingWindowsStage(false);
+  await app.clock!.fastForward(10000);
+  expect(app.viewStyle("id:play")?.effectiveOpacity).toBe(1);
+  expectStageCaption(app, 760);
 });

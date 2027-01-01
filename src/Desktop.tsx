@@ -67,7 +67,8 @@ export function Shell(props: { app: Toneply }) {
       <Window id="main" open={app.main()} onOpenChange={mainChange}
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
-        title="Toneply" titleBar={{ style: "hidden", controls: "system", height: mainCaptionHeight }}
+        title="Toneply" titleBar={{ style: "hidden", height: mainCaptionHeight,
+          controls: windows && app.immersive() ? "app" : "system" }}
         defaultSize={{ width: 1230, height: 798 }} minSize={windows ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
         <Main />
       </Window>

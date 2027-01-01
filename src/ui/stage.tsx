@@ -1,10 +1,11 @@
 import { computed, Image, reduceMotion, Text, View } from "nsh";
-import { Menu, titleBar, Window, type MenuItem } from "nsh/desktop";
-import { windows } from "../desktopPlatform";
+import { currentWindow, Menu, Window, type MenuItem } from "nsh/desktop";
+import { mainCaptionHeight, windows } from "../desktopPlatform";
 import { clamp, clock, cloudID, firstPlay, sourceLabel, type Track } from "../media";
 import { useApp } from "../store";
 import { localPalette } from "./localCover";
-import { c, center, Cover, ellipsis, height, IconButton, isDark, row, spread, uiFont, Vinyl, width } from "./kit";
+import { center, Cover, ellipsis, height, IconButton, row, spread, uiFont, Vinyl, width } from "./kit";
+import { captionWidth, controlsFadeMs, StageCaption } from "./stageCaption";
 import { CloudBadge, Heart, Progress, QueueButton, stageFocus, Transport, Volume } from "./controls";
 import { Lines } from "./lyrics";
 import { nextInOrder } from "../queue";
@@ -12,7 +13,7 @@ import { nextInOrder } from "../queue";
 const bright = "#FAF9F5";
 const faint = "#F5F8F5B8";
 const hover = "#FFFFFF18";
-const lightHeader = () => windows && !isDark() && titleBar().right > 0;
+const fade = () => reduceMotion() ? 0 : controlsFadeMs;
 const short = () => windows && height() < 650;
 const narrow = () => windows && width() < 1000;
 const gap = () => width() < 1030 ? 24 : 39;
@@ -91,8 +92,8 @@ function Extras() {
       { label: windows ? "设置" : "偏好设置…", shortcut: windows ? "mod+," : undefined, onSelect: () => app.go({ page: "settings" }) },
     ]);
   }
-  return <IconButton id="options" label="播放与歌词设置" name="more" color={lightHeader() ? c().ink : bright}
-    size={21} hover={lightHeader() ? c().hover : hover} box={36} onPress={showMenu} />;
+  return <IconButton id="options" label="播放与歌词设置" name="more" color={bright}
+    size={21} hover={hover} box={36} onPress={showMenu} />;
 }
 
 function Sleeve(props: { track: Track }) {
@@ -120,7 +121,7 @@ function Sleeve(props: { track: Track }) {
 function PlaybackGroup() {
   const app = useApp();
   return <View style={{ width: "100%", gap: short() ? 4 : 9, opacity: app.hasControls() ? 1 : 0, marginTop: short() ? 8 : 15,
-    transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 180,
+    transitionProperty: "opacity", transitionDuration: fade(),
     pointerEvents: app.hasControls() ? "auto" : "none" }}>
     <Progress stage />
     <Transport stage />
@@ -192,29 +193,35 @@ export function Stage() {
   const app = useApp(), p = app.player;
   const available = computed(() => !!p.doc()?.lines.length);
   const full = computed(() => available() && app.layout() === "lyrics");
+  const main = windows ? currentWindow() : undefined;
+  const caption = () => windows && main?.state()?.mode !== "fullScreen";
+  const wake = () => app.wake();
   return (
-    <View style={{ flex: 1, overflow: "hidden" }} testID="stage" onMouseMove={() => app.wake()}
+    <View style={{ flex: 1, overflow: "hidden" }} testID="stage" onMouseMove={wake}
+      onTouchStartCapture={windows ? wake : undefined} onKeyDown={windows ? wake : undefined}
+      onFocusIn={windows ? wake : undefined}
       onContextMenu={() => { const track = p.track(); if (track) app.songMenu(track); }}>
       <Atmosphere />
-      {/* Windows draws its caption buttons in the app scheme even over a dark sleeve.
-          Keep the light backing and drag region when the playback tools fade. */}
-      <View desktop={{ windowDrag: true }} style={{ position: "absolute", top: 0, left: 0, right: 0,
-        height: windows ? 48 : 51, zIndex: windows ? 3 : undefined, backgroundColor: lightHeader() ? c().side : undefined }} />
-      <View style={{ ...row, position: "absolute", top: windows ? 0 : 5, left: windows ? 8 : 85,
-        right: windows ? titleBar().right + 8 : 20, height: windows ? 48 : 37, zIndex: 4,
+      <View desktop={{ windowDrag: true }} onPress={windows ? wake : undefined}
+        style={{ position: "absolute", top: 0, left: 0, right: 0,
+          height: windows ? mainCaptionHeight : 51, zIndex: windows ? 3 : undefined }} />
+      <If when={caption()}><StageCaption duration={fade()} /></If>
+      <View accessibilityElementsHidden={windows && !app.hasControls()}
+        style={{ ...row, position: "absolute", top: windows ? 0 : 5, left: windows ? 8 : 85,
+        right: windows ? (caption() ? captionWidth : 0) + 16 : 20, height: windows ? mainCaptionHeight : 37, zIndex: 4,
         pointerEvents: app.hasControls() ? "box-none" : "none", opacity: app.hasControls() ? 1 : 0,
-        transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 180 }}>
+        transitionProperty: "opacity", transitionDuration: fade() }}>
         <IconButton id="collapse" name="down" label="收起播放页  Esc"
-          color={lightHeader() ? c().ink : bright} hover={lightHeader() ? c().hover : hover}
+          color={bright} hover={hover}
           size={21} box={36}
           onPress={() => app.toggleStage(false)} />
         <If when={full()}>
-          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, maxWidth: "60%", color: lightHeader() ? c().ink : faint,
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, maxWidth: "60%", color: faint,
             pointerEvents: windows ? "none" : undefined, fontSize: 14, marginLeft: 8 }}>{p.track()?.title + "  ·  " + p.track()?.artist}</Text>
         </If>
         <View desktop={windows ? { windowDrag: true } : undefined}
           style={{ flex: 1, minWidth: 0, alignSelf: windows ? "stretch" : undefined }} />
-        <If when={p.isCloud()}><CloudBadge stage={!lightHeader()} /></If>
+        <If when={p.isCloud()}><CloudBadge stage /></If>
         <View style={{ width: 7 }} />
         <Extras />
       </View>
