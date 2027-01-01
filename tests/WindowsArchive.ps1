@@ -1,5 +1,5 @@
 #requires -Version 7.2
-# This test copies only the archive script, writes synthetic PE headers and
+# This test copies the archive script and grant policy, writes synthetic PE headers and
 # zero-byte-valued asset placeholders, and never runs an executable fixture.
 [CmdletBinding()]
 param([string] $Script = (Join-Path $PSScriptRoot '..\scripts\windows\archive-win.ps1'))
@@ -85,6 +85,8 @@ try {
         [void][IO.Directory]::CreateDirectory((Join-Path $base $d))
     }
     Copy-Item -LiteralPath $Script -Destination $target
+    $sourceGrants = Join-Path (Split-Path (Split-Path $Script)) 'source-grants.json'
+    Copy-Item -LiteralPath $sourceGrants -Destination (Join-Path $base 'scripts')
     foreach ($f in 'toneply.svg','toneply-template.svg','toneply-ivory.svg','toneply-vermilion.svg',
         'FirstPlay/tide.png','FirstPlay/tide.mp3','FirstPlay/tide.lrc') {
         [IO.File]::WriteAllBytes((Join-Path $base "assets/$f"), [byte[]]@(0))
@@ -132,6 +134,10 @@ try {
             $caps.network.http += @{host=$domain; methods=@('GET'); schemes=@('https'); port=443; pathPrefixes=@($prefix)}
         }
     }
+    $catalogCount = $caps.network.http.Count
+    $sourceRules = Get-Content -Raw -LiteralPath $sourceGrants | ConvertFrom-Json -AsHashtable
+    $project.capabilities.network.http += $sourceRules
+    $caps.network.http += $sourceRules
     $manifest = @{id=$project.id; version=$project.version; name=$project.name; application=$project.application}
     $metadata = @{id=$project.id; name=$project.name; version=$project.version; build=$project.build
         extensions=@{api='1.0'; roots=@($root)}}
@@ -264,7 +270,7 @@ try {
     Test-ArchiveCase 'missing-theme-repository' 'HTTP grant count'
     $caps.network.http = $allRules
     Write-JsonFile $rules $caps
-    for ($i = 2; $i -lt $caps.network.http.Count; $i++) {
+    for ($i = 2; $i -lt $catalogCount; $i++) {
         $rule = $caps.network.http[$i]
         $domain = $rule.host
         $prefix = $rule.pathPrefixes[0]
@@ -299,6 +305,15 @@ try {
         $caps.network.http[$i] = $rule
         Write-JsonFile $rules $caps
     }
+    $post = @($caps.network.http | Where-Object {
+        $_.host -eq 'gateway.kugou.com' -and $_.methods -contains 'POST'
+    })[0]
+    $saved = $post.pathPrefixes
+    $post.pathPrefixes = @('/')
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'reject-source-api-root' 'HTTP pathPrefixes'
+    $post.pathPrefixes = $saved
+    Write-JsonFile $rules $caps
     Test-ArchiveCase 'restored-network'
     Write-Host 'PASS synthetic native archive cases'
 } finally {

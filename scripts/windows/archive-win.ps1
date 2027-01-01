@@ -134,7 +134,10 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
         'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/sources/',
                                         '/Kindness-Net/toneply-themes/main/v1/')
     }
+    $sourceRules = Get-Content -Raw -LiteralPath (Join-Path $repo 'scripts/source-grants.json') |
+        ConvertFrom-Json -AsHashtable
     $expected = @(
+        foreach ($sourceRule in $sourceRules) { $sourceRule }
         @{ host = 'openapi.music.163.com'; methods = @('POST'); schemes = @('https')
            port = 443; pathPrefixes = @('/openapi/music/basic/') }
         @{ host = '*.music.126.net'; methods = @('GET'); schemes = @('https'); port = 443 }
@@ -150,9 +153,11 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
         throw 'Unexpected network hosts, sockets or HTTP grant count.'
     }
     foreach ($rule in $expected) {
-        $rows = @($network.http | Where-Object { $_['host'] -ceq $rule.host })
-        # GitHub has one rule per repository. Match the prefix before checking
-        # the complete rule, including its exact singleton array and field set.
+        $rows = @($network.http | Where-Object {
+            $_['host'] -ceq $rule.host -and $_['methods'] -ccontains $rule.methods[0]
+        })
+        # Multiple rules can share a host and method. Select by prefix, then compare
+        # every field including the complete ordered list of paths and methods.
         if ($rows.Count -gt 1 -and $rule.Contains('pathPrefixes')) {
             $rows = @($rows | Where-Object {
                 $_['pathPrefix'] -ceq $rule.pathPrefixes[0] -or $_['pathPrefixes'] -ccontains $rule.pathPrefixes[0]

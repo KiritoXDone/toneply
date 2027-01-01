@@ -33,6 +33,7 @@ GET_PREFIXES = {
                                   "/Kindness-Net/toneply-themes/main/v1/"),
 }
 HTTP = [
+    *json.loads((ROOT / "scripts/source-grants.json").read_text(encoding="utf-8")),
     {"host": "openapi.music.163.com", "methods": ["POST"], "schemes": ["https"],
      "port": 443, "pathPrefixes": ["/openapi/music/basic/"]},
     {"host": "*.music.126.net", "methods": ["GET"], "schemes": ["https"], "port": 443},

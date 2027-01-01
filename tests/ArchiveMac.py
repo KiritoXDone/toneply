@@ -30,21 +30,22 @@ class ManifestRegression(unittest.TestCase):
         self.caps['network']['hosts'].reverse()
         self.caps['network']['http'].reverse()
         r.check_grants(self.caps, True)
-    def test_source_and_repository_get_permissions_are_exact(self):
+    def test_source_and_repository_paths_and_methods_are_exact(self):
         for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
             rows = grants['network']['http']
             self.assertCountEqual((row["host"] for row in rows), (row["host"] for row in r.HTTP))
             for index, row in enumerate(rows):
-                if row['host'] not in r.GET_PREFIXES:
+                if not ('pathPrefixes' in row or 'pathPrefix' in row):
                     continue
                 host = row['host']
-                prefix = row['pathPrefixes'][0] if packaged else row['pathPrefix']
+                plural = 'pathPrefixes' in row
+                prefix = row['pathPrefixes'][0] if plural else row['pathPrefix']
                 wider = '/' if prefix != '/' else '/other/'
                 for change in [
                     {'host': '*.' + host}, {'methods': ['GET', 'POST']}, {'port': 80},
                     {'schemes': ['http', 'https']} if packaged else {'scheme': 'http'},
-                    {'pathPrefixes': [wider]} if packaged else {'pathPrefix': wider},
-                    {'pathPrefix': '/'} if packaged else {'pathPrefixes': ['/']},
+                    {'pathPrefixes': [wider]} if plural else {'pathPrefix': wider},
+                    {'pathPrefix': '/'} if plural else {'pathPrefixes': ['/']},
                 ]:
                     with self.subTest(packaged=packaged, host=host, change=change), self.assertRaises(SystemExit):
                         bad = copy.deepcopy(grants)
@@ -52,7 +53,7 @@ class ManifestRegression(unittest.TestCase):
                         r.check_grants(bad, packaged)
                 with self.subTest(packaged=packaged, unrestricted=host), self.assertRaises(SystemExit):
                     bad = copy.deepcopy(grants)
-                    bad['network']['http'][index].pop('pathPrefixes' if packaged else 'pathPrefix')
+                    bad['network']['http'][index].pop('pathPrefixes' if plural else 'pathPrefix')
                     r.check_grants(bad, packaged)
     def test_repository_grants_are_separate_and_versioned(self):
         repositories = {
