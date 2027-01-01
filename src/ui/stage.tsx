@@ -1,0 +1,247 @@
+import { computed, Image, reduceMotion, Text, View } from "nsh";
+import { Menu, titleBar, Window, type MenuItem } from "nsh/desktop";
+import { windows } from "../desktopPlatform";
+import { clamp, clock, cloudID, firstPlay, sourceLabel, type Track } from "../media";
+import { useApp } from "../store";
+import { localPalette } from "./localCover";
+import { c, center, Cover, ellipsis, height, IconButton, isDark, row, spread, uiFont, Vinyl, width } from "./kit";
+import { CloudBadge, Heart, Progress, QueueButton, stageFocus, Transport, Volume } from "./controls";
+import { Lines } from "./lyrics";
+import { nextInOrder } from "../queue";
+
+const bright = "#FAF9F5";
+const faint = "#F5F8F5B8";
+const hover = "#FFFFFF18";
+const lightHeader = () => windows && !isDark() && titleBar().right > 0;
+const short = () => windows && height() < 650;
+const narrow = () => windows && width() < 1000;
+const gap = () => width() < 1030 ? 24 : 39;
+const artSize = () => Math.round(clamp(Math.min(width() * 0.318, height() - (windows ? 330 : 316)), windows ? 180 : 238, 390));
+const panelWidth = () => Math.round(clamp(width() * 0.342, windows ? 284 : 316, 424));
+const leftInset = () => Math.round(width() * (narrow() ? 0.06 : 0.084));
+
+function Atmosphere() {
+  const app = useApp(), p = app.player;
+  const demo = () => p.track()?.id === firstPlay.id;
+  const palette = computed(() => localPalette(p.track()));
+  const art = computed(() => {
+    const src = p.track()?.artwork;
+    if (!src || (!app.online() && src.startsWith("https://"))) return "";
+    return app.plugins.artwork(src, 32);
+  });
+  return <View style={{ ...spread, backgroundColor: "#162021", pointerEvents: "none",
+    backgroundImage: demo() ? "linear-gradient(133deg, #607D77 0%, #24514F 45%, #153838 74%, #102425 100%)"
+      : palette() ? "linear-gradient(135deg, " + palette()![2] + " 0%, " + palette()![0] + " 61%, #161B20 100%)"
+      : "linear-gradient(120deg, #493F49 0%, #2D343A 47%, #191C20 100%)" }}>
+    <If when={art()}>
+      <Image src={art()} fadeDuration={reduceMotion() ? 0 : 320} blurRadius={35}
+        style={{ ...spread, width: "100%", height: "100%", objectFit: "cover", opacity: 0.95, transform: "scale(1.08)" }} />
+    </If>
+    <View style={{ ...spread, backgroundImage: demo()
+      ? "linear-gradient(145deg, #1733312E 5%, #11212057 62%, #0C1B1C50)"
+      : "linear-gradient(120deg, #10131985, #0B1018CC)" }} />
+  </View>;
+}
+
+function Extras() {
+  const app = useApp(), p = app.player;
+  const names = { cover: "封面与歌词", vinyl: "黑胶与歌词", lyrics: "全屏歌词" };
+  function showMenu() {
+    const id = p.track() && app.plugins.accepts(p.track()!) && cloudID(p.track()!);
+    const doc = p.doc(), has = !!doc?.lines.length;
+    const hasTranslations = doc?.lines.some(line => !!line.translation);
+    const offset = (value: number) => {
+      app.align(value);
+      app.notify("歌词偏移  " + (p.adjustment() > 0 ? "+" : "") + p.adjustment().toFixed(1) + " 秒");
+    };
+    const layouts: MenuItem[] = (["cover", "vinyl", "lyrics"] as const).map(kind => ({
+      label: names[kind], checked: app.layout() === kind, disabled: kind === "lyrics" && !has,
+      onSelect: () => app.layout.set(kind),
+    }));
+    void app.menu([
+      ...layouts,
+      { type: "separator" },
+      { label: "显示译文", disabled: !hasTranslations, checked: app.prefs().translation,
+        onSelect: () => app.change({ translation: !app.prefs().translation }) },
+      { label: "桌面歌词", checked: app.desktop(), onSelect: () => app.toggleDesktop() },
+      app.desktop() && { label: "锁定桌面歌词", checked: app.locked(), onSelect: () => app.locked.update(v => !v) },
+      { label: "歌词字号", submenu: [20, 24, 28, 32, 36, 40].map(size => ({
+        label: size + " 磅", checked: app.prefs().fontSize === size, onSelect: () => app.change({ fontSize: size }),
+      })) },
+      { label: "歌词偏移  " + p.adjustment().toFixed(1) + " 秒", disabled: !has, submenu: [
+        { label: "提前 0.1 秒", onSelect: () => offset(p.adjustment() + 0.1) },
+        { label: "延后 0.1 秒", onSelect: () => offset(p.adjustment() - 0.1) },
+        { label: "恢复默认", onSelect: () => offset(0) },
+      ] },
+      { label: "导入本地歌词…", onSelect: () => void app.importLyrics() },
+      { type: "separator" },
+      { label: "重听当前句", disabled: p.line() < 0 || !p.seekable(),
+        onSelect: () => { const line = p.doc()?.lines[p.line()]; if (line) p.seekLine(line); } },
+      { label: "单句循环", checked: !!p.loop(), disabled: p.line() < 0 || !p.seekable(), onSelect: () => p.toggleLoop() },
+      { label: "自动隐藏控件", checked: app.prefs().autoHide, onSelect: () => app.change({ autoHide: !app.prefs().autoHide }) },
+      { type: "separator" },
+      !!id && app.plugins.openable("song", id) &&
+        { label: "在" + app.plugins.name() + "打开", onSelect: () => void app.external("song", id) },
+      { label: "迷你播放器", shortcut: windows ? "mod+shift+m" : undefined, onSelect: () => app.openMini() },
+      { label: "切换全屏", shortcut: windows ? "f11" : undefined, onSelect: () => {
+        if (!windows) return Menu.perform("toggleFullScreen");
+        const main = Window.get("main");
+        main?.setMode(main.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
+      } },
+      { label: windows ? "设置" : "偏好设置…", shortcut: windows ? "mod+," : undefined, onSelect: () => app.go({ page: "settings" }) },
+    ]);
+  }
+  return <IconButton id="options" label="播放与歌词设置" name="more" color={lightHeader() ? c().ink : bright}
+    size={21} hover={lightHeader() ? c().hover : hover} box={36} onPress={showMenu} />;
+}
+
+function Sleeve(props: { track: Track }) {
+  const app = useApp();
+  return <If when={app.layout() === "vinyl"} else={
+    <View style={{ width: artSize(), height: artSize(), borderRadius: 17,
+      boxShadow: "0 23px 46px -14px #00110FC2, 0 3px 9px #0C161520" }}>
+      <Cover track={props.track} size={artSize()} radius={16} hero />
+    </View>
+  }>
+    <View style={{ ...center, width: artSize(), height: artSize(), borderRadius: artSize() / 2,
+      boxShadow: "0 25px 32px -16px #0B0D0FC0" }}>
+      <View style={{ animationName: app.mainVisible() && app.player.playing() && !reduceMotion() ? "spin" : "none",
+        animationDuration: 32000, animationTimingFunction: "linear", animationIterationCount: "infinite", animationFrameRate: 15 }}>
+        <Vinyl size={artSize()} />
+      </View>
+      <View style={{ ...spread, ...center }}>
+        <Cover track={props.track} size={artSize() * 0.42} radius={artSize()} hero />
+        <View style={{ position: "absolute", width: 10, height: 10, borderRadius: 6, backgroundColor: "#111212" }} />
+      </View>
+    </View>
+  </If>;
+}
+
+function PlaybackGroup() {
+  const app = useApp();
+  return <View style={{ width: "100%", gap: short() ? 4 : 9, opacity: app.hasControls() ? 1 : 0, marginTop: short() ? 8 : 15,
+    transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 180,
+    pointerEvents: app.hasControls() ? "auto" : "none" }}>
+    <Progress stage />
+    <Transport stage />
+    <View style={{ ...row, justifyContent: "center", gap: 14, height: 33 }}>
+      <Volume stage />
+      <View style={{ height: 13, width: 1, backgroundColor: "#FFFFFF29" }} />
+      <QueueButton stage />
+    </View>
+  </View>;
+}
+
+function Now(props: { track: Track; noLyrics: boolean }) {
+  const app = useApp(), p = app.player;
+  const retryLyrics = () => p.lyricState() === "error" && (!p.isCloud() || app.plugins.installed());
+  return (
+    <View style={{ width: panelWidth(), alignItems: "center", justifyContent: "center" }}>
+      <Sleeve track={props.track} />
+      <View style={{ width: "100%", gap: short() ? 3 : 6, marginTop: short() ? 12 : height() < 685 ? 17 : 25 }}>
+        <View style={{ ...row, gap: 12 }}>
+          <Text style={{ ...uiFont, ...ellipsis, flex: 1, fontSize: width() < 1050 ? 23 : 26, fontWeight: 700,
+            letterSpacing: -0.55, color: bright }}>{props.track.title}</Text>
+          <Heart track={props.track} inverse />
+        </View>
+        <View style={{ ...row, gap: 8 }}>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 14, fontWeight: 400, color: faint }}>{props.track.artist}</Text>
+          <Text style={{ ...uiFont, fontSize: 13, color: "#F8FAF7A0" }}>·</Text>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: windows ? 1 : undefined, fontSize: 13, color: faint }}>{props.track.id === firstPlay.id ?
+            "原创试听 · 双语配文" : props.track.id.startsWith("local:") ? props.track.album : sourceLabel(props.track, app.plugins.label(props.track))}</Text>
+        </View>
+      </View>
+      <PlaybackGroup />
+      <If when={props.noLyrics && app.hasControls()}>
+        <View style={{ ...row, justifyContent: "center", position: "absolute", bottom: -22, left: 0, right: 0 }}>
+          <Text style={{ ...uiFont, color: faint, fontSize: 13 }}>{
+            p.lyricState() === "loading" ? "正在读取歌词…" : retryLyrics() ? "歌词加载失败" : "暂无同步歌词"}</Text>
+          <If when={p.lyricState() !== "loading"}>
+            <Text role="button" onPress={() => retryLyrics() ? p.ensureLyrics(true) : void app.importLyrics()}
+              style={{ ...uiFont, fontSize: 13, color: bright, paddingHorizontal: 9, cursor: "pointer" }}>
+              {retryLyrics() ? "重试" : "导入歌词"}
+            </Text>
+          </If>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+function NextUp() {
+  const app = useApp(), p = app.player;
+  const next = computed(() => {
+    if (!app.hasControls() || !p.playing() || p.loop() || !p.seekable()) return;
+    const q = p.queue();
+    if (q.entries.length < 2 || q.shuffle || q.repeat === "one") return;
+    return nextInOrder(q)?.track;
+  });
+  const remaining = computed(() => next() ? p.duration() - p.position() : 0);
+  return <If when={remaining() > 0 && remaining() <= 12}>
+    <View role="button" focusable={windows || undefined} class={windows ? stageFocus : ""}
+      style={{ ...row, position: "absolute", right: narrow() ? 20 : 38, bottom: 26,
+        borderRadius: 18, backgroundColor: "#0E1A1BCC", cursor: "pointer", paddingVertical: 9, paddingHorizontal: 16,
+        maxWidth: windows ? clamp((width() - panelWidth()) / 2 - (narrow() ? 36 : 54), 160, 330) : 330 }}
+      onPress={() => p.next()}>
+      <Text style={{ ...uiFont, ...ellipsis, flexShrink: windows ? 1 : undefined, fontSize: 13, color: bright }}>{"下一首  ·  " + next()?.title + "    " + clock(remaining())}</Text>
+    </View>
+  </If>;
+}
+
+export function Stage() {
+  const app = useApp(), p = app.player;
+  const available = computed(() => !!p.doc()?.lines.length);
+  const full = computed(() => available() && app.layout() === "lyrics");
+  return (
+    <View style={{ flex: 1, overflow: "hidden" }} testID="stage" onMouseMove={() => app.wake()}
+      onContextMenu={() => { const track = p.track(); if (track) app.songMenu(track); }}>
+      <Atmosphere />
+      {/* Windows draws its caption buttons in the app scheme even over a dark sleeve.
+          Keep the light backing and drag region when the playback tools fade. */}
+      <View desktop={{ windowDrag: true }} style={{ position: "absolute", top: 0, left: 0, right: 0,
+        height: windows ? 48 : 51, zIndex: windows ? 3 : undefined, backgroundColor: lightHeader() ? c().side : undefined }} />
+      <View style={{ ...row, position: "absolute", top: windows ? 0 : 5, left: windows ? 8 : 85,
+        right: windows ? titleBar().right + 8 : 20, height: windows ? 48 : 37, zIndex: 4,
+        pointerEvents: app.hasControls() ? "box-none" : "none", opacity: app.hasControls() ? 1 : 0,
+        transitionProperty: "opacity", transitionDuration: reduceMotion() ? 0 : 180 }}>
+        <IconButton id="collapse" name="down" label="收起播放页  Esc"
+          color={lightHeader() ? c().ink : bright} hover={lightHeader() ? c().hover : hover}
+          size={21} box={36}
+          onPress={() => app.toggleStage(false)} />
+        <If when={full()}>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, maxWidth: "60%", color: lightHeader() ? c().ink : faint,
+            pointerEvents: windows ? "none" : undefined, fontSize: 14, marginLeft: 8 }}>{p.track()?.title + "  ·  " + p.track()?.artist}</Text>
+        </If>
+        <View desktop={windows ? { windowDrag: true } : undefined}
+          style={{ flex: 1, minWidth: 0, alignSelf: windows ? "stretch" : undefined }} />
+        <If when={p.isCloud()}><CloudBadge stage={!lightHeader()} /></If>
+        <View style={{ width: 7 }} />
+        <Extras />
+      </View>
+      <If when={p.track()}>{track =>
+        <If when={full()} else={
+          <View style={{ flex: 1, ...row, paddingTop: windows ? 48 : 47, paddingBottom: 35, justifyContent: available() ? "flex-start" : "center",
+            paddingLeft: available() ? leftInset() : 0, paddingRight: available() ? leftInset() * 0.64 : 0,
+            gap: width() * (narrow() ? 0.055 : 0.078) }}>
+            <Now track={track()} noLyrics={!available()} />
+            <If when={available()}>
+              <View style={{ flex: 1, minWidth: 0, alignSelf: "stretch", paddingVertical: gap() * 0.45 }}><Lines /></View>
+            </If>
+          </View>
+        }>
+          <View style={{ flex: 1, alignItems: "center", paddingTop: 48, paddingBottom: 19 }}>
+            <View style={{ flex: 1, width: "78%", maxWidth: 870 }}><Lines full /></View>
+            <View style={{ width: panelWidth() }}><PlaybackGroup /></View>
+          </View>
+        </If>
+      }</If>
+      <NextUp />
+      <If when={!app.hasControls() && (!p.isCloud() || p.synced())}>
+        <View style={{ position: "absolute", left: 0, bottom: 0, right: 0, height: 2, overflow: "hidden", backgroundColor: "#FFFFFF14" }}>
+          <View style={{ width: "100%", height: 2, backgroundColor: "#FDF9ED90",
+            transform: [{ translateX: width() * (clamp(p.position() / (p.duration() || 1), 0, 1) - 1) }] }} />
+        </View>
+      </If>
+    </View>
+  );
+}

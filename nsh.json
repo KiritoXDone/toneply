@@ -1,0 +1,36 @@
+{
+  "name": "Toneply",
+  "id": "io.github.kiritoxdone.toneply",
+  "version": "0.1.0",
+  "build": 1,
+  "icon": "assets/toneply.svg",
+  "application": { "quitMode": "platform" },
+  "dependencies": { "toneply-native": { "path": "ext/toneply-native" } },
+  "extensions": { "api": "1.0", "roots": ["gKpxWekeTzC8NlCYKo9PLlnAAJbAroTdi6LoSQdIUO8="] },
+  "capabilities": {
+    "application": true,
+    "windows": { "kinds": ["normal", "panel", "overlay"], "overlay": true },
+    "audio": true,
+    "mediaSession": true,
+    "picker": true,
+    "clipboard": true,
+    "openUrl": { "schemes": ["https"] },
+    "fs": { "read": ["${dataDir}"], "write": ["${dataDir}"] },
+    "network": {
+      "hosts": ["music.163.com", "163cn.tv", "p1.music.126.net", "p2.music.126.net"],
+      "http": [
+        { "host": "openapi.music.163.com", "methods": ["POST"], "scheme": "https", "port": 443, "pathPrefix": "/openapi/music/basic/" },
+        { "host": "*.music.126.net", "methods": ["GET"], "scheme": "https", "port": 443 },
+        { "host": "u.y.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/cgi-bin/musicu.fcg" },
+        { "host": "c.y.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/splcloud/fcgi-bin/smartbox_new.fcg" },
+        { "host": "qpic.y.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/music_cover/" },
+        { "host": "y.gtimg.cn", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/music/" },
+        { "host": "mobiles.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/api/v3/" },
+        { "host": "m.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/plist/index" },
+        { "host": "imgessl.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/" },
+        { "host": "api.github.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/repos/Kindness-Net/toneply-plugins/contents/v1/" },
+        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-plugins/main/v1/" }
+      ]
+    }
+  }
+}

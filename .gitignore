@@ -1,0 +1,10 @@
+.nsh/
+target/
+
+/.tools/
+/dist/
+/.toneply-signing/
+*.secret
+*.nshpkg
+*.toneplyrepo
+.DS_Store

@@ -1,0 +1,180 @@
+import { expect, open, test } from "nsh/test";
+import { encodeState, initialState } from "../src/library";
+
+const officialIndex = "https://api.github.com/repos/Kindness-Net/toneply-plugins/contents/v1/index.tpr?ref=main";
+
+function windowsApp(online = false) {
+  const state = initialState();
+  state.preferences.online = online;
+  state.preferences.muted = true;
+  return open("../App.tsx", { width: 1230, height: 798, platform: "windows", clock: {},
+    network: { [officialIndex]: { status: 503 } }, reducedMotion: true, storage: { "toneply.v1": encodeState(state) } });
+}
+
+test("Windows gives local playback priority and lets users open extensions explicitly", async () => {
+  const app = await windowsApp(true);
+  for (const [width, height] of [[760, 540], [900, 620], [1008, 660], [1230, 798]]) {
+    await app.setViewport(width, height);
+    expect(app.accessibility("id:home-import")?.label).toBe("打开本机音乐");
+    const hero = app.layout("id:hero")!, drop = app.layout("id:home-drop")!;
+    expect(hero.width > drop.width && hero.y === drop.y && hero.height === drop.height).toBe(true);
+    expect(app.layout("id:hero-art")!.width >= 390).toBe(true);
+    for (const id of ["hero-play", "hero-add", "home-stage", "home-desktop", "home-mini", "home-import"]) {
+      const item = app.layout("id:" + id)!;
+      expect(item.clipped || item.hidden || item.y + item.height > app.layout("id:footer")!.y).toBe(false);
+    }
+    expect(app.texts()).toContain("按 Ctrl+K 筛选本机音乐");
+    expect(app.texts().filter(value => value === "插件仓库")).toHaveLength(1);
+    expect(app.layout("id:install-source")!.y > app.layout("id:home-stage")!.y).toBe(true);
+    expect(app.requests()).toEqual([]);
+  }
+  await app.press("id:install-source");
+  expect(app.layout("id:plugin-repository")).not.toBe(null);
+  expect(app.requests().map(request => request.url)).toEqual([officialIndex]);
+  await app.quitRequest();
+});
+
+test("Windows playlist controls name the action without decorative Fluent icon codepoints", async () => {
+  for (const saved of [false, true]) {
+    const state = initialState();
+    state.preferences.online = false;
+    if (saved) state.library.playlists.push({ id: "one", name: "上班路上", tracks: [] });
+    const app = await open("../App.tsx", { width: 1000, height: 720, platform: "windows", network: {},
+      reducedMotion: true, storage: { "toneply.v1": encodeState(state) } });
+    await app.press("id:nav-library");
+    const id = saved ? "id:library-list-one" : "id:first-playlist";
+    const label = app.accessibility(id)?.label;
+    expect(label).toBe(saved ? "上班路上，0 首" : "创建第一张歌单");
+    expect(label).not.toMatch(/[\uE000-\uF8FF]/);
+    expect(app.requests()).toEqual([]);
+    await app.quitRequest();
+  }
+});
+
+test("Windows navigation adapts without losing a manual collapse or the current page", async () => {
+  const app = await windowsApp();
+  expect(app.layout("id:win-title")?.height).toBe(56);
+  expect(app.layout("id:win-nav")?.width).toBe(203);
+  await app.press("id:nav-local");
+  await app.press("id:pane-toggle");
+  expect(app.layout("id:win-nav")?.width).toBe(56);
+  await app.setViewport(760, 540);
+  await app.setViewport(1300, 800);
+  expect(app.layout("id:win-nav")?.width).toBe(56);
+  expect(app.accessibility("id:nav-local")?.selected).toBe(true);
+  await app.press("id:pane-toggle");
+  expect(app.layout("id:win-nav")?.width).toBe(215);
+  await app.setViewport(760, 540);
+  expect(app.layout("id:win-nav")?.width).toBe(56);
+  await app.setViewport(1230, 798);
+  expect(app.layout("id:win-nav")?.width).toBe(203);
+  expect(app.requests()).toEqual([]);
+});
+
+test("Windows keeps settings, repository and queue in the main window with layered back actions", async () => {
+  const app = await windowsApp();
+  await app.press("id:nav-library");
+  await app.keyboard.press("mod+,");
+  expect(app.accessibility("id:settings")?.selected).toBe(true);
+  await app.press("id:browse-plugins");
+  expect(app.layout("id:plugin-repository") !== null).toBe(true);
+  expect(app.windowIds()).toEqual(["main"]);
+  await app.keyboard.press("mod+j");
+  expect(app.layout("id:queue-drawer")!.y >= 48).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.layout("id:queue-drawer")).toBe(null);
+  expect(app.layout("id:plugin-repository") !== null).toBe(true);
+  await app.keyboard.press("alt+left");
+  expect(app.layout("id:plugin-repository")).toBe(null);
+  expect(app.accessibility("id:settings")?.selected).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.accessibility("id:nav-library")?.selected).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.accessibility("id:nav-library")?.selected).toBe(true);
+  await app.keyboard.press("alt+left");
+  expect(app.accessibility("id:nav-home")?.selected).toBe(true);
+  expect(app.audio()).toEqual([]);
+  expect(app.requests()).toEqual([]);
+});
+
+for (const online of [true, false]) {
+  test("Windows fetches only the plugin index after opening the repository with online=" + online, async () => {
+    const app = await windowsApp(online);
+    const requests = () => app.requests().map(r => [r.method, r.url]);
+    expect(requests()).toEqual([]);
+    await app.press("id:settings");
+    expect(app.accessibility("id:online")?.checked).toBe(online ? "true" : "false");
+    await app.clock!.fastForward(3000);
+    expect(requests()).toEqual([]);
+    await app.press("id:browse-plugins");
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(app.layout("id:plugin-repository")).not.toBe(null);
+    expect(app.accessibility("id:open-repository")?.label).toBe("打开本地仓库…");
+    expect(app.accessibility("id:local-plugin")?.label).toBe("从本机安装插件…");
+    expect(app.accessibility("id:contribute-plugin")?.label).toBe("提交插件");
+    if (!online) {
+      expect(app.texts().some(text => text.includes("当前处于离线模式"))).toBe(true);
+      expect(app.accessibility("id:refresh-repository")?.disabled).toBe(true);
+      expect(app.accessibility("id:repository-online")?.label).toBe("开启在线并刷新");
+      await app.clock!.fastForward(30000);
+      expect(requests()).toEqual([]);
+      await app.press("id:repository-online");
+    }
+    await app.waitUntil(() => app.accessibility("id:retry-repository")?.disabled === false);
+    expect(app.accessibility("id:repository-online")).toBe(null);
+    expect(app.accessibility("id:refresh-repository")?.disabled).toBe(false);
+    expect(requests()).toEqual([["GET", officialIndex]]);
+    await app.setViewport(760, 540);
+    await app.clock!.fastForward(60000);
+    expect(requests()).toEqual([["GET", officialIndex]]);
+    await app.press("id:refresh-repository");
+    await app.waitUntil(() => app.accessibility("id:retry-repository")?.disabled === false);
+    await app.press("id:back-settings");
+    expect(app.layout("id:plugin-repository")).toBe(null);
+    expect(app.accessibility("id:settings")?.selected).toBe(true);
+    expect(app.accessibility("id:online")?.checked).toBe("true");
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(requests()).toEqual([["GET", officialIndex], ["GET", officialIndex]]);
+    expect(app.dialogs()).toEqual([]);
+    expect(app.openedUrls()).toEqual([]);
+    expect(app.audio()).toEqual([]);
+  });
+}
+
+test("Windows: search, transport, settings, and caption targets fit a snapped window", async () => {
+  const app = await windowsApp();
+  for (const [w, h] of [[760, 540], [860, 620], [1008, 640], [1230, 798]]) {
+    await app.setViewport(w, h);
+    const pane = app.layout("id:win-nav")!;
+    expect(pane.width).toBe(w < 1008 ? 56 : Math.max(180, Math.round(w * 0.165)));
+    const bar = app.layout("id:footer")!;
+    for (const id of ["settings", "pane-toggle", "mini", "play", "desktop", "queue", "expand-stage"]) {
+      const box = app.layout("id:" + id)!;
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 1 && box.y + box.height <= h + 1).toBe(true);
+    }
+    const play = app.layout("id:play")!;
+    expect(Math.abs(play.x + play.width / 2 - w / 2) <= 2).toBe(true);
+    expect(bar.y + bar.height <= h + 1).toBe(true);
+  }
+  await app.keyboard.press("mod+k");
+  await app.keyboard.press("x");
+  expect(app.value("id:local-filter")).toBe("x");
+  await app.keyboard.press("mod+f");
+  await app.keyboard.press("q");
+  expect(app.value("id:local-filter")).toBe("q");
+  expect(app.requests()).toEqual([]);
+});
+
+test("Windows returns from settings to the stage without starting playback", async () => {
+  const app = await windowsApp();
+  await app.setViewport(760, 540);
+  await app.press("id:open-stage");
+  expect(app.layout("id:stage") !== null).toBe(true);
+  await app.keyboard.press("mod+,");
+  expect(app.accessibility("id:settings")?.selected).toBe(true);
+  await app.keyboard.press("alt+left");
+  expect(app.layout("id:stage") !== null).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.accessibility("id:nav-home")?.selected).toBe(true);
+  expect(app.audio()).toEqual([]);
+});

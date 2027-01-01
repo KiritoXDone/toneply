@@ -1,0 +1,194 @@
+import { ArtworkCache } from "toneply-native";
+import { cleanup, computed, effect, keymap, MediaSession, platform, untracked, wakeCount } from "nsh";
+import { Application, Menu, Tray, Window, type MenuItem } from "nsh/desktop";
+import trayIcon from "../assets/toneply-template.svg";
+import type { Toneply } from "./store";
+import type { KeyEvent } from "nsh";
+import { resetDesktopPosition } from "./placement";
+import { windows } from "./desktopPlatform";
+
+export function applicationServices(app: Toneply) {
+  const p = app.player;
+  // Avoid thrashing textures on a quick close/reopen. A hidden or minimized
+  // main window first sheds its heavy view tree after thirty seconds.
+  let trim: number | undefined, idle: number | undefined;
+  const compact = computed(() => !app.main() || app.suspended());
+  effect(() => {
+    clearTimeout(trim);
+    if (!compact()) ArtworkCache.setBrowsing(true);
+    else trim = setTimeout(() => ArtworkCache.setBrowsing(false), 3750);
+  });
+  effect(() => {
+    clearTimeout(idle);
+    if (!app.mainVisible() && !(app.showing() && app.mini()) && !p.intended()) {
+      idle = setTimeout(() => {
+        app.trimLocalCovers();
+        ArtworkCache.releaseUnused();
+      }, 61500);
+    }
+  });
+  cleanup(() => { clearTimeout(trim); clearTimeout(idle); });
+  let quitting = false;
+  // The main window and mini player trade places. Auxiliary windows
+  // such as the lyric overlay must not decide when to exit.
+  if (windows) Application.setQuitMode("explicit");
+  const quit = async () => {
+    if (quitting) return;
+    quitting = true;
+    await app.flush();
+    Application.quit();
+  };
+  cleanup(Application.on("quitRequest", quit));
+  cleanup(Application.on("reopen", () => app.openMain()));
+  cleanup(Application.on("secondInstance", () => app.openMain()));
+  cleanup(Application.on("openFiles", ({ paths }) => app.openSelection(paths, [], "system")));
+  cleanup(Application.on("openText", ({ text }) => app.openSelection([], [text], "system")));
+  let wakes = wakeCount();
+  effect(() => {
+    const current = wakeCount();
+    if (wakes !== current) { wakes = current; untracked(() => p.wake()); }
+  });
+
+  const track = computed(() => p.track());
+  const active = computed(() => p.playing() || (p.intended() && p.phase() === "waiting"));
+  let claimed = false;
+  const state = computed(() => {
+    if (active()) { claimed = true; return "playing"; }
+    if (!track() || p.phase() === "idle") claimed = false;
+    return claimed ? "paused" : "none";
+  });
+  effect(() => {
+    const t = track();
+    MediaSession.metadata = t && state() !== "none" ? { title: t.title, artist: t.artist, album: t.album } : null;
+    MediaSession.playbackState = state();
+  });
+  MediaSession.setActionHandler("play", () => p.play());
+  MediaSession.setActionHandler("pause", () => p.pause());
+  MediaSession.setActionHandler("stop", () => { p.pause(); p.seek(0); });
+
+  const settings = () => app.go({ page: "settings" });
+  const open = () => app.openMain();
+  const shuffle = computed(() => p.queue().shuffle);
+  const transport = (): MenuItem[] => [
+    { label: p.intended() ? "暂停" : "播放", disabled: !track(), onSelect: () => p.toggle() },
+    { label: "上一首", disabled: !track(), onSelect: () => p.previous() },
+    { label: "下一首", disabled: !track(), onSelect: () => p.next() },
+  ];
+  const lyrics = (): (MenuItem | false)[] => [
+    { label: app.desktop() ? "关闭桌面歌词" : "显示桌面歌词", onSelect: () => app.toggleDesktop() },
+    app.desktop() && { label: app.locked() ? "解锁桌面歌词" : "锁定桌面歌词", onSelect: () => app.locked.update(v => !v) },
+    app.desktop() && { label: "重置歌词位置", onSelect: resetDesktopPosition },
+  ];
+  const sep: MenuItem = { type: "separator" };
+  effect(() => {
+    const t = track();
+    const title = t ? t.title + " · " + t.artist : "Toneply";
+    const secondary: (MenuItem | false)[] = [
+      { label: "显示主窗口", onSelect: open },
+      { label: app.mini() ? (windows ? "返回主窗口" : "关闭迷你播放器") : "切换到迷你播放器",
+        onSelect: () => app.mini() ? (windows ? open() : app.mini.set(false)) : app.openMini() },
+      sep, ...lyrics(),
+    ];
+    if (platform.os === "macos" || windows) {
+      Tray.set({ icon: trayIcon, tooltip: title, onClick: windows ? open : undefined, menu: [
+        { label: title.slice(0, 76), onSelect: () => { open(); if (p.track()) app.toggleStage(true); } },
+        sep, ...transport(), sep, ...secondary, sep,
+        { label: windows ? "设置" : "偏好设置…", onSelect: settings }, { label: "退出 Toneply", onSelect: () => void quit() },
+      ] });
+      if (!windows) Menu.setDockMenu([...transport(), sep, ...secondary]);
+    }
+    // A Win32 application menu leaks a second command bar into auxiliary
+    // windows. The Windows shell uses window-scoped accelerators below.
+    if (windows) return;
+    Menu.setApplicationMenu([
+      { label: "Toneply", submenu: [
+        { role: "about" }, sep, { label: "偏好设置…", shortcut: "mod+,", onSelect: settings }, sep,
+        { role: "hide" }, { role: "hideOthers" }, { role: "showAll" }, sep, { role: "quit" },
+      ] },
+      { label: "文件", submenu: [
+        { label: "打开本机音乐…", shortcut: "mod+o", onSelect: () => void app.importFiles() },
+        { label: "导入歌词…", disabled: !t, onSelect: () => void app.importLyrics() },
+        { label: "新建歌单…", shortcut: "mod+n", onSelect: () => { open(); void app.playlist(); } },
+        sep, { role: "close" },
+      ] },
+      { label: "编辑", submenu: [
+        { role: "undo" }, { role: "redo" }, sep, { role: "cut" }, { role: "copy" }, { role: "paste" },
+        { role: "selectAll" }, sep, { label: "搜索音乐", shortcut: "mod+k", onSelect: () => app.focusSearch() },
+      ] },
+      { label: "播放", submenu: [
+        ...transport(), sep, { label: "随机播放", checked: shuffle(), onSelect: () => app.shuffle() },
+        { label: "切换循环模式", onSelect: () => app.cycle() },
+        { label: "播放队列", shortcut: "mod+j", onSelect: () => { open(); app.queueOpen.update(v => !v); } },
+      ] },
+      { label: "窗口", submenu: [{ role: "minimize" }, { role: "zoom" }, { role: "toggleFullScreen" }, sep, ...secondary] },
+    ]);
+  });
+  cleanup(() => {
+    if (platform.os === "macos" || windows) Tray.set(null);
+    if (platform.os === "macos") Menu.setDockMenu(null);
+    if (!windows) Menu.setApplicationMenu(null);
+    for (const action of ["play", "pause", "stop"] as const) MediaSession.setActionHandler(action, null);
+    MediaSession.metadata = null;
+    MediaSession.playbackState = "none";
+  });
+  return quit;
+}
+
+export function windowKeys(app: Toneply, mini = false) {
+  const p = app.player, b = app.browse;
+  const wrap = (fn: () => void) => () => {
+    if (windows && app.pluginPrompt()) return;
+    app.wake();
+    fn();
+  };
+  const fullScreen = () => {
+    const w = Window.get("main");
+    w?.setMode(w.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
+  };
+  const bindings: Record<string, () => void> = {
+    space: () => { if (!windows || !app.pluginPrompt()) app.pressSpace(); },
+    left: wrap(() => p.seek(p.position() - 5)), right: wrap(() => p.seek(p.position() + 5)),
+    "mod+left": wrap(() => p.previous()), "mod+right": wrap(() => p.next()),
+    "mod+up": wrap(() => app.volume(app.prefs().volume + 0.05)),
+    "mod+down": wrap(() => app.volume(app.prefs().volume - 0.05)),
+    d: wrap(() => app.toggleDesktop()), m: wrap(() => app.mute()),
+    escape: () => { app.wake(); if (mini) app.openMain(); else app.escape(); },
+  };
+  if (!mini) Object.assign(bindings, {
+    "mod+[": wrap(() => { if (windows) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
+    "mod+]": wrap(() => { if (!windows || !app.settings()) b.forward(); }),
+    "mod+l": wrap(() => app.toggleStage()), "mod+shift+m": wrap(() => app.openMini()),
+    t: wrap(() => app.change({ translation: !app.prefs().translation })),
+    r: wrap(() => { if (app.immersive()) p.toggleLoop(); }),
+    j: wrap(() => { if (app.immersive()) p.jumpLine(1); }),
+    k: wrap(() => { if (app.immersive()) p.jumpLine(-1); }),
+    l: wrap(() => {
+      if (!app.immersive()) return;
+      const line = p.doc()?.lines[p.line()];
+      if (line) p.seekLine(line);
+    }),
+    f: wrap(fullScreen),
+  });
+  if (!windows && !mini) bindings["mod+f"] = wrap(() => app.focusSearch());
+  if (windows && !mini) {
+    cleanup(keymap.bind({
+      "mod+,": wrap(() => app.go({ page: "settings" })),
+      "mod+o": wrap(() => void app.importFiles()),
+      "mod+n": wrap(() => void app.playlist()),
+      "mod+k": wrap(() => app.focusSearch()),
+      "mod+f": wrap(() => app.focusSearch()),
+      "mod+j": wrap(() => app.queueOpen.update(visible => !visible)),
+      "alt+left": wrap(() => app.back()),
+      "alt+right": wrap(() => { if (!app.settings() && !app.immersive()) b.forward(); }),
+      // F11 and Alt+F4 are owned by NSH on Windows.
+    }, { scope: "window", when: "always" }));
+  }
+  cleanup(keymap.bind(bindings, { scope: "window", when: "notEditing", overFocused: "pointer" }));
+  cleanup(() => app.cancelSpace());
+  return (event: KeyEvent) => {
+    if (event.code === "Space" || event.key === " ") {
+      if (event.cancelled) app.cancelSpace();
+      else app.releaseSpace();
+    }
+  };
+}
