@@ -20,9 +20,9 @@
   <a href="#下载">下载</a> · <a href="./docs/USAGE.md">使用指南</a> · <a href="#本机构建">从源码构建</a> · <a href="https://github.com/KiritoXDone/toneply/issues">反馈问题</a>
 </p>
 
-[![Ubuntu 播放页，左侧是《潮汐来信》的封面，右侧是随音乐同步的中英配文](docs/screenshots/desktop/linux-stage.png)](docs/screenshots/desktop/linux-stage.png)
+[![Windows 11 沉浸播放页，左侧是《潮汐来信》的封面与播控，右侧是同步中英配文](docs/screenshots/windows/awake.png)](docs/screenshots/windows/awake.png)
 
-<p align="center"><sub>Ubuntu 双语播放页 · GTK 原生窗口按钮</sub></p>
+<p align="center"><sub>Windows 11 · 沉浸播放与双语歌词</sub></p>
 
 ## 概述
 
@@ -30,9 +30,11 @@
 
 本机播放无需联网或登录。叠音不会修改原文件。**导入的本机曲目只在本次运行期间保留**，下次打开应用时需要重新选择。
 
-| Windows 11 · 窄窗首页 | macOS · 水线播放页与余晖歌词 |
+| macOS · 暖白首页 | macOS · 水线播放页与余晖歌词 |
 | :---: | :---: |
-| [![深色首页，侧栏收起，右侧可拖入本机音乐](docs/screenshots/desktop/windows-home.png)](docs/screenshots/desktop/windows-home.png) | [![水线的进度条搭配余晖歌词，当前句下方显示译文](docs/screenshots/desktop/macos-mixed.png)](docs/screenshots/desktop/macos-mixed.png) |
+| [![macOS 暖白首页，右侧可拖入本机音乐](docs/screenshots/home.png)](docs/screenshots/home.png) | [![水线的进度条搭配余晖歌词，当前句下方显示译文](docs/screenshots/desktop/macos-mixed.png)](docs/screenshots/desktop/macos-mixed.png) |
+
+[Windows 11 窄窗首页](docs/screenshots/desktop/windows-home.png) · [Windows 11 播放队列](docs/screenshots/windows/queue.png) · [macOS 迷你播放器](docs/screenshots/mini.png)
 
 ## 下载
 

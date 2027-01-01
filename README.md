@@ -20,9 +20,9 @@
   <a href="#downloads">Downloads</a> · <a href="./docs/USAGE.md">User guide</a> · <a href="#building-from-source">Build from source</a> · <a href="https://github.com/KiritoXDone/toneply/issues">Issues</a>
 </p>
 
-[![Now Playing on Ubuntu, with the cover of 潮汐来信 beside its synchronized Chinese and English captions](docs/screenshots/desktop/linux-stage.png)](docs/screenshots/desktop/linux-stage.png)
+[![Toneply on Windows 11 with cover art, playback controls and synchronized Chinese and English captions](docs/screenshots/windows/awake.png)](docs/screenshots/windows/awake.png)
 
-<p align="center"><sub>Now Playing on Ubuntu · Native GTK window controls</sub></p>
+<p align="center"><sub>Windows 11 · Now Playing with bilingual lyrics</sub></p>
 
 ## Overview
 
@@ -30,9 +30,11 @@ Drag a song, its cover art, lyrics and translation into Toneply. Click a line to
 
 Local playback works offline without an account. Toneply leaves your original files untouched. **Local imports last until you quit.** Reopen the files to listen again.
 
-| Windows 11 · Compact home | macOS · Waterline with Afterglow lyrics |
+| macOS · Home in light mode | macOS · Waterline with Afterglow lyrics |
 | :---: | :---: |
-| [![Dark home screen with a collapsed sidebar and local file drop area](docs/screenshots/desktop/windows-home.png)](docs/screenshots/desktop/windows-home.png) | [![Waterline playback controls with an Afterglow lyric panel and a highlighted translation](docs/screenshots/desktop/macos-mixed.png)](docs/screenshots/desktop/macos-mixed.png) |
+| [![Toneply on macOS with a light sidebar and a drop area for local music](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Waterline playback controls with an Afterglow lyric panel and a highlighted translation](docs/screenshots/desktop/macos-mixed.png)](docs/screenshots/desktop/macos-mixed.png) |
+
+[Compact home on Windows 11](docs/screenshots/desktop/windows-home.png) · [Queue on Windows 11](docs/screenshots/windows/queue.png) · [Mini player on macOS](docs/screenshots/mini.png)
 
 ## Downloads
 
