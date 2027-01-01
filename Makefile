@@ -29,6 +29,13 @@ mac:
 archive: mac
 	scripts/archive-mac.sh
 
+.PHONY: linux smoke-linux
+linux:
+	NSH="$(NSH)" bash scripts/linux/package-linux.sh
+
+smoke-linux:
+	bash scripts/linux/smoke-linux.sh
+
 smoke-mac:
 	NSH="$(NSH)" scripts/desktop-smoke.sh
 

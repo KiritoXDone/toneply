@@ -139,6 +139,16 @@ try {
     Write-JsonFile (Join-Path $app 'nsh/app.json') $manifest
     Write-JsonFile $updater $metadata
     Write-JsonFile $rules $caps
+    # Even a pre-existing setup executable must not make a missing NSH
+    # recipe (or a missing compiler) pass the CI gate.
+    $stale = Join-Path $dist 'Toneply-setup.exe'
+    [IO.File]::WriteAllText($stale, 'stale')
+    $caught = ''
+    try { & $target -OutDir $dist -RequireInstaller } catch { $caught = $_.Exception.Message }
+    if ($caught -notmatch 'requires NSH Setup ISCC.exe' -or (Test-Path -LiteralPath $zip)) {
+        throw "Expected the installer gate to fail, got '$caught'."
+    }
+    Remove-Item -LiteralPath $stale
     foreach ($choice in 'clean','no-delay','remapped') {
         New-TestPe $choice
         Test-ArchiveCase $choice

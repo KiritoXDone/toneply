@@ -1,14 +1,26 @@
 #requires -Version 7.2
 # Validate an existing x64 build without running it. Keep NSH's own outputs
-# intact and publish a separate, versioned, portable folder with its hash.
+# intact and publish a versioned ZIP and, with NSH Setup, a verified installer.
 [CmdletBinding()]
-param([string] $OutDir = (Join-Path $PSScriptRoot '..\..\dist'))
+param(
+    [string] $OutDir = (Join-Path $PSScriptRoot '..\..\dist'),
+    [switch] $RequireInstaller
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $dest = (Get-Item -LiteralPath $OutDir).FullName
 $app = Join-Path $dest 'Toneply'
+$recipe = Join-Path $dest 'Toneply.iss'
+$iscc = Get-Command -Name 'ISCC.exe' -CommandType Application -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+# The original Inno Setup also uses the name ISCC. The release verifier
+# understands the NSH Setup format and ships its own redistribution notices.
+$hasSetup = $iscc -and (Test-Path -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($iscc.Source)) 'LICENSES-CRATES.txt') -PathType Leaf)
+if ($RequireInstaller -and (!$hasSetup -or !(Test-Path -LiteralPath $recipe -PathType Leaf))) {
+    throw 'The release requires NSH Setup ISCC.exe on PATH and the generated Toneply.iss.'
+}
 
 function Assert-UniqueJsonFields([System.Text.Json.JsonElement] $Element) {
     if ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
@@ -336,4 +348,17 @@ try {
     Write-Host $line
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force
+}
+
+# NSH's initial Toneply-setup.exe predates the application checks and the
+# release notices. Recompile its script from the verified ZIP in isolation.
+if ($hasSetup -and (Test-Path -LiteralPath $recipe -PathType Leaf)) {
+    $assets = Join-Path $repo 'scripts\release-assets.py'
+    & python -B $assets installer $dest --iscc $iscc.Source
+    if ($LASTEXITCODE -ne 0) { throw "Windows installer verification failed (exit code $LASTEXITCODE)." }
+    Write-Host "PASS Toneply-$version-windows-x64-setup.exe and SHA-256"
+} elseif ($RequireInstaller) {
+    throw 'Windows installer inputs became unavailable.'
+} else {
+    Write-Host 'Portable ZIP only. Use NSH Setup ISCC.exe on PATH and Toneply.iss for an installer.'
 }

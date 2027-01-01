@@ -1,0 +1,65 @@
+# Toneply · Linux x86_64
+
+Linux 版使用 NSH 0.12.0 的 GTK 4 原生窗口和项目的 `toneply-native` 扩展。发布工作流以 **Ubuntu 24.04 x86_64** 为构建和短测环境。其他发行版需要兼容的 glibc、GTK 4.14 及以上版本和 GStreamer 解码器。当前包面向 GNU/Linux，不包含 ARM64 或 musl 版本。
+
+## 解压运行
+
+从同一可信发布版本取得 `Toneply-0.1.0-linux-x64.tar.gz` 和同名的 `.sha256` 文件。在两者所在目录校验，成功后解压到空目录并运行。
+
+```sh
+sha256sum --check --strict Toneply-0.1.0-linux-x64.tar.gz.sha256 &&
+mkdir toneply-linux &&
+tar -xzf Toneply-0.1.0-linux-x64.tar.gz -C toneply-linux &&
+./toneply-linux/Toneply/Toneply
+```
+
+保留整个 `Toneply/` 目录。可执行文件会在旁边的 `nsh/` 查找字节码、权限、封面和试听资源。包内的 `.desktop`、256 像素 PNG 和 AppStream 元数据供桌面集成使用，解压不会自动注册应用菜单或文件关联。
+
+在 Ubuntu 24.04 上，运行所需的主要软件包为 `libgtk-4-1`、`libgtk-4-media-gstreamer`、`gstreamer1.0-plugins-base`、`gstreamer1.0-plugins-good`、`gstreamer1.0-libav` 和 `fonts-noto-cjk`。使用桌面会话已有的音频输出。若窗口可用但试听无声，请先检查 GTK 的 GStreamer 媒体模块和 MP3 解码器。
+
+首页点「立即播放」可离线试听项目原创的[《潮汐来信》](../assets/FirstPlay/README.md)。短按空格暂停或恢复，按 `Esc` 收起播放页。点「打开本机音乐」可选择自己的音频，也可把音频和同名封面、歌词一起拖入主窗口。
+
+## 原生构建
+
+[发布工作流](../.github/workflows/release.yml)通过 `native-shell/setup-nsh` 准备 NSH 0.12.0，Rust 使用 `1.101.0-x86_64-unknown-linux-gnu`。本地复现时在仓库根目录运行，使用普通用户和一个干净的检出目录。默认从 `PATH` 查找 `nsh`，打包脚本也接受指向可执行文件的 `NSH`。可设置 `CARGO_TARGET_DIR` 指向独立构建目录。
+
+Ubuntu 24.04 的构建和短测依赖如下。短测使用系统的 `/usr/bin/python3` 加载 GI，另一个 Python 环境里的包不会替代它。
+
+```text
+build-essential pkg-config clang libclang-dev libgtk-4-dev libgtk-4-media-gstreamer
+gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+gstreamer1.0-libav gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils
+xvfb xauth xdotool dbus-daemon fonts-noto-cjk imagemagick
+at-spi2-core python3-gi gir1.2-atspi-2.0
+```
+
+```sh
+python3 -B scripts/desktop/lock.py
+nsh check
+nsh test --release
+cargo test --locked --manifest-path ext/toneply-native/Cargo.toml
+python3 -B tests/ArchiveLinux.py
+bash scripts/linux/package-linux.sh
+bash scripts/linux/smoke-linux.sh
+python3 -B scripts/desktop/lock.py --check
+```
+
+[打包脚本](../scripts/linux/package-linux.sh)调用 `nsh package --target linux`，使用项目的 `nsh.lock` 和[桌面工作区依赖快照](../scripts/desktop/Cargo.lock)。构建限时 60 分钟。脚本检查 ELF 架构、GTK 依赖、原生扩展、应用身份和权限、扩展信任信息、QuickJS 字节码、桌面项、图标及资源。只归档允许的路径，拒绝链接、特殊文件、重复项和目录穿越。重新解包后逐文件比较摘要。
+
+`dist/Toneply-0.1.0-linux-x64.tar.gz` 和 `.tar.gz.sha256` 是工作流中间产物。包中只有 `Toneply/Toneply` 和目录使用 `0755`，其余文件使用 `0644`。[汇总脚本](../scripts/release-assets.py)在 `Toneply/` 补入并核验 `LICENSE`、`SOURCE.txt` 和 `THIRD_PARTY_NOTICES.txt`，再生成最终摘要。分发时使用汇总后的版本，两个阶段的压缩包摘要不同。
+
+## 正式包短测
+
+[短测脚本](../scripts/linux/smoke-linux.sh)默认校验并解开 `dist/` 的压缩包。也可以传入同一源码版本的最终包，例如 `bash scripts/linux/smoke-linux.sh release/Toneply-0.1.0-linux-x64.tar.gz`。两者都需要旁边的校验文件。复验最终包时还会逐字节核对三份声明。只运行自己构建或从可信发布渠道取得的文件，配套摘要只能验证文件一致性。
+
+分支预览包的 `SOURCE.txt` 指向构建时的确切提交。在对应提交的检出目录运行 `TONEPLY_SOURCE_COMMIT="$(git rev-parse HEAD)" bash scripts/linux/smoke-linux.sh release/Toneply-0.1.0-linux-x64.tar.gz`。标签发布包无需设置这个变量。
+
+短测在独立 Xvfb、D-Bus、临时 HOME、XDG 目录和 PulseAudio 空接收器中启动解包后的程序，限时 75 秒。无需传入显示或音频环境变量。它只操作所启动进程的窗口，只采集虚拟输出的监听通道，不使用麦克风，不调整系统音量。
+
+1. 检查首页的两个实际按钮，启动试听并确认进入沉浸播放页。
+2. 检查 MPRIS 中的曲名与播放状态，同时验证虚拟音频在播放、暂停和恢复时依次有声、静音、再有声。
+3. 返回首页，通过 GTK 文件选择器导入临时副本。副本保留试听曲的 MP3 音频帧，去掉 ID3v2 标签以便通过不同的曲名确认本机文件已经开始播放。再次检查非静音输出。
+
+成功后，`.nsh/linux-evidence/` 保存 `home.png`、`stage.png`、`local.png`、`summary.json` 和限长的 `smoke.log`。摘要记录压缩包和可执行文件的 SHA-256、播放状态及采样峰值和均方根。截图只取 Toneply 主窗，音频样本和临时副本不会上传。工作流将证据作为单独的 `linux-evidence` 产物保存。这里的 X11 短测不涵盖 Wayland、物理音频设备或长期稳定性。
+
+[离线回归测试](../tests/ArchiveLinux.py)可在不启动图形和音频服务的环境中执行。它用临时应用目录和模拟的 ELF 工具输出验证归档规则，真实窗口与音频结果以 Ubuntu 上的短测为准。
