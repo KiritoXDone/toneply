@@ -64,7 +64,13 @@
 
 ### Windows 11 实机界面
 
-复核时先看首页两张卡片和底栏是否完整，再切到播放页点歌词定位。将窗口收窄至 760 × 540，检查导航菜单、设置滚动、队列返回和确认框按钮。截图只展示布局，实机操作与性能需按对应构建单独记录。
+[暖白首页](screenshots/windows/home.png) · [深色首页](screenshots/windows/night.png) · [播放队列](screenshots/windows/queue.png) · [760 × 540 窄窗](screenshots/windows/narrow.png)
+
+| 播放页 · 隐藏控件 | 移动鼠标后 |
+| --- | --- |
+| [![隐藏窗口按钮和播放控件](screenshots/windows/stage.png)](screenshots/windows/stage.png) | [![播放页顶部和底部的控件重新出现](screenshots/windows/awake.png)](screenshots/windows/awake.png) |
+
+在 Windows 11 的 150% 缩放下拍摄。点图可看原始窗口像素。播放页用透明顶栏，收起或唤醒控件时封面和歌词区域大小不变。首页收窄到 760 × 540 时，侧栏收成图标，仍可用 `Ctrl+K` 筛选本机音乐。
 
 ## 桌面歌词与系统媒体控制
 

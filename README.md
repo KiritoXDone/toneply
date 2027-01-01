@@ -25,9 +25,10 @@ Mac 版采用本机 ad hoc 签名，尚无 Developer ID 签名和 Apple 公证�
 
 两端共用黑胶封面、双语播放页和底栏。Windows 窄窗会收起侧栏文字。播放页闲置时，窗口按钮可随播放控件一起淡出。Mac 使用独立偏好设置窗。
 
-![本机播放首页](docs/screenshots/home.png)
-
-[播放队列](docs/screenshots/queue.png) · [迷你播放器](docs/screenshots/mini.png) · [桌面歌词](docs/screenshots/lyrics.png)
+| macOS | Windows 11 |
+| --- | --- |
+| [![Mac 首页](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Windows 首页](docs/screenshots/windows/home.png)](docs/screenshots/windows/home.png) |
+| [播放队列](docs/screenshots/queue.png) · [迷你播放器](docs/screenshots/mini.png) · [桌面歌词](docs/screenshots/lyrics.png) | [深色](docs/screenshots/windows/night.png) · [沉浸](docs/screenshots/windows/stage.png) · [唤醒](docs/screenshots/windows/awake.png) · [队列](docs/screenshots/windows/queue.png) · [窄窗](docs/screenshots/windows/narrow.png) |
 
 ## 本机构建
 

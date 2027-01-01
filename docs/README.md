@@ -16,3 +16,7 @@
 ## 窗口截图
 
 [Mac 首页](screenshots/home.png) · [双语播放页](screenshots/stage.png) · [播放队列](screenshots/queue.png) · [桌面歌词](screenshots/lyrics.png) · [迷你播放器](screenshots/mini.png)
+
+[Windows 首页](screenshots/windows/home.png) · [深色](screenshots/windows/night.png) · [沉浸播放](screenshots/windows/stage.png) · [唤醒控件](screenshots/windows/awake.png) · [播放队列](screenshots/windows/queue.png) · [最小窗口](screenshots/windows/narrow.png)
+
+Windows 图片来自 Windows 11 实机窗口。Mac 图片由 NSH 的 macOS 原生宿主在进程内绘制。两组图片都使用应用内的试听曲和配文。
