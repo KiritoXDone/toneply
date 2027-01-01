@@ -10,6 +10,7 @@
 | 查找播放状态、文件处理与缓存的实现 | [架构](ARCHITECTURE.md) · [实现细节](IMPLEMENTATION.md) |
 | 查看本机性能数据或复算原始记录 | [测量结果](RESULTS.md) · [测试方法](BENCHMARKS.md) · [工程目标](PERFORMANCE.md) |
 | 使用或开发可选扩展 | [扩展接口](SOURCES.md) · [安装与校验](../plugin-registry/README.md) |
+| 核对下载或发布桌面版 | [校验下载](RELEASING.md#下载后检查) · [GitHub Actions 与发行包](RELEASING.md) |
 | 核对桌面程序用到的组件版本和许可 | [第三方声明](THIRD_PARTY_NOTICES.txt) |
 | 查看试听与封面的制作说明 | [潮汐来信](../assets/FirstPlay/README.md) · [封面原稿](artwork/PROMPTS.md) |
 
