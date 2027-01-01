@@ -72,7 +72,7 @@
 
 [系统集成](../src/system.ts)向 `MediaSession` 提交标题、歌手、专辑与播放状态，注册播放、暂停、停止三个动作。停止会暂停并尝试回到起点。切歌可用应用菜单、菜单栏状态项或托盘菜单，Mac 还提供程序坞菜单。系统把耳机按键交给哪个应用取决于当前媒体会话，硬件上下曲键与系统进度拖动未列为已支持功能。
 
-[导航栏](../src/ui/navigation.tsx)和[播放页](../src/ui/stage.tsx)为系统窗口按钮留出操作区域。Mac 在左上角留位，Windows 根据 `titleBar().right` 调整右侧间距。窗口按钮、菜单和文字输入交由平台宿主处理，避免播放区的快捷操作与编辑命令争抢输入。
+Mac 为左上角的系统按钮留位。Windows 的[浏览顶栏](../src/ui/navigation.tsx)根据 `titleBar().right` 避开系统按钮。[播放页](../src/ui/stage.tsx)把背景铺到上沿，用 NSH 的 [`windowControl`](../src/ui/stageCaption.tsx) 保留最小化、最大化或还原、关闭三项窗口操作。进入全屏后隐藏这三键，按 `F` 或 `F11` 返回。
 
 ## 验证到哪一步
 
