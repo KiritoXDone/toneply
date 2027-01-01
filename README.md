@@ -50,7 +50,7 @@ open dist/Toneply.app
 
 ### Windows x64
 
-安装 Windows C++ 构建工具、Windows SDK 和 PowerShell 7.2 或更高版本。在仓库根目录运行以下命令。
+先安装 PowerShell 7.2 或更高版本和 Windows SDK，再按 Rust 目标选择 C/C++ 工具链。0.1.0 使用 `x86_64-pc-windows-gnu` 打包。在仓库根目录运行以下命令。
 
 ```powershell
 nsh check
@@ -62,6 +62,8 @@ nsh test
 ```
 
 [打包脚本](scripts/windows/package-win.ps1)映射 Rust 源码路径。在 GNU x64 工具链下，它还会映射 QuickJS 的 C 文件路径，避免把构建者的用户名带入程序。依赖已缓存时可加 `-Offline`。接着运行[归档校验](scripts/windows/archive-win.ps1)生成带校验文件的 ZIP。[本机播放测试](scripts/windows/local-smoke.ps1)使用隔离的静音样本。两端的构建产物都在 `dist/`。
+
+如果归档提示 `Local build path in Windows executable`，旧的编译缓存可能保留了本机路径。可在新开的 PowerShell 窗口里先运行 `$env:CARGO_TARGET_DIR = Join-Path $PWD '.nsh\release-clean'`，确认这个目录尚未使用，再依次重跑打包和归档脚本。原有缓存可以保留。
 
 ## 扩展
 
