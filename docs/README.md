@@ -5,6 +5,7 @@
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 打开本机音乐、配对歌词、整理队列 | [使用指南](USAGE.md) |
+| 更换、混搭或编写 TSX 主题（开发版） | [预览与分享](USAGE.md#主题与搭配) · [主题开发指南](THEMES.md) · [官方示例](https://github.com/Kindness-Net/toneply-themes) |
 | 查看快捷键、关窗行为和两个平台的差异 | [桌面平台说明](PLATFORMS.md) |
 | 了解首页、双语播放页和迷你播放器的布局 | [界面设计](DESIGN.md) |
 | 查找播放状态、文件处理与缓存的实现 | [架构](ARCHITECTURE.md) · [实现细节](IMPLEMENTATION.md) |

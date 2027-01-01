@@ -6,6 +6,8 @@
 
 **[下载最新版](https://github.com/KiritoXDone/toneply/releases/latest)**　[使用指南](docs/USAGE.md) · [快捷键](docs/PLATFORMS.md) · [性能实测](docs/RESULTS.md) · [反馈问题](https://github.com/KiritoXDone/toneply/issues) · [GPLv3](LICENSE)
 
+**主题预览版** · 本分支已支持 [TSX 主题和区域搭配](#tsx-主题预览版)。下方 v0.1.0 正式包不含此功能。
+
 ![《潮汐来信》的封面和随播放同步的中英配文](docs/screenshots/stage.png)
 
 ## 下载与运行
@@ -42,6 +44,20 @@
 
 两端使用 NSH 原生窗口与 `AudioPlayer`，运行时无需浏览器或 Node 服务。[性能记录](docs/RESULTS.md)列出了启动、播放、暂停和恢复的实测数据、测量条件与尚未达到的目标。
 
+## TSX 主题预览版
+
+按 `⌘⇧T` 或 `Ctrl+Shift+T`，在「落针」和「磁带机」间切换，也可以从「在线主题」安装「水线」和「余晖」。可保留喜欢的播控栏，单独换掉歌词、播放页或迷你播放器。预览和切换期间沿用当前播放器与队列。
+
+| 磁带机 · A 面 | 磁带机搭配落针播控栏 |
+| --- | --- |
+| [![磁带机](docs/screenshots/themes/deck.png)](docs/screenshots/themes/deck.png) | [![混搭播控栏](docs/screenshots/themes/blend.png)](docs/screenshots/themes/blend.png) |
+| **水线 · 声场** | **水线搭配余晖歌词** |
+| [![播放随附试听曲时的频谱](docs/screenshots/themes/spectrum.png)](docs/screenshots/themes/spectrum.png) | [![余晖歌词](docs/screenshots/themes/afterglow.png)](docs/screenshots/themes/afterglow.png) |
+
+从 [`feat/tsx-themes`](https://github.com/KiritoXDone/toneply/tree/feat/tsx-themes) 按[本机构建](#本机构建)运行。按 `⌘⇧0` 或 `Ctrl+Shift+0` 可恢复默认界面。主题通过公开 SDK 返回 TSX 视图，宿主以 NSH 原生组件绘制。外部主题使用独立的 QuickJS 运行时，不能直接调用文件、网络或原生模块。
+
+[使用与分享](docs/USAGE.md#主题与搭配) · [开发指南](docs/THEMES.md) · [从 GitHub 模板开始](https://github.com/Kindness-Net/toneply-theme-template) · [主题源码和签名目录](https://github.com/Kindness-Net/toneply-themes)
+
 ## 可选音乐来源
 
 本机播放无需账号或联网。主程序不预装音乐来源。在设置中可以按需[安装、切换或移除扩展](plugin-registry/README.md)。各来源能够提供的目录、账号和播放功能取决于对应服务及授权。
@@ -50,7 +66,7 @@
 
 ## 本机构建
 
-准备 [NSH 0.12.0](https://github.com/longbridge/nsh/releases/tag/v0.12.0)、Rust、Cargo 和 Python 3。首次构建需要联网获取依赖。界面与播放状态使用 TypeScript 和 TSX，[Rust 扩展](ext/toneply-native/)负责文件读取、标签和内嵌封面、缓存预算及 Mac 程序坞图标。
+准备 [NSH 0.12.0](https://github.com/longbridge/nsh/releases/tag/v0.12.0)、Rust、Cargo 和 Python 3。首次构建需要联网获取依赖。界面与播放状态使用 TypeScript 和 TSX，[Rust 扩展](ext/toneply-native/)负责文件读取、标签和内嵌封面、缓存预算、主题运行时、本机音频分析及 Mac 程序坞图标。内置主题已随源码生成，只有重新构建主题或运行主题安装测试时才需要 Node.js。
 
 ### Apple Silicon Mac
 
