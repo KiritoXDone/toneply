@@ -42,7 +42,31 @@ function SearchHeader() {
   );
 }
 
-function ResultStatus(props: { hasRows: boolean; local?: boolean }) {
+function EmptyLibrary(props: { list?: Playlist }) {
+  const app = useApp(), page = app.browse.route().page;
+  if (page === "history") {
+    return <Empty icon="history" title="还没有播放记录" text="开始播放后，最近听过的歌曲会出现在这里。"
+      actionID="empty-import" action="打开本机音乐" onPress={() => void app.importFiles()} />;
+  }
+  const likes = page === "likes";
+  if (!likes && !props.list) {
+    return <Empty icon="playlist" title="这张歌单已删除" actionID="empty-library"
+      action="返回音乐库" onPress={() => app.go({ page: "library" })} />;
+  }
+  const saveDemo = () => {
+    if (likes) app.like(firstPlay);
+    else if (props.list) app.addTo(props.list, firstPlay);
+  };
+  return <Empty icon={likes ? "heart" : "playlist"} title={likes ? "还没有喜欢的音乐" : "这张歌单还是空的"}
+    text={app.online()
+      ? likes ? "点歌曲旁的爱心，就能在这里找到它。" : "在歌曲的「…」菜单中选择「添加到歌单」。"
+      : likes ? "本机导入的歌曲仅本次有效，暂时不能收藏。" : "本机导入的歌曲仅本次有效，暂时不能加入歌单。"}
+    actionID="empty-collection"
+    action={app.online() ? "搜索音乐" : (likes ? "喜欢" : "加入") + "《" + firstPlay.title + "》"}
+    onPress={() => app.online() ? app.focusSearch() : saveDemo()} />;
+}
+
+function ResultStatus(props: { hasRows: boolean; local?: boolean; list?: Playlist }) {
   const app = useApp(), b = app.browse;
   const external = () => {
     const list = b.route().list;
@@ -55,10 +79,12 @@ function ResultStatus(props: { hasRows: boolean; local?: boolean }) {
           <If when={!props.hasRows} else={
             <If when={!props.local && b.data().more}><Pill text="加载更多" id="more-results" height={34} onPress={() => void b.results(true)} /></If>
           }>
-            <Empty icon={props.local ? "music" : "search"} title={props.local ? "这里还没有歌曲" : "没有找到相关内容"}
-              text={props.local ? "在歌曲旁点喜欢，或从更多菜单添加到歌单。" : "试试其他关键词，或稍后再来看看。"}
-              action={app.plugins.installed() ? "搜索音乐" : "打开本机音乐"}
-              onPress={() => app.plugins.installed() ? app.focusSearch() : void app.importFiles()} />
+            <If when={props.local} else={
+              <Empty icon="search" title="没有找到相关内容" text="试试其他关键词，或稍后再来看看。"
+                action="搜索音乐" onPress={() => app.focusSearch()} />
+            }>
+              <EmptyLibrary list={props.list} />
+            </If>
           </If>
         }>
           <Empty icon={app.online() ? "warn" : "cloud"} title={app.online() ? "暂时无法显示" : app.plugins.name() + "已关闭"} text={b.error()}
@@ -449,7 +475,8 @@ function TrackTable() {
       header={<Detail list={route.list} created={created()} name={name()} detail={info()} tracks={rows()}
         playable={queue.tracks()} sort={sort} />}
       footer={<If when={!rows().length && route.page === "local"} else={
-        <ResultStatus hasRows={!!rows().length} local={route.page !== "collection" && route.page !== "search"} />
+        <ResultStatus hasRows={!!rows().length} local={route.page !== "collection" && route.page !== "search"}
+          list={created()} />
       }>
         <If when={app.local().length && filter()} else={
           <Empty title="拖入音乐，开始播放" icon="folder" text={shortcut("也可以用 ⌘O 选择一个或多个文件。")}

@@ -307,6 +307,10 @@ test("destructive playlist actions require the affirmative button and keep the c
   expect(app.dialogs()[0].buttons).toContain("删除");
   app.onDialog(() => "删除");
   await app.press("id:delete-list");
+  await app.press("id:back");
+  expect(app.texts()).toContain("这张歌单已删除");
+  await app.press("id:empty-library");
+  expect(app.layout("id:library")).not.toBe(null);
   await app.quitRequest();
   const result = decodeState(app.storage()["toneply.v1"]);
   expect(result.library.playlists).toEqual([]);

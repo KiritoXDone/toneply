@@ -94,15 +94,61 @@ test("local navigation never probes the repository or a music catalog", async ()
   expect(app.accessibility("id:open-files")?.label).toBe("打开本机音乐");
   await app.press("id:library-local");
   expect(app.texts()).toContain("选择文件");
-  for (const route of ["likes", "history"]) {
-    await app.press("id:nav-" + route);
-    expect(app.texts()).toContain("这里还没有歌曲");
-    expect(app.texts()).not.toContain("搜索音乐");
-  }
+  await app.press("id:nav-likes");
+  expect(app.texts()).toContain("还没有喜欢的音乐");
+  expect(app.texts().join(" ")).toContain("暂时不能收藏");
+  absent(app, "empty-import");
+  await app.press("id:nav-history");
+  expect(app.texts()).toContain("还没有播放记录");
+  expect(app.accessibility("id:empty-import")?.label).toBe("打开本机音乐");
+  absent(app, "empty-collection");
   await app.press("id:nav-home");
   await app.clock!.fastForward(3000);
   localHome(app);
   indexOnly(app, 0);
+});
+
+test("empty likes and playlists can save the bundled track without importing files or starting playback", async () => {
+  for (const platform of ["macos", "windows"] as const) {
+    const state = stateForTest();
+    state.queue = replace(state.queue, []);
+    state.library.playlists = [{ id: "sample", name: "周末", tracks: [] }];
+    const app = await open("../App.tsx", { ...options(state), platform });
+    await app.press("id:nav-likes");
+    expect(app.accessibility("id:empty-collection")?.label).toBe("喜欢《潮汐来信》");
+    await app.press("id:empty-collection");
+    expect(app.accessibility("id:song-0")?.label).toContain(firstPlay.title);
+    absent(app, "empty-collection");
+    await app.press("id:list-sample");
+    expect(app.texts()).toContain("这张歌单还是空的");
+    expect(app.texts().join(" ")).toContain("暂时不能加入歌单");
+    expect(app.accessibility("id:empty-collection")?.label).toBe("加入《潮汐来信》");
+    await app.press("id:empty-collection");
+    expect(app.accessibility("id:song-0")?.label).toContain(firstPlay.title);
+    absent(app, "empty-collection");
+    expect(app.audio()).toEqual([]);
+    indexOnly(app, 0);
+    await app.quitRequest();
+    const saved = decodeState(app.storage()["toneply.v1"]);
+    expect(saved.library.likes.map(t => t.id)).toEqual([firstPlay.id]);
+    expect(saved.library.playlists[0].tracks.map(t => t.id)).toEqual([firstPlay.id]);
+    expect(saved.library.history).toEqual([]);
+    expect(saved.queue.entries).toEqual([]);
+  }
+});
+
+test("empty likes only offer search while the selected source is online", async () => {
+  const state = stateForTest();
+  state.preferences.online = false;
+  const app = await open("./Installed.tsx", options(state));
+  await app.press("id:nav-likes");
+  expect(app.accessibility("id:empty-collection")?.label).toBe("喜欢《潮汐来信》");
+  await app.press("id:settings");
+  await app.press("id:online");
+  await app.window("settings").pressClose();
+  expect(app.accessibility("id:empty-collection")?.label).toBe("搜索音乐");
+  await app.press("id:empty-collection");
+  expect(app.audio()).toEqual([]);
 });
 
 test("an offline repository retains local actions and waits for explicit consent before fetching the index", async () => {

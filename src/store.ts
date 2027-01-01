@@ -675,7 +675,7 @@ export class Toneply {
     this.notify("已加入「" + list.name + "」");
   }
   async deleteList(list: Playlist) {
-    if (!await confirm("删除「" + list.name + "」？", "不会删除源文件，也不会影响在线歌单。", "删除")) return;
+    if (!await confirm("删除「" + list.name + "」？", "只删除这张歌单，本机文件和其他记录都会保留。", "删除")) return;
     this.edit({ playlists: this.library().playlists.filter(item => item.id !== list.id) });
     this.go({ page: "library" });
   }
