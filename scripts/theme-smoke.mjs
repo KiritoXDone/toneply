@@ -303,9 +303,11 @@ try {
   const version = spawnSync(cli, ["--offline", "--version"], { cwd:work, env, encoding:"utf8", windowsHide:true });
   if (version.error) throw version.error;
   if (version.status !== 0 || !/^nsh 0\.12\.0(\s|$)/.test(version.stdout)) throw Error("Expected NSH 0.12.0.");
+  // A cold Windows target may spend several minutes compiling the native
+  // release runner before NSH starts its separate per-test timeout.
   const result = spawnSync(cli,
     ["--offline", "test", "theme.test.ts", "--target", target, "--headless", "--release"], {
-      cwd: work, env, timeout: 180000, stdio:"inherit", windowsHide:true,
+      cwd: work, env, timeout: 15 * 60_000, stdio:"inherit", windowsHide:true,
     });
   if (result.error) throw result.error;
   if (result.status !== 0) throw Error("Native theme smoke failed.");
