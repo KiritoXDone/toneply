@@ -18,7 +18,7 @@ import tarfile
 import tempfile
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -367,6 +367,35 @@ class SmokeInputs(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     smoke.measure(audible)
 
+    def exercise(self, fixture=None, *, fail=None):
+        ui = Mock()
+        ui.capture.side_effect = [bytes(2560), bytes([80]) * 2560, bytes(2560)]
+        ui.choose_file.side_effect = fail
+        report = {"checks": [], "picker": "pending" if fixture else "not_requested"}
+        with patch.object(smoke, "measure", side_effect=lambda playing: {"peak": 500 if playing else 0}), \
+                redirect_stdout(io.StringIO()):
+            smoke.exercise(ui, report, fixture)
+        return ui, report
+
+    def test_default_checks_audio_without_opening_a_chooser(self):
+        ui, report = self.exercise()
+        ui.choose_file.assert_not_called()
+        self.assertEqual([call.args[0] for call in ui.capture.call_args_list], ["home", "stage"])
+        self.assertEqual([call.args[0] for call in ui.key.call_args_list], ["space", "space"])
+        self.assertEqual(report["picker"], "not_requested")
+        self.assertEqual([(r["test"], r["state"], r["peak"]) for r in report["checks"]],
+                         [("sample", "Playing", 500), ("pause", "Paused", 0), ("resume", "Playing", 500)])
+
+    def test_requested_picker_must_complete_or_fail_the_run(self):
+        fixture = Path("ToneplyLocal.mp3")
+        ui, report = self.exercise(fixture)
+        ui.choose_file.assert_called_once_with(fixture)
+        ui.playback.assert_called_with("ToneplyLocal", "Paused")
+        self.assertEqual(report["picker"], "passed")
+        self.assertEqual(report["checks"][-1]["test"], "local")
+        with self.assertRaisesRegex(RuntimeError, "chooser"):
+            self.exercise(fixture, fail=RuntimeError("chooser did not close"))
+
     def test_window_input_is_restricted_to_the_child(self):
         desktop = object.__new__(smoke.Desktop)
         desktop.runner = SimpleNamespace(pid=214)
@@ -415,7 +444,8 @@ class SmokeInputs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             track = Path(temp).resolve() / "本机 #1.mp3"
             track.touch()
-            with patch.object(smoke, "child", clipboard), patch.object(smoke, "output", xdo), \
+            with redirect_stdout(io.StringIO()), patch.object(smoke, "child", clipboard), \
+                    patch.object(smoke, "output", xdo), \
                     patch.object(subprocess, "check_output", return_value=track.as_uri().encode()):
                 desktop.choose_file(track)
         self.assertEqual(events, ["打开本机音乐", ("focus", "20"), "paste", "click", ("focus", "10")])

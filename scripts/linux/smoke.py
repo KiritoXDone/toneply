@@ -246,7 +246,7 @@ class Desktop:
         self.focus(self.window)
 
 
-def exercise(ui, fixture, report):
+def exercise(ui, report, fixture=None):
     def audio(tag, title, state):
         ui.playback(title, state)
         reading = measure(state == "Playing")
@@ -255,7 +255,6 @@ def exercise(ui, fixture, report):
 
     title = "潮汐来信"
     ui.button("立即播放")
-    ui.button("打开本机音乐")
     home = ui.capture("home")
     ui.press("立即播放")
     ui.button("收起播放页 Esc")
@@ -267,6 +266,10 @@ def exercise(ui, fixture, report):
     audio("pause", title, "Paused")
     ui.key("space")
     audio("resume", title, "Playing")
+    if fixture is None:
+        return
+
+    report["picker"] = "failed"
     ui.key("space")
     ui.playback(title, "Paused")
     ui.key("Escape")
@@ -275,6 +278,7 @@ def exercise(ui, fixture, report):
     ui.capture("local")
     ui.key("space")
     ui.playback(fixture.stem, "Paused")
+    report["picker"] = "passed"
 
 
 def main(work, evidence, package=None):
@@ -289,9 +293,12 @@ def main(work, evidence, package=None):
     files, checksum = archive.unpack(path, work, source)
     os.environ.pop("TONEPLY_SOURCE_COMMIT", None)
     app = work / "Toneply"
-    fixture = work / "ToneplyLocal.mp3"
-    local_copy(app / "nsh/assets/assets/FirstPlay/tide.mp3", fixture)
-    report = {"status": "failed", "archive": path.name, "archive_sha256": checksum,
+    fixture = None
+    if os.environ.get("TONEPLY_TEST_PICKER") == "1":
+        fixture = work / "ToneplyLocal.mp3"
+        local_copy(app / "nsh/assets/assets/FirstPlay/tide.mp3", fixture)
+    report = {"status": "failed", "picker": "pending" if fixture else "not_requested",
+              "archive": path.name, "archive_sha256": checksum,
               "runner_sha256": files[archive.RUNNER].hex(), "checks": []}
     os.chdir(work)
     start = time.monotonic()
@@ -315,13 +322,14 @@ def main(work, evidence, package=None):
             output("gst-inspect-1.0", "pulsesink")
             with child(app / "Toneply") as runner:
                 ui = Desktop(runner, pulse, evidence)
-                exercise(ui, fixture, report)
+                exercise(ui, report, fixture)
                 archive.require(runner.poll() is None, "The packaged runner exited unexpectedly")
             report["status"] = "passed"
     finally:
         report["seconds"] = round(time.monotonic() - start, 2)
         (evidence / "summary.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("PASS packaged Linux window, sample, pause/resume and local picker playback")
+    print("PASS packaged Linux window, sample, pause/resume")
+    print("PASS local picker playback" if fixture else "SKIP GTK file picker (use --picker to opt in)")
 
 
 if __name__ == "__main__":

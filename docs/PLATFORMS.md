@@ -106,7 +106,7 @@ Mac 为左上角的系统按钮留位。Windows 的[浏览顶栏](../src/ui/navi
 | --- | --- |
 | Apple Silicon Mac 原生运行 | 用[桌面检查脚本](../scripts/desktop-smoke.sh)检查主窗、关窗后播放和独立桌面歌词。 |
 | Windows 原生运行 | 用[本机播放检查](../scripts/windows/local-smoke.ps1)复查静音 WAV 与歌词，用[归档校验](../scripts/windows/archive-win.ps1)检查便携包和安装程序。 |
-| Linux x64 归档与窗口 | [归档校验](../scripts/linux/archive.py)核对 ELF、资源、桌面入口、权限及锁文件。[播放检查](../scripts/linux/smoke.py)在隔离桌面中检查试听、暂停、恢复和本机导入 |
+| Linux x64 归档与窗口 | [归档校验](../scripts/linux/archive.py)核对 ELF、资源、桌面入口、权限及锁文件。[播放检查](../scripts/linux/smoke.py)在隔离桌面中检查试听、暂停和恢复。本机导入需[单独验证](LINUX.md#按需验证-gtk-文件选择器) |
 | NSH 无界面测试 | [入口测试](../App.test.tsx)、[桌面回归](../tests/Desktop.test.tsx)与[Windows 窗口测试](../tests/Windows.test.tsx)覆盖窗口切换、布局、确认框和部分按键。真实输入分派、焦点和窗口管理仍需实机验证。 |
 
 三个平台都需单独复核多屏缩放、拔屏、休眠唤醒、耳机切换、读屏和系统媒体键。Mac 还需检查 Spaces、全屏覆盖和 VoiceOver。Windows 还需检查贴靠、边缘拖动、`Alt+F4`、`Alt+Tab`、托盘溢出区、系统媒体控制面板和讲述人。静音播放测试只确认引擎状态与进度，无法衡量扬声器出声延迟或听感。

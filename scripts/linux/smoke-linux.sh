@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Start a separate display and bus even when invoked from a graphical session.
 set -euo pipefail
-if [[ $(uname -sm) != 'Linux x86_64' || $EUID == 0 || $# -gt 1 ]]; then
-    echo 'Run bash scripts/linux/smoke-linux.sh [archive.tar.gz] as a regular x86_64 Linux user.' >&2
+picker=0
+if [[ ${1-} == --picker ]]; then
+    picker=1
+    shift
+fi
+if [[ $(uname -sm) != 'Linux x86_64' || $EUID == 0 || $# -gt 1 || ${1-} == --* ]]; then
+    echo 'Run bash scripts/linux/smoke-linux.sh [--picker] [archive.tar.gz] as a regular x86_64 Linux user.' >&2
     exit 2
 fi
 source_env=()
@@ -56,7 +61,7 @@ timeout --kill-after=4s 75s env -i PATH=/usr/bin:/bin LANG=C.UTF-8 "${source_env
     XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" \
     XDG_STATE_HOME="$work/state" XDG_DATA_HOME="$work/data" \
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus" \
-    GDK_BACKEND=x11 GSK_RENDERER=cairo GTK_A11Y=atspi GTK_MEDIA=gstreamer \
+    TONEPLY_TEST_PICKER="$picker" GDK_BACKEND=x11 GSK_RENDERER=cairo GTK_A11Y=atspi GTK_MEDIA=gstreamer \
     GTK_USE_PORTAL=0 GSETTINGS_BACKEND=memory GIO_USE_VFS=local \
     PULSE_RUNTIME_PATH="$work/pulse" PULSE_CLIENTCONFIG="$work/config/client.conf" \
     ALSA_CONFIG_PATH="$work/config/alsa.conf" \
