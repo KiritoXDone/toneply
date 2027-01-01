@@ -35,8 +35,9 @@ mkdir -p "$dir"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 if [ -d .nsh/cargo/registry ]; then export CARGO_HOME="${CARGO_HOME:-$root/.nsh/cargo}"; fi
 xcrun clang -O2 -fobjc-arc -fblocks -Wall -Wextra -framework AppKit tools/measure.m -o .nsh/measure
-mkdir -p "$dir/assets/FirstPlay" "$dir/tests"
+mkdir -p "$dir/assets/FirstPlay" "$dir/tests" "$dir/templates/theme"
 cp tsconfig.json nsh.json nsh.lock "$dir/"
+cp templates/theme/sdk.ts "$dir/templates/theme/"
 # Only these generated mirrors are replaced, never paths from an app argument.
 for tree in src ext; do
   mkdir -p "$dir/$tree"

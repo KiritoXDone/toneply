@@ -10,8 +10,9 @@ case "$nsh" in /*) ;; *) nsh="$root/$nsh" ;; esac
 if [ -x .tools/typescript/lib/tsc ]; then export NSH_TSC="$root/.tools/typescript/lib/tsc"; fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 work="$root/.nsh/dock-test"
-mkdir -p "$work/tests"
+mkdir -p "$work/tests" "$work/templates/theme"
 cp tsconfig.json nsh.lock nsh.json "$work/"
+cp templates/theme/sdk.ts "$work/templates/theme/"
 for tree in src assets ext; do
   mkdir -p "$work/$tree"
   rsync -a --delete --exclude target/ "$tree/" "$work/$tree/"

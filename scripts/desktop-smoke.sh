@@ -13,6 +13,8 @@ dir=$(mktemp -d "$root/.nsh/desktop.XXXXXXXX")
 trap 'rm -rf -- "$dir"' EXIT
 trap 'exit 1' INT TERM HUP
 cp -R src assets App.tsx tsconfig.json nsh.json "$dir/"
+mkdir -p "$dir/templates/theme"
+cp templates/theme/sdk.ts "$dir/templates/theme/"
 if [ -d ext ]; then cp -R ext nsh.lock "$dir/"; fi
 cd "$dir"
 mkdir media

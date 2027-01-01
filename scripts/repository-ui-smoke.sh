@@ -16,8 +16,9 @@ mkdir -p .nsh/work
 dir=$(mktemp -d "$root/.nsh/work/repository-ui.XXXXXXXX")
 trap 'rm -rf -- "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
-mkdir "$dir/app"
+mkdir -p "$dir/app/templates/theme"
 cp -R src assets ext tsconfig.json nsh.json nsh.lock "$dir/app/"
+cp templates/theme/sdk.ts "$dir/app/templates/theme/"
 mkdir "$dir/app/tests"
 cp tests/RepositoryTransport.tsx tests/OfficialRepositoryProbe.tsx "$dir/app/tests/"
 # Keep the actual files outside the app, so access comes from the file drop.

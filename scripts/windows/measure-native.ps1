@@ -240,15 +240,16 @@ $assets = Join-Path $project 'assets\FirstPlay'
 try {
     Write-ToneplyPerformanceLog "BUILD $version Windows Release, isolated offline library, synthetic PCM and bilingual cues"
     [void][IO.Directory]::CreateDirectory($data)
-    foreach ($dir in 'src\ui', 'tests', 'assets\FirstPlay', 'ext\toneply-native\src') {
+    foreach ($dir in 'src\ui', 'src\themes', 'templates\theme', 'tests', 'assets\FirstPlay', 'ext\toneply-native\src') {
         [void][IO.Directory]::CreateDirectory((Join-Path $project $dir))
     }
     foreach ($file in 'tsconfig.json', 'nsh.lock', 'tests\WinPerformance.tsx', 'assets\FirstPlay\tide.png',
+        'templates\theme\sdk.ts', 'src\themes\stock.js',
         'assets\toneply.svg', 'assets\toneply-template.svg', 'assets\toneply-ivory.svg',
         'assets\toneply-vermilion.svg', 'ext\toneply-native\Cargo.toml', 'ext\toneply-native\Cargo.lock') {
         Copy-Item -LiteralPath (Join-Path $repo $file) -Destination (Join-Path $project $file)
     }
-    foreach ($dir in 'src', 'src\ui', 'ext\toneply-native\src') {
+    foreach ($dir in 'src', 'src\ui', 'src\themes', 'ext\toneply-native\src') {
         Get-ChildItem -LiteralPath (Join-Path $repo $dir) -File |
             Where-Object { $_.Name -match '\.(tsx?|rs)$' -and $_.Name -notmatch '\.test\.tsx?$' } |
             Copy-Item -Destination (Join-Path $project $dir)

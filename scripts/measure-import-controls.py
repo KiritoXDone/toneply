@@ -158,7 +158,8 @@ def measure(work, queue):
     for name in ["assets", "src", "ext"]:
         shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns("target", ".git", ".nsh"))
     entry = "QueueBenchmark" if queue else "ImportControls"
-    for name in ["nsh.lock", "tsconfig.json", f"tests/{entry}.tsx", "tests/LibraryBenchmark.tsx"]:
+    for name in ["nsh.lock", "tsconfig.json", "templates/theme/sdk.ts",
+                 f"tests/{entry}.tsx", "tests/LibraryBenchmark.tsx"]:
         (work / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, work / name)
     source = hashlib.sha256()
