@@ -1,0 +1,17 @@
+# Toneply 叠音文档
+
+[发行版本](https://github.com/KiritoXDone/toneply/releases) · [项目首页](../README.md)
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 打开本机音乐、配对歌词、整理队列 | [使用指南](USAGE.md) |
+| 查看快捷键、关窗行为和两个平台的差异 | [桌面平台说明](PLATFORMS.md) |
+| 了解首页、双语播放页和迷你播放器的布局 | [界面设计](DESIGN.md) |
+| 查找播放状态、文件处理与缓存的实现 | [架构](ARCHITECTURE.md) · [实现细节](IMPLEMENTATION.md) |
+| 查看本机性能数据或复算原始记录 | [测量结果](RESULTS.md) · [测试方法](BENCHMARKS.md) · [工程目标](PERFORMANCE.md) |
+| 使用或开发可选扩展 | [扩展接口](SOURCES.md) · [安装与校验](../plugin-registry/README.md) |
+| 查看试听与封面的制作说明 | [潮汐来信](../assets/FirstPlay/README.md) · [封面原稿](artwork/PROMPTS.md) |
+
+## 窗口截图
+
+[Mac 首页](screenshots/home.png) · [双语播放页](screenshots/stage.png) · [播放队列](screenshots/queue.png) · [桌面歌词](screenshots/lyrics.png) · [迷你播放器](screenshots/mini.png)
