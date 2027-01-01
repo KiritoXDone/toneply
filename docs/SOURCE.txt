@@ -2,10 +2,11 @@ Toneply 叠音 @VERSION@  |  GPL-3.0-only
 Source ZIP: https://github.com/KiritoXDone/toneply/archive/refs/tags/v@VERSION@.zip
 Source tree: https://github.com/KiritoXDone/toneply/tree/v@VERSION@
 Build instructions: https://github.com/KiritoXDone/toneply/blob/v@VERSION@/docs/RELEASING.md
-NSH 0.12.0: https://github.com/longbridge/nsh/tree/v0.12.0
+NSH 0.12.0: https://github.com/longbridge/nsh/tree/7b4d3a743925613d6b709ed111032741c7f49383
 
 对应源码与构建
 上方源码包包含主程序、原生扩展、资源、依赖锁定文件和打包脚本。
+运行 scripts/desktop/lock.py 准备两个 NSH 工作区的 Cargo.lock。
 在仓库根目录按 README.md 的本机构建说明操作。两个平台的编译、校验
 与归档命令见 .github/workflows/release.yml。NSH 使用上方版本的源码。
 第三方依赖的名称、版本、来源和声明见随包 THIRD_PARTY_NOTICES.txt。
@@ -21,7 +22,8 @@ See the accompanying LICENSE for the complete terms.
 
 The tagged source archive above includes the application, native extension,
 resources, lockfiles and build scripts. Start with README.md in the source
-tree. The platform-specific commands are in .github/workflows/release.yml.
+tree. Use scripts/desktop/lock.py to seed the generated NSH workspaces
+from scripts/desktop/Cargo.lock before building. The platform-specific commands are in .github/workflows/release.yml.
 Rust crate sources are available at https://crates.io/crates/<name>/<version>
 using the component names and versions in THIRD_PARTY_NOTICES.txt.
 

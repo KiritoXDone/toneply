@@ -1,0 +1,5 @@
+# Match the release ZIP documents and generated Cargo locks on Windows.
+LICENSE text eol=lf
+docs/THIRD_PARTY_NOTICES.txt text eol=lf
+docs/SOURCE.txt text eol=lf
+scripts/desktop/Cargo.lock text eol=lf
