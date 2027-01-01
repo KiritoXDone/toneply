@@ -152,28 +152,35 @@ class Desktop:
         self.focus(self.window)
         output("xdotool", "key", "--clearmodifiers", key)
 
-    def button(self, label):
-        # NSH publishes its press handlers as the GTK action nsh.activate.
-        # Reject text labels, stale controls and other processes' windows.
+    def controls(self):
         def children(node):
             for i in range(node.get_child_count()):
                 child = node.get_child_at_index(i)
                 if child:
                     yield child
 
-        def search():
-            stack = [app for app in children(self.desktop) if app.get_process_id() == self.runner.pid]
-            while stack:
-                node = stack.pop()
-                if " ".join((node.get_name() or "").split()) == label:
-                    action = node.get_action_iface()
-                    if action:
-                        for i in range(action.get_n_actions()):
-                            if action.get_action_name(i) == "nsh.activate":
-                                return action, i
-                stack.extend(children(node))
+        stack = [app for app in children(self.desktop) if app.get_process_id() == self.runner.pid]
+        while stack:
+            node = stack.pop()
+            yield node
+            stack.extend(children(node))
 
-        return self.wait("button " + label, search)
+    def action(self, label, name):
+        # The application exposes nsh.activate. A native GtkButton exposes
+        # click and may still be disabled while the folder loads.
+        for node in self.controls():
+            if " ".join((node.get_name() or "").split()) != label:
+                continue
+            if name == "click" and not node.get_state_set().contains(self.atspi.StateType.SENSITIVE):
+                continue
+            action = node.get_action_iface()
+            if action:
+                for i in range(action.get_n_actions()):
+                    if action.get_action_name(i) == name:
+                        return action, i
+
+    def button(self, label):
+        return self.wait("button " + label, lambda: self.action(label, "nsh.activate"))
 
     def press(self, label):
         action, index = self.button(label)
@@ -208,14 +215,34 @@ class Desktop:
     def choose_file(self, fixture):
         self.press("打开本机音乐")
         chooser = self.wait("Toneply GTK chooser", lambda: self.find_window(chooser=True))
-        self.focus(chooser)
-        output("xdotool", "key", "--clearmodifiers", "ctrl+l")
-        time.sleep(0.2)
-        output("xdotool", "key", "--clearmodifiers", "ctrl+a")
-        output("xdotool", "type", "--clearmodifiers", "--delay", "4", str(fixture))
-        time.sleep(0.3)
-        output("xdotool", "key", "--clearmodifiers", "Return")
-        self.wait("file chooser dismissal", lambda: not self.find_window(chooser=True))
+
+        # Paste an exact file URI into the chooser's list. Ctrl+L and Return
+        # can leave GtkEntryCompletion open without ever selecting a row.
+        # Only the private Xvfb receives this clipboard. No host display or
+        # selection is inherited by smoke-linux.sh.
+        uri = fixture.resolve(strict=True).as_uri().encode()
+        selection = fixture.with_suffix(".uri")
+        with selection.open("xb") as stream:
+            stream.write(uri)
+        with child("xclip", "-quiet", "-selection", "clipboard", "-in", str(selection)):
+            def available():
+                try:
+                    return subprocess.check_output(["xclip", "-selection", "clipboard", "-out"],
+                                                   stderr=subprocess.DEVNULL, timeout=2) == uri
+                except subprocess.CalledProcessError:
+                    return False
+
+            self.wait("private clipboard", available)
+            archive.require(self.find_window(chooser=True) == chooser, "GTK chooser changed")
+            self.focus(chooser)
+            archive.require(output("xdotool", "getwindowfocus", "-f").strip() == chooser.encode(),
+                            "GTK chooser did not receive keyboard focus")
+            output("xdotool", "key", "--clearmodifiers", "ctrl+v")
+            action, index = self.wait("enabled GTK import button", lambda: self.action("加入播放", "click"))
+            archive.require(self.find_window(chooser=True) == chooser, "Lost GTK chooser")
+            print("GTK import enabled after URI selection")
+            archive.require(action.do_action(index), "GTK did not accept the selection")
+            self.wait("file chooser dismissal", lambda: not self.find_window(chooser=True))
         self.focus(self.window)
 
 

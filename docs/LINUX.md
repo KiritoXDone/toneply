@@ -29,7 +29,7 @@ Ubuntu 24.04 的构建和短测依赖如下。短测使用系统的 `/usr/bin/py
 build-essential pkg-config clang libclang-dev libgtk-4-dev libgtk-4-media-gstreamer
 gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 gstreamer1.0-libav gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils
-xvfb xauth xdotool dbus-daemon fonts-noto-cjk imagemagick
+xvfb xauth xdotool xclip dbus-daemon fonts-noto-cjk imagemagick
 at-spi2-core python3-gi gir1.2-atspi-2.0
 ```
 
@@ -58,7 +58,7 @@ python3 -B scripts/desktop/lock.py --check
 
 1. 检查首页的两个实际按钮，启动试听并确认进入沉浸播放页。
 2. 检查 MPRIS 中的曲名与播放状态，同时验证虚拟音频在播放、暂停和恢复时依次有声、静音、再有声。
-3. 返回首页，通过 GTK 文件选择器导入临时副本。副本保留试听曲的 MP3 音频帧，去掉 ID3v2 标签以便通过不同的曲名确认本机文件已经开始播放。再次检查非静音输出。
+3. 返回首页，在独立 Xvfb 的剪贴板中放入临时文件的 URI，通过 GTK 选择器选中它，等待「加入播放」按钮可用后再确认。副本保留试听曲的 MP3 音频帧，去掉 ID3v2 标签以便通过不同的曲名确认本机文件已经开始播放。再次检查非静音输出。
 
 成功后，`.nsh/linux-evidence/` 保存 `home.png`、`stage.png`、`local.png`、`summary.json` 和限长的 `smoke.log`。摘要记录压缩包和可执行文件的 SHA-256、播放状态及采样峰值和均方根。截图只取 Toneply 主窗，音频样本和临时副本不会上传。工作流将证据作为单独的 `linux-evidence` 产物保存。这里的 X11 短测不涵盖 Wayland、物理音频设备或长期稳定性。
 

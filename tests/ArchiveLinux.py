@@ -375,6 +375,51 @@ class SmokeInputs(unittest.TestCase):
                 desktop.focus("3")
             calls.assert_called_once_with("xdotool", "getwindowpid", "3")
 
+    def test_gtk_import_requires_a_sensitive_click_instead_of_a_label_or_nsh_action(self):
+        desktop = object.__new__(smoke.Desktop)
+        desktop.atspi = SimpleNamespace(StateType=SimpleNamespace(SENSITIVE="sensitive"))
+        action = SimpleNamespace(get_n_actions=lambda: 2, get_action_name=lambda i: ("nsh.activate", "click")[i])
+        node = SimpleNamespace(get_name=lambda: "加入播放", get_action_iface=lambda: action)
+        desktop.controls = lambda: [node]
+        node.get_state_set = lambda: SimpleNamespace(contains=lambda _: False)
+        self.assertIsNone(desktop.action("加入播放", "click"))
+        node.get_state_set = lambda: SimpleNamespace(contains=lambda state: state == "sensitive")
+        self.assertEqual(desktop.action("加入播放", "click"), (action, 1))
+        self.assertEqual(desktop.action("加入播放", "nsh.activate"), (action, 0))
+        self.assertIsNone(desktop.action("关闭", "click"))
+
+    def test_gtk_import_pastes_a_uri_into_the_owned_modal_then_accepts_and_refocuses(self):
+        desktop = object.__new__(smoke.Desktop)
+        desktop.window = "10"
+        events = []
+        desktop.press = events.append
+        desktop.focus = lambda wid: events.append(("focus", wid))
+        desktop.wait = lambda name, fn: fn()
+        desktop.find_window = lambda chooser: None if "click" in events else "20"
+        click = SimpleNamespace(do_action=lambda i: events.append("click") or i == 1)
+        desktop.action = lambda label, name: (click, 1) if (label, name) == ("加入播放", "click") else None
+
+        @contextmanager
+        def clipboard(*args):
+            self.assertEqual(args[:-1], ("xclip", "-quiet", "-selection", "clipboard", "-in"))
+            self.assertEqual(Path(args[-1]).read_bytes(), track.as_uri().encode())
+            yield
+
+        def xdo(cmd, action, *args):
+            self.assertEqual(cmd, "xdotool")
+            if action == "getwindowfocus":
+                return b"20\n"
+            self.assertEqual((action, *args), ("key", "--clearmodifiers", "ctrl+v"))
+            events.append("paste")
+
+        with tempfile.TemporaryDirectory() as temp:
+            track = Path(temp).resolve() / "本机 #1.mp3"
+            track.touch()
+            with patch.object(smoke, "child", clipboard), patch.object(smoke, "output", xdo), \
+                    patch.object(subprocess, "check_output", return_value=track.as_uri().encode()):
+                desktop.choose_file(track)
+        self.assertEqual(events, ["打开本机音乐", ("focus", "20"), "paste", "click", ("focus", "10")])
+
     def test_chooser_is_a_distinct_visible_window_of_the_runner(self):
         desktop = object.__new__(smoke.Desktop)
         desktop.runner = SimpleNamespace(pid=214)

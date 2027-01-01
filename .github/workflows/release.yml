@@ -95,7 +95,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config clang libclang-dev libgtk-4-dev libgtk-4-media-gstreamer \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav \
-            gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils xvfb xauth xdotool dbus-daemon \
+            gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils xvfb xauth xdotool xclip dbus-daemon \
             fonts-noto-cjk imagemagick at-spi2-core python3-gi gir1.2-atspi-2.0
       - name: Check publisher checksums against the pinned releases
         run: python -B scripts/verify-release-tools.py before
