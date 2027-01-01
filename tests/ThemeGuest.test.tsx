@@ -1,0 +1,76 @@
+import { expect, open, test, type App } from "nsh/test";
+import { decodeState, encodeState, initialState } from "../src/library";
+import { firstPlay } from "../src/media";
+import { replace } from "../src/queue";
+import { freshMix, readCollection, type Mix } from "../src/themes/mix";
+
+const key = "toneply.themes.v1";
+const state = initialState();
+state.preferences.online = false;
+state.preferences.muted = true;
+state.queue = replace(state.queue, [firstPlay, firstPlay], 1);
+state.position = 15.5;
+const snapshot = encodeState(state);
+
+async function load(current: Mix, platform: "macos" | "windows") {
+  const app = await open("./ThemeGuest.tsx", {
+    platform, width: 1230, height: 798, clock: {}, reducedMotion: true, network: {},
+    storage: {
+      "toneply.v1": snapshot,
+      [key]: JSON.stringify({ format: "toneply.wardrobe.v1", current, saved: [], starting: false }),
+    },
+  });
+  await app.waitFor("id:skin-guest-queue");
+  expect(readCollection(app.storage()[key]).starting).toBe(true);
+  expect(app.texts()).toContain(firstPlay.title + " · 2 · 15.5");
+  expect(app.layout("id:hero")).toBe(null);
+  return app;
+}
+
+async function checkSaved(app: App, mix: Mix) {
+  await app.quitRequest();
+  const wardrobe = readCollection(app.storage()[key]);
+  expect(wardrobe.starting).toBe(false);
+  expect(wardrobe.current).toEqual(mix);
+  const saved = decodeState(app.storage()["toneply.v1"]);
+  expect(saved.queue).toEqual(decodeState(snapshot).queue);
+  expect(saved.position).toBe(state.position);
+  expect(saved.preferences.muted).toBe(true);
+  expect(saved.preferences.volume).toBe(state.preferences.volume);
+  expect(app.audio()).toEqual([]);
+  expect(app.openedUrls()).toEqual([]);
+  expect(app.requests()).toEqual([]);
+}
+
+test("a guest shell mounts the default player bar and opens the host queue via a VM event", async () => {
+  const mix = freshMix("guest");
+  mix.regions.playerBar = "needle";
+  const app = await load(mix, "macos");
+  expect(app.layout("id:footer")?.clipped).toBe(false);
+  expect(app.layout("id:skin-guest-bar")).toBe(null);
+  expect(app.accessibility("id:skin-guest-queue")?.label).toBe("来客队列");
+  await app.press("id:skin-guest-queue");
+  await app.waitFor("id:queue-drawer");
+  await app.press("id:close-queue");
+  expect(app.layout("id:queue-drawer")).toBe(null);
+  await app.clock!.fastForward(2100);
+  expect(readCollection(app.storage()[key]).starting).toBe(false);
+  await checkSaved(app, mix);
+});
+
+for (const fault of ["tree", "timeout", "action"]) {
+  test("a guest " + fault + " failure restores the default shell and preserves the queue", async () => {
+    const app = await load(freshMix("guest"), "windows");
+    await app.waitFor("id:skin-guest-bar");
+    expect(app.layout("id:footer")).toBe(null);
+    await app.press("id:skin-guest-" + fault);
+    await app.waitFor("id:hero");
+    expect(app.layout("id:skin-guest-shell")).toBe(null);
+    expect(app.layout("id:skin-guest-bar")).toBe(null);
+    expect(app.layout("id:footer")?.clipped).toBe(false);
+    expect(readCollection(app.storage()[key]).current).toEqual(freshMix());
+    await app.press("id:queue");
+    await app.waitFor("id:queue-drawer");
+    await checkSaved(app, freshMix());
+  });
+}

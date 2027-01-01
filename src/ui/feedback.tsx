@@ -25,7 +25,7 @@ export function Feedback() {
   const skipFirst = () => !needsSetup() && p.isCloud() && p.queue().entries.length > 1;
   return <>
     <If when={state().message && !app.pluginPrompt()}>
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: app.immersive() ? 38 : 105,
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: app.immersive() && app.themes.customCaption() ? 38 : 126,
         ...center, pointerEvents: "box-none", zIndex: 28 }}>
         <View testID="notice" role="status" accessibilityLiveRegion="polite"
           style={{ ...row, maxWidth: "82%", gap: 12, paddingVertical: state().id ? 9 : 12, paddingHorizontal: 16,

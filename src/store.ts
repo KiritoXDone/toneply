@@ -14,6 +14,7 @@ import { Plugins, readPackage } from "./plugins";
 import type { ExtensionsModule } from "nsh/extensions";
 import { Playback } from "./playback";
 import { activeIndex, toggleShuffle } from "./queue";
+import { ThemeManager } from "./themes/manager";
 
 export const services = context<Toneply | null>(null);
 export function useApp() {
@@ -45,6 +46,7 @@ type PluginPrompt = {
 };
 
 export class Toneply {
+  readonly themes = new ThemeManager(this);
   readonly ready = signal(false);
   readonly main = signal(true);
   readonly minimized = signal(false);
@@ -72,7 +74,7 @@ export class Toneply {
   readonly showing = computed(() => lifecycle() !== "background");
   readonly mainVisible = computed(() => this.main() && !this.minimized() && this.showing());
   readonly suspended = signal(false);
-  readonly browsing = computed(() => this.ready() && this.mainVisible() && !this.immersive());
+  readonly browsing = computed(() => this.ready() && this.mainVisible() && !this.immersive() && !this.themes.page());
   readonly hasControls = signal(true);
   readonly scrolling = signal(false);
   readonly scrubbing = signal(false);
@@ -148,8 +150,8 @@ export class Toneply {
     });
     effect(() => {
       const visible = this.mainVisible() || (this.showing() && (this.mini() || this.desktop()));
-      const stage = this.immersive() && this.mainVisible();
-      const lyrics = stage || (this.desktop() && this.showing());
+      const stage = this.immersive() && this.mainVisible() && !this.themes.page();
+      const lyrics = stage || (this.desktop() && this.showing()) || (visible && this.themes.lyricConsumers() > 0);
       const browse = this.browsing();
       untracked(() => {
         this.player.visibility(visible, lyrics, stage);
@@ -158,7 +160,7 @@ export class Toneply {
     });
     effect(() => {
       const p = this.player;
-      const hide = this.mainVisible() && this.immersive() && this.prefs().autoHide &&
+      const hide = this.mainVisible() && this.immersive() && !this.themes.page() && this.prefs().autoHide &&
         p.playing() && !p.loop() && !this.menuOpen() && !this.scrubbing() && !this.scrolling() && !this.queueOpen();
       untracked(() => this.wake(hide));
     });
@@ -222,6 +224,7 @@ export class Toneply {
       });
     });
     this.startUp = this.start();
+    effect(() => { if (!this.prefs().online) this.themes.offline(); });
   }
 
   // Reclaim embedded sleeves in one batch before the session revokes the
@@ -306,7 +309,7 @@ export class Toneply {
   snapshot(): Snapshot {
     return {
       preferences: this.prefs(), library: this.library(),
-      queue: this.player.queue(), position: this.player.excerpt() ? 0 : this.player.position(), immersive: this.immersive(),
+      queue: this.player.queue(), position: this.player.excerpt() ? 0 : this.player.position(), immersive: this.themes.savedStage(),
     };
   }
 
@@ -325,6 +328,7 @@ export class Toneply {
   }
   dispose() {
     this.disposed = true;
+    this.themes.dispose();
     this.pluginPrompt()?.finish(false);
     this.browse.activate(false);
     this.cancelSpace();
@@ -401,6 +405,8 @@ export class Toneply {
 
   private showSettings(repository?: { path?: string }) {
     if (this.disposed || this.pluginPrompt()) return;
+    if (this.themes.prompt()) return;
+    if (this.themes.panel()) this.themes.close();
     batch(() => {
       if (windows) {
         if (!this.settings()) this.returnToStage = this.immersive();
@@ -413,6 +419,18 @@ export class Toneply {
       this.repository.set(repository);
     });
     reveal(windows ? "main" : "settings");
+  }
+
+  prepareThemeStudio() {
+    this.cancelDrag?.();
+    this.cancelSpace();
+    if (windows) this.leaveSettings(true);
+    else {
+      this.settings.set(false);
+      this.repository.set(undefined);
+    }
+    if (!this.mainVisible()) this.openMain();
+    this.wake(false);
   }
 
   // Windows hosts settings in the main pane. Keep browsing history intact
@@ -430,6 +448,7 @@ export class Toneply {
   back() {
     if (this.pluginPrompt()) return;
     if (this.queueOpen()) this.queueOpen.set(false);
+    else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.immersive()) this.toggleStage(false);
     else if (windows && this.repository()) this.repository.set(undefined);
     else if (windows && this.settings()) this.leaveSettings(true);
@@ -458,6 +477,11 @@ export class Toneply {
         if (!path) return notice("请选择本机文件。");
         if (/\.(?:toneplyrepo|nshpkg)$/i.test(path)) plugin = true;
         paths.push(path);
+      }
+      if (paths.some(path => /\.(?:toneplytheme|toneplymix)$/i.test(path))) {
+        if (paths.length !== 1 || links.length) return notice("请单独打开一个主题包或搭配文件。");
+        this.themes.show();
+        return /\.toneplytheme$/i.test(paths[0]) ? this.themes.importPackage(paths[0]) : this.themes.importMix(paths[0]);
       }
       if (!plugin) return this.importFiles(paths);
       if (paths.length !== 1 || links.length)
@@ -550,6 +574,7 @@ export class Toneply {
     if (route.page === "settings") return this.showSettings();
     batch(() => {
       this.leaveSettings();
+      this.themes.page.set(undefined);
       this.immersive.set(false);
       this.queueOpen.set(false);
       this.browse.go(route);
@@ -560,6 +585,7 @@ export class Toneply {
   focusSearch() {
     if (windows && this.pluginPrompt()) return;
     this.leaveSettings();
+    this.themes.page.set(undefined);
     this.openMain();
     this.queueOpen.set(false);
     this.immersive.set(false);
@@ -573,6 +599,7 @@ export class Toneply {
   toggleStage(show = !this.immersive()) {
     if (windows && this.pluginPrompt()) return;
     this.leaveSettings();
+    this.themes.page.set(undefined);
     if (show && !this.player.track()) return this.notify("先选一首歌吧");
     this.cancelDrag?.();
     this.queueOpen.set(false);
@@ -582,8 +609,11 @@ export class Toneply {
   }
   escape() {
     if (windows && this.pluginPrompt()) this.pluginPrompt()?.finish(false);
+    else if (this.themes.panel()) this.themes.close();
+    else if (this.themes.preview()) this.themes.cancel();
     else if (this.scrubbing()) this.cancelDrag?.();
     else if (this.queueOpen()) this.queueOpen.set(false);
+    else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.scrolling()) this.returnToLine?.();
     else if (this.immersive()) this.toggleStage(false);
     else if (windows && this.settings()) this.back();

@@ -1,35 +1,34 @@
-import { Stage } from "./ui/stage";
 import { PlayerBar } from "./ui/controls";
-import { cleanup, View } from "nsh";
+import { cleanup, computed, signal, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { applicationServices, windowKeys } from "./system";
 import { mainCaptionHeight, windows } from "./desktopPlatform";
 import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
-import { Content } from "./ui/library";
-import { c } from "./ui/kit";
+import { accentPalette, colors, c } from "./ui/kit";
 import { compactPane, measureFrame } from "./ui/frame";
 import { CompactSidebar } from "./ui/windowsNavigation";
 import { PluginConfirmation, WindowsSettings } from "./ui/settings";
 import { Feedback } from "./ui/feedback";
-import { QueueDrawer } from "./ui/queue";
+import { Slot } from "./themes/render";
+import { observeMeters } from "./themes/screen";
+import { ThemeStudio, PreviewRail } from "./ui/themes";
 
-function LibraryWindow() {
-  const app = useApp();
+function TrustedSettings() {
   return <>
     <View style={{ flex: 1, flexDirection: "row" }}>
       <If when={compactPane()} else={<Sidebar />}><CompactSidebar /></If>
       <View testID={windows ? "win-page" : undefined} style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
         <TopBar />
-        <If when={windows && app.settings()} else={<Content />}><WindowsSettings /></If>
+        <WindowsSettings />
       </View>
     </View>
     <PlayerBar />
   </>;
 }
 
-function Main() {
+function Main(props: { themesReady: boolean }) {
   const app = useApp();
   const keyUp = windowKeys(app);
   return (
@@ -39,10 +38,12 @@ function Main() {
       onFileDragEnter={() => app.dragOver.set(true)}
       onFileDragLeave={() => app.dragOver.set(false)}
       onFileDrop={e => void app.openSelection(e.uris, e.links, "drop")}>
-      <If when={app.ready() && !app.suspended()}>
-        <If when={app.immersive()} else={<LibraryWindow />}><Stage /></If>
-        <If when={app.queueOpen()}><QueueDrawer /></If>
+      <If when={app.ready() && props.themesReady && !app.suspended()}>
+        <If when={windows && app.settings()} else={<Slot name="shell" />}><TrustedSettings /></If>
+        <If when={app.queueOpen()}><Slot name="queue" /></If>
         <Feedback />
+        <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
+        <If when={app.themes.panel()}><ThemeStudio /></If>
       </If>
       <If when={windows && app.pluginPrompt()}><PluginConfirmation /></If>
     </View>
@@ -56,6 +57,11 @@ export function Desktop() {
 export function Shell(props: { app: Toneply }) {
   const app = props.app;
   const quit = applicationServices(app);
+  observeMeters(app);
+  const palette = computed(() => accentPalette(app.themes.active().accent));
+  const themesReady = signal(false);
+  void app.themes.start().then(() => themesReady.set(true));
+  const closeMini = () => windows ? void quit() : app.mini.set(false);
   function mainChange({ open }: { open: boolean }) {
     if (open) app.openMain();
     else if (windows && app.main() && !app.mini()) void quit();
@@ -64,15 +70,18 @@ export function Shell(props: { app: Toneply }) {
   cleanup(() => app.dispose());
   return (
     <services.Provider value={app}>
+      <colors.Provider value={palette}>
       <Window id="main" open={app.main()} onOpenChange={mainChange}
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
         title="Toneply" titleBar={{ style: "hidden", height: mainCaptionHeight,
-          controls: windows && app.immersive() ? "app" : "system" }}
+          controls: windows && app.themes.customCaption() ? "app" : "system" }}
         defaultSize={{ width: 1230, height: 798 }} minSize={windows ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
-        <Main />
+        <Main themesReady={themesReady()} />
       </Window>
-      <OtherWindows onCloseMini={() => windows ? void quit() : app.mini.set(false)} />
+      <OtherWindows onCloseMini={closeMini} mini={<Slot name="mini" onClose={closeMini} />}
+        floating={<Slot name="desktopLyrics" />} />
+      </colors.Provider>
     </services.Provider>
   );
 }

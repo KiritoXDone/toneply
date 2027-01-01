@@ -35,7 +35,7 @@ export function applicationServices(app: Toneply) {
   const quit = async () => {
     if (quitting) return;
     quitting = true;
-    await app.flush();
+    await Promise.all([app.flush(), app.themes.flush()]);
     Application.quit();
   };
   cleanup(Application.on("quitRequest", quit));
@@ -87,7 +87,9 @@ export function applicationServices(app: Toneply) {
       { label: "显示主窗口", onSelect: open },
       { label: app.mini() ? (windows ? "返回主窗口" : "关闭迷你播放器") : "切换到迷你播放器",
         onSelect: () => app.mini() ? (windows ? open() : app.mini.set(false)) : app.openMini() },
-      sep, ...lyrics(),
+      sep, ...lyrics(), sep,
+      { label: "主题与搭配…", onSelect: () => app.themes.show() },
+      { label: "恢复默认外观", onSelect: () => app.themes.reset() },
     ];
     if (platform.os === "macos" || windows) {
       Tray.set({ icon: trayIcon, tooltip: title, onClick: windows ? open : undefined, menu: [
@@ -137,7 +139,7 @@ export function applicationServices(app: Toneply) {
 export function windowKeys(app: Toneply, mini = false) {
   const p = app.player, b = app.browse;
   const wrap = (fn: () => void) => () => {
-    if (windows && app.pluginPrompt()) return;
+    if ((windows && app.pluginPrompt()) || app.themes.panel()) return;
     app.wake();
     fn();
   };
@@ -146,18 +148,18 @@ export function windowKeys(app: Toneply, mini = false) {
     w?.setMode(w.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
   };
   const bindings: Record<string, () => void> = {
-    space: () => { if (!windows || !app.pluginPrompt()) app.pressSpace(); },
+    space: () => { if (!app.themes.panel() && (!windows || !app.pluginPrompt())) app.pressSpace(); },
     left: wrap(() => p.seek(p.position() - 5)), right: wrap(() => p.seek(p.position() + 5)),
     "mod+left": wrap(() => p.previous()), "mod+right": wrap(() => p.next()),
     "mod+up": wrap(() => app.volume(app.prefs().volume + 0.05)),
     "mod+down": wrap(() => app.volume(app.prefs().volume - 0.05)),
     d: wrap(() => app.toggleDesktop()), m: wrap(() => app.mute()),
-    escape: () => { app.wake(); if (mini) app.openMain(); else app.escape(); },
+    escape: () => { app.wake(); if (mini && !app.themes.preview()) app.openMain(); else app.escape(); },
   };
   if (!mini) Object.assign(bindings, {
-    "mod+[": wrap(() => { if (windows) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
+    "mod+[": wrap(() => { if (windows || app.themes.page()) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
     "mod+]": wrap(() => { if (!windows || !app.settings()) b.forward(); }),
-    "mod+l": wrap(() => app.toggleStage()), "mod+shift+m": wrap(() => app.openMini()),
+    "mod+l": wrap(() => app.toggleStage(app.themes.page() ? true : !app.immersive())), "mod+shift+m": wrap(() => app.openMini()),
     t: wrap(() => app.change({ translation: !app.prefs().translation })),
     r: wrap(() => { if (app.immersive()) p.toggleLoop(); }),
     j: wrap(() => { if (app.immersive()) p.jumpLine(1); }),
@@ -182,6 +184,28 @@ export function windowKeys(app: Toneply, mini = false) {
       "alt+right": wrap(() => { if (!app.settings() && !app.immersive()) b.forward(); }),
       // F11 and Alt+F4 are owned by NSH on Windows.
     }, { scope: "window", when: "always" }));
+  }
+  cleanup(keymap.bind({
+    "mod+shift+0": () => app.themes.reset(),
+    "mod+shift+t": () => app.themes.show(),
+  }, { scope: "window", when: "always" }));
+  if (!mini) {
+    effect(() => {
+      const mix = app.themes.active();
+      const external: Record<string, () => void> = {};
+      const ids = new Set([mix.base, ...Object.values(mix.regions)]);
+      for (const id of ids) {
+        const manifest = app.themes.installed().find(m => m.id === id);
+        for (const item of manifest?.shortcuts ?? []) {
+          const key = item.key.toLowerCase();
+          if (bindings[key] || external[key]) continue;
+          external[key] = wrap(() => app.themes.shortcuts.get(id)?.values().next().value?.({
+            kind: "shortcut", name: key, x: 0, y: 0, dx: 0, dy: 0,
+          }));
+        }
+      }
+      if (Object.keys(external).length) return keymap.bind(external, {scope:"window", when:"notEditing"});
+    });
   }
   cleanup(keymap.bind(bindings, { scope: "window", when: "notEditing", overFocused: "pointer" }));
   cleanup(() => app.cancelSpace());

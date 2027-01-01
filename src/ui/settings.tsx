@@ -186,6 +186,10 @@ function Options(props: { open: () => void }) {
     <Sources open={props.open} />
     <Label text="外观与播放" />
     <Group>
+      <Option text="主题与搭配" detail="更换整套界面，或单独挑选喜欢的区域。">
+        <Pill id="open-themes" text="挑选主题" icon="layers" height={29} font={12}
+          onPress={() => app.themes.show()} />
+      </Option>
       <Option text="主题">
         <View role="radiogroup" accessibilityLabel="主题"
           style={{ ...row, padding: 2, borderRadius: 8, backgroundColor: c().tint }}>

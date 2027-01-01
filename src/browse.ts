@@ -33,6 +33,7 @@ export class Browse {
   readonly audition = signal("");
   private prior: Page[] = [];
   private after: Page[] = [];
+  private sourceEpoch = 0;
   private request?: AbortController;
   private homeRequest?: AbortController;
   private instant?: AbortController;
@@ -63,6 +64,7 @@ export class Browse {
   // Switching providers must also retire requests and history entries for
   // the old one. An ordinary offline toggle keeps the current search intact.
   switchSource(category = "全部") {
+    this.sourceEpoch++;
     const local = (p: Page) => !["charts", "featured", "collection", "search", "saved"].includes(p.route.page);
     this.prior = this.prior.filter(local);
     this.after = this.after.filter(local);
@@ -77,6 +79,25 @@ export class Browse {
     this.canBack.set(!!this.prior.length);
     this.canForward.set(!!this.after.length);
     this.clearOnline();
+  }
+
+  // A theme preview can temporarily visit the stage, home or library. Keep
+  // both history stacks, but never revive data from a disconnected source.
+  bookmark() {
+    const page = this.view(), prior = this.prior.slice(), after = this.after.slice();
+    const query = this.searchText(), y = page.y, epoch = this.sourceEpoch;
+    return () => {
+      if (epoch !== this.sourceEpoch) return;
+      const changed = this.view() !== page || page.y !== y;
+      this.prior = prior;
+      this.after = after;
+      if (changed) this.visit({ ...page, y });
+      else {
+        this.canBack.set(!!prior.length);
+        this.canForward.set(!!after.length);
+      }
+      this.searchText.set(query);
+    };
   }
 
   go(route: Route) {

@@ -1,4 +1,4 @@
-import { computed, Image, reduceMotion, Text, View } from "nsh";
+import { computed, Image, reduceMotion, Text, View, type JSX } from "nsh";
 import { currentWindow, Menu, Window, type MenuItem } from "nsh/desktop";
 import { mainCaptionHeight, windows } from "../desktopPlatform";
 import { clamp, clock, cloudID, firstPlay, sourceLabel, type Track } from "../media";
@@ -189,12 +189,12 @@ function NextUp() {
   </If>;
 }
 
-export function Stage() {
+export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
   const app = useApp(), p = app.player;
   const available = computed(() => !!p.doc()?.lines.length);
   const full = computed(() => available() && app.layout() === "lyrics");
   const main = windows ? currentWindow() : undefined;
-  const caption = () => windows && main?.state()?.mode !== "fullScreen";
+  const caption = () => windows && app.themes.customCaption() && main?.state()?.mode !== "fullScreen";
   const wake = () => app.wake();
   return (
     <View style={{ flex: 1, overflow: "hidden" }} testID="stage" onMouseMove={wake}
@@ -232,12 +232,12 @@ export function Stage() {
             gap: width() * (narrow() ? 0.055 : 0.078) }}>
             <Now track={track()} noLyrics={!available()} />
             <If when={available()}>
-              <View style={{ flex: 1, minWidth: 0, alignSelf: "stretch", paddingVertical: gap() * 0.45 }}><Lines /></View>
+              <View style={{ flex: 1, minWidth: 0, alignSelf: "stretch", paddingVertical: gap() * 0.45 }}>{props.lyrics ? props.lyrics(false) : <Lines />}</View>
             </If>
           </View>
         }>
           <View style={{ flex: 1, alignItems: "center", paddingTop: 48, paddingBottom: 19 }}>
-            <View style={{ flex: 1, width: "78%", maxWidth: 870 }}><Lines full /></View>
+            <View style={{ flex: 1, width: "78%", maxWidth: 870 }}>{props.lyrics ? props.lyrics(true) : <Lines full />}</View>
             <View style={{ width: panelWidth() }}><PlaybackGroup /></View>
           </View>
         </If>

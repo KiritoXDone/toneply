@@ -1,5 +1,5 @@
 import { Tooltip } from "nsh/base";
-import { Canvas, colorScheme, computed, effect, Image, Path2D, reduceMotion, Text, View, type ViewStyle } from "nsh";
+import { Canvas, colorScheme, computed, context, effect, Image, Path2D, reduceMotion, Text, View, type ViewStyle } from "nsh";
 import demoCover from "../../assets/FirstPlay/tide.png";
 import { clamp, firstPlay, type Track } from "../media";
 import { useApp } from "../store";
@@ -21,7 +21,22 @@ const dark = {
   tint: "#30322F", bubble: "#F0F1EE", bubbleText: "#191A19",
 };
 export const isDark = () => colorScheme() === "dark";
-export const c = () => isDark() ? dark : light;
+const defaults = { light, dark };
+export const colors = context<() => typeof defaults>(() => defaults);
+export function accentPalette(value: string) {
+  if (!/^#[0-9a-f]{6}$/i.test(value)) return defaults;
+  const channels = [1,3,5].map(i => parseInt(value.slice(i,i+2),16));
+  const mix = (target: number, ratio: number) => "#" + channels.map(n =>
+    Math.round(n*(1-ratio) + target*ratio).toString(16).padStart(2,"0")).join("");
+  const luma = (channels[0]*0.2126 + channels[1]*0.7152 + channels[2]*0.0722) / 255;
+  const hot = luma > 0.46 ? mix(0, 1 - 0.46/luma) : value;
+  const accent = luma < 0.63 ? mix(255,(0.63-luma)/(1-luma)) : value;
+  return {
+    light: { ...light, hot, accent:hot, glow:mix(255,0.88) },
+    dark: { ...dark, hot, accent, glow:mix(24,0.76) },
+  };
+}
+export const c = () => isDark() ? colors()().dark : colors()().light;
 export const uiFont = windows
   ? { fontFamily: "Segoe UI Variable Text, Segoe UI Variable, Segoe UI, Microsoft YaHei UI, system-ui" }
   : {};
