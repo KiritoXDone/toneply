@@ -5,7 +5,6 @@
 param([string] $Script = (Join-Path $PSScriptRoot '..\scripts\windows\archive-win.ps1'))
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if (!$IsWindows) { throw 'Run in PowerShell 7.2+ on Windows.' }
 $base = Join-Path $PSScriptRoot ('archive-proof-' + [Guid]::NewGuid().ToString('N'))
 $target = Join-Path $base 'scripts\windows\archive-win.ps1'
 $dist = Join-Path $base 'dist'
@@ -52,6 +51,9 @@ function New-TestPe([string] $Case) {
     if ($Case -eq 'ascii') { [Text.Encoding]::ASCII.GetBytes('WebView2Loader.dll').CopyTo($pe, 0x400) }
     if ($Case -eq 'wide') { [Text.Encoding]::Unicode.GetBytes('CreateCoreWebView2EnvironmentWithOptions').CopyTo($pe, 0x400) }
     if ($Case -eq 'controller') { [Text.Encoding]::ASCII.GetBytes('cannot create a WebView2 controller').CopyTo($pe, 0x400) }
+    if ($Case -eq 'profile') { [Text.Encoding]::ASCII.GetBytes('D:\Users\builder\src\lib.rs').CopyTo($pe, 0x400) }
+    if ($Case -eq 'wide-profile') { [Text.Encoding]::Unicode.GetBytes('c:/users/builder name/src/main.rs').CopyTo($pe, 0x400) }
+    if ($Case -eq 'remapped') { [Text.Encoding]::ASCII.GetBytes('/cargo/registry/src/core/lib.rs').CopyTo($pe, 0x400) }
     [IO.File]::WriteAllBytes($exe, $pe)
 }
 
@@ -134,7 +136,7 @@ try {
     Write-JsonFile (Join-Path $app 'nsh/app.json') $manifest
     Write-JsonFile $updater $metadata
     Write-JsonFile $rules $caps
-    foreach ($choice in 'clean','no-delay') {
+    foreach ($choice in 'clean','no-delay','remapped') {
         New-TestPe $choice
         Test-ArchiveCase $choice
     }
@@ -145,6 +147,10 @@ try {
     foreach ($choice in 'ascii','wide','controller') {
         New-TestPe $choice
         Test-ArchiveCase $choice 'WebView2 loader reference'
+    }
+    foreach ($choice in 'profile','wide-profile') {
+        New-TestPe $choice
+        Test-ArchiveCase $choice 'Local build path in Windows executable'
     }
     New-TestPe 'invalid-rva'
     Test-ArchiveCase 'invalid-rva' 'Unmapped PE'

@@ -1,12 +1,11 @@
 #requires -Version 7.2
-# Run after nsh package --target windows --out dist. Keep NSH's own outputs
-# intact and publish a separate, versioned, portable x64 folder with its hash.
+# Validate an existing x64 build without running it. Keep NSH's own outputs
+# intact and publish a separate, versioned, portable folder with its hash.
 [CmdletBinding()]
 param([string] $OutDir = (Join-Path $PSScriptRoot '..\..\dist'))
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if (-not $IsWindows) { throw 'Run on the Windows build machine.' }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $dest = (Get-Item -LiteralPath $OutDir).FullName
 $app = Join-Path $dest 'Toneply'
@@ -225,9 +224,14 @@ function Assert-NativePlayerImage([string] $Path) {
         if (!$terminated) { throw 'Unterminated PE import table.' }
     }
 
+    # Panic locations can retain the builder's profile even in a stripped
+    # release. Check narrow strings and UTF-16 before publishing the ZIP.
+    $bytes = [Text.Encoding]::Latin1.GetString($pe)
+    if ($bytes.Replace([string][char]0, '') -match '[a-z]:[\\/](?:Users|Documents and Settings)[\\/]') {
+        throw 'Local build path in Windows executable. Remap Rust source paths before packaging.'
+    }
     # NSH 0.12 native/web.rs uses LoadLibraryW on GNU and a static loader on
     # MSVC. The last two diagnostics occur only in its enabled controller.
-    $bytes = [Text.Encoding]::Latin1.GetString($pe)
     foreach ($symbol in 'WebView2Loader.dll', 'WebView2LoaderStatic', 'CreateCoreWebView2Environment',
         'GetAvailableCoreWebView2BrowserVersionString', 'the WebView2 runtime cannot host it in a visual',
         'cannot create a WebView2 controller') {
