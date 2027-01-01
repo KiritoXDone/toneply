@@ -4,20 +4,23 @@
 
 ## 先验证，再发布
 
-打开 **Desktop release → Run workflow**，选择要验证的分支，保持 `create_release` 未勾选。`main` 和已推送的功能分支都可以验证。这会构建三个平台、验证产物并上传到 Actions。手动验证也可以在仓库根目录执行下列命令，将 `main` 换成所需分支。
+打开 **Desktop release → Run workflow**，选择包含这份工作流的分支，保持 `create_release` 未勾选。`platform` 默认为 `all`，构建三个平台。只复验 Linux 时选择 `linux`，不分配 Mac 和 Windows 运行器。也可在仓库根目录按需选择一条命令。
 
 ```sh
-gh workflow run release.yml --ref main -f create_release=false
+gh workflow run release.yml --ref feat/source-capabilities -f create_release=false
+gh workflow run release.yml --ref feat/source-capabilities -f platform=linux -f create_release=false
 ```
+
+Linux 单端预览只接受手动分支验证。下载 `Toneply-<版本>-linux-x64` 产物，解压后有一个带声明的 `.tar.gz`、对应的 `.sha256` 和一行 `SHA256SUMS`。汇总工具使用 `--linux-preview` 逐项核对，要求来源提交准确，拒绝其他平台、缺失声明和标签构建。正式标签保留 `--complete`，要求同一版本的三端四包。
 
 | 触发方式 | 结果 |
 | --- | --- |
-| 手动运行，未勾选 `create_release`（默认） | 仅验证，分支和匹配版本的标签都可用 |
+| 手动运行，选择 `all`，未勾选 `create_release`（默认） | 仅验证，分支和匹配版本的标签都可用 |
 | 手动运行，勾选 `create_release` | 仅接受已推送且版本匹配的标签，创建草稿，等待维护者确认 |
 | 推送新的 `v*` 标签 | 校验版本后构建，默认创建草稿。只有仓库变量 `TONEPLY_AUTO_PUBLISH` 为 `true` 时才直接发布 |
 
 1. 核对 [nsh.json](../nsh.json) 的版本和构建号、README 下载地址、[第三方声明](THIRD_PARTY_NOTICES.txt)和[源码说明模板](SOURCE.txt)。当前清单为 `0.1.0`、build `2`。依赖更新后重新核对三个目标的组件和许可。
-2. 在预定提交上运行验证。下载 `Toneply-<版本>` 并解开外层 ZIP，依照下文核验九个文件。汇总产物保留 14 天。`intermediate-*` 是打包中间结果，`linux-evidence` 是 Linux 短测记录，两者均保留 7 天，单独供排查问题使用。
+2. 在预定提交上选 `all` 验证。下载 `Toneply-<版本>` 并解开外层 ZIP，依照下文核验九个文件。汇总产物保留 14 天。`intermediate-*` 是打包中间结果，`linux-evidence` 是 Linux 短测记录，两者均保留 7 天，单独供排查问题使用。
 3. 核对源码链接。**分支预览包用触发本次运行的完整提交 SHA**。即使复用版本号，也能从四个包里的 `SOURCE.txt` 下载本次构建的源码、浏览源码树和打开同一提交的构建说明。标签构建使用与版本匹配的 `v<版本>`。
 4. 正式发布时确认主分支已包含待发布提交，再创建并单独推送对应的新版本标签。版本号必须与清单完全匹配。已有的 `v0.1.0` 标签和发行附件保持原样。下文文件名以当前清单为例，具体附件以各次构建为准。
 5. 复核草稿中的九个附件、源码地址和变更说明。在各目标系统上实际启动应用，另在干净的 Windows 用户环境验证安装、升级与卸载。确认后发布草稿。公开后用未登录的浏览器复查下载和对应源码。

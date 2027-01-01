@@ -367,6 +367,29 @@ class ReleaseAssets(unittest.TestCase):
                     self.assertEqual(members[key].mode, 0o755 if key == "Toneply" else 0o644)
         self.assertEqual(snapshot(second), snapshot(self.output))
 
+    def test_linux_only_preview_binds_notices_and_rejects_other_packages(self):
+        commit = "abcd" * 10
+        raw = self.assets.parent / "linux-only"
+        raw.mkdir()
+        write_linux(raw / LINUX)
+        args = ("package", raw, self.output, "--tag", "v0.1.0", "--linux-preview")
+        self.invoke(*args, valid=False, error=b"source commit")
+        with patch.dict(os.environ, GITHUB_REF_TYPE="tag", GITHUB_SHA=commit):
+            self.invoke(*args, valid=False, error=b"source commit")
+        with patch.dict(os.environ, GITHUB_REF_TYPE="branch", GITHUB_SHA=commit):
+            self.invoke(*args, "--complete", valid=False)
+            self.invoke("collect", raw, "--linux-preview", valid=False, error=b"Missing release notices")
+            self.invoke("collect", self.assets, "--linux-preview", valid=False)
+            self.invoke(*args)
+            self.assertEqual(set(snapshot(self.output)), {LINUX, LINUX + ".sha256", "SHA256SUMS"})
+            self.assertEqual((self.output / "SHA256SUMS").read_bytes(), (self.output / (LINUX + ".sha256")).read_bytes())
+            with tarfile.open(self.output / LINUX) as archive:
+                self.assertIn(commit.encode(), archive.extractfile("Toneply/SOURCE.txt").read())
+            self.invoke("collect", self.output, "--linux-preview")
+            self.invoke("collect", self.output, "--complete", valid=False)
+            os.environ["GITHUB_SHA"] = "ef01" * 10
+            self.invoke("collect", self.output, "--linux-preview", valid=False, error=b"incorrect Linux release notices")
+
     def test_preview_uses_the_exact_source_commit_for_every_platform(self):
         commit = "0123456789abcdef" * 2 + "01234567"
         source = f"Toneply 0.1.0\narchive/{commit}.zip\ntree/{commit}\n".encode()

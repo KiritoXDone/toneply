@@ -408,13 +408,18 @@ def installer(directory, release, compiler):
         check_checksum(target)
 
 
-def verify(directory, release, *, raw=False, complete=False):
+def verify(directory, release, *, raw=False, complete=False, linux_preview=False):
     check_directory(directory)
     names = {entry.name for entry in directory.iterdir()}
-    suffixes = ["macos-arm64.zip", WINDOWS]
-    for suffix in (LINUX, SETUP):
-        if complete or f"Toneply-{release}-{suffix}" in names:
-            suffixes.append(suffix)
+    if linux_preview:
+        if complete or source_ref(release)[0] == "v" + release:
+            raise ValueError("A Linux preview requires a branch or explicit source commit")
+        suffixes = [LINUX]
+    else:
+        suffixes = ["macos-arm64.zip", WINDOWS]
+        for suffix in (LINUX, SETUP):
+            if complete or f"Toneply-{release}-{suffix}" in names:
+                suffixes.append(suffix)
     archives = {f"Toneply-{release}-{suffix}": suffix for suffix in suffixes}
     expected = set(archives) | {name + ".sha256" for name in archives}
     if names - {SUMS} != expected or (raw and SUMS in names):
@@ -440,9 +445,9 @@ def verify(directory, release, *, raw=False, complete=False):
     return checksums, True in documented
 
 
-def collect(directory, release, *, require_notices=False, complete=False):
-    checksums, documented = verify(directory, release, complete=complete)
-    if require_notices and not documented:
+def collect(directory, release, *, require_notices=False, complete=False, linux_preview=False):
+    checksums, documented = verify(directory, release, complete=complete, linux_preview=linux_preview)
+    if (require_notices or linux_preview) and not documented:
         raise ValueError("Missing release notices")
     result = b"".join(checksums.values())
     output = directory / SUMS
@@ -455,11 +460,11 @@ def collect(directory, release, *, require_notices=False, complete=False):
             stream.write(result)
 
 
-def package(raw, destination, release, *, complete=False):
+def package(raw, destination, release, *, complete=False, linux_preview=False):
     check_directory(destination.parent)
     if os.path.lexists(destination) or raw.resolve() in destination.resolve().parents:
         raise ValueError("Use a new release directory outside the raw input")
-    original, _ = verify(raw, release, raw=True, complete=complete)
+    original, _ = verify(raw, release, raw=True, complete=complete, linux_preview=linux_preview)
     texts = documents(release)
     with tempfile.TemporaryDirectory(prefix=".package-", dir=destination.parent) as tmp:
         staged = Path(tmp) / "assets"
@@ -482,7 +487,7 @@ def package(raw, destination, release, *, complete=False):
                         # Stored text stays byte-identical across zlib versions.
                         archive.writestr(entry, data, compress_type=zipfile.ZIP_STORED)
             sidecar(path).write_bytes(checksum_line(path))
-        collect(staged, release, require_notices=True, complete=complete)
+        collect(staged, release, require_notices=True, complete=complete, linux_preview=linux_preview)
         if os.path.lexists(destination):
             raise ValueError("Release directory already exists")
         staged.rename(destination)
@@ -495,7 +500,9 @@ def main():
         command = commands.add_parser(name, allow_abbrev=False)
         command.add_argument("--tag", action="append", required=name == "package")
         if name in ("package", "collect"):
-            command.add_argument("--complete", action="store_true", help="require all four desktop packages")
+            mode = command.add_mutually_exclusive_group()
+            mode.add_argument("--complete", action="store_true", help="require all four desktop packages")
+            mode.add_argument("--linux-preview", action="store_true", help="verify just the Linux branch preview")
         if name == "installer":
             command.add_argument("directory", type=Path)
             command.add_argument("--iscc", type=Path, required=True)
@@ -510,11 +517,12 @@ def main():
         if args.command == "version":
             print(release)
         elif args.command == "package":
-            package(args.raw, args.destination, release, complete=args.complete)
+            package(args.raw, args.destination, release, complete=args.complete, linux_preview=args.linux_preview)
         elif args.command == "installer":
             installer(args.directory.absolute(), release, args.iscc.absolute())
         else:
-            collect(args.directory, release, complete=args.complete, require_notices=args.complete)
+            collect(args.directory, release, complete=args.complete, require_notices=args.complete,
+                    linux_preview=args.linux_preview)
     except (OSError, ValueError, RuntimeError, EOFError, tarfile.TarError, zipfile.BadZipFile, zlib.error,
             struct.error, lzma.LZMAError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"release-assets: {error}\n")

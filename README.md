@@ -26,7 +26,7 @@
 
 ### 分支预览
 
-打开 [GitHub Actions 的 Desktop release](https://github.com/KiritoXDone/toneply/actions/workflows/release.yml)，选取 `feat/source-capabilities` 分支上成功完成的运行，核对提交号，下载汇总产物 `Toneply-0.1.0`。先解压 Actions 的外层 ZIP，按其中的 `SHA256SUMS` 核对所需文件。分支验证只生成限时产物，不改动已有标签或正式附件。
+打开 [GitHub Actions 的 Desktop release](https://github.com/KiritoXDone/toneply/actions/workflows/release.yml)，选取 `feat/source-capabilities` 分支上成功完成的运行，核对提交号。三端构建的汇总产物为 `Toneply-0.1.0`，[仅验证 Linux](docs/LINUX.md#单独构建-linux-预览) 时为 `Toneply-0.1.0-linux-x64`。先解压 Actions 的外层 ZIP，按其中的 `SHA256SUMS` 核对所需文件。分支验证只生成限时产物，不改动已有标签或正式附件。
 
 | 预览文件 | 运行方式 |
 | --- | --- |
@@ -85,7 +85,7 @@ Linux 需要 GTK 4.14+ 和可用的 GStreamer 解码插件。预览包的 Mac �
 
 ## 本机构建
 
-[分支工作流](.github/workflows/release.yml)在三个平台分别用 `native-shell/setup-nsh` 安装 NSH 0.12.0，Windows 另启用 NSH Setup 0.1.2。手动运行时选择 `feat/source-capabilities`，保持 `create_release` 关闭。
+[分支工作流](.github/workflows/release.yml)在三个平台分别用 `native-shell/setup-nsh` 安装 NSH 0.12.0，Windows 另启用 NSH Setup 0.1.2。手动运行时选择 `feat/source-capabilities`，保持 `create_release` 关闭。`platform` 默认构建三端，选 `linux` 则只构建 Linux。应用和性能回归留在[本机运行](docs/RELEASING.md)，工作流检查实际交付包。
 
 本机准备 [NSH 0.12.0](https://github.com/longbridge/nsh/releases/tag/v0.12.0)、Rust、Cargo 和 Python 3。工作流使用 Rust 1.101.0 和 Python 3.12。首次构建需要联网获取依赖。界面与播放状态使用 TypeScript 和 TSX，[Rust 扩展](ext/toneply-native/)负责文件与标签读取、缓存预算、主题和音源隔离、本机音频分析及 Mac 程序坞图标。运行应用无需 Node.js，构建独立音源示例、重新打包内置主题和部分测试需要 Node.js。
 

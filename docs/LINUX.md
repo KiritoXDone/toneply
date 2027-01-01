@@ -19,6 +19,16 @@ tar -xzf Toneply-0.1.0-linux-x64.tar.gz -C toneply-linux &&
 
 首页点「立即播放」可离线试听项目原创的[《潮汐来信》](../assets/FirstPlay/README.md)。短按空格暂停或恢复，按 `Esc` 收起播放页。点「打开本机音乐」可选择自己的音频，也可把音频和同名封面、歌词一起拖入主窗口。
 
+## 单独构建 Linux 预览
+
+在 [Desktop release](../.github/workflows/release.yml) 手动选择预览分支与 `platform=linux`，保持 `create_release` 关闭。也可以用下列命令。标签构建仍要求全部平台。
+
+```sh
+gh workflow run release.yml --ref feat/source-capabilities -f platform=linux -f create_release=false
+```
+
+下载 `Toneply-0.1.0-linux-x64`，核对其中的 `SHA256SUMS`。窗口截图与音频状态见同次运行的 `linux-evidence`。单端预览不会创建发行草稿。
+
 ## 原生构建
 
 [发布工作流](../.github/workflows/release.yml)通过 `native-shell/setup-nsh` 准备 NSH 0.12.0，Rust 使用 `1.101.0-x86_64-unknown-linux-gnu`。本地复现时在仓库根目录运行，使用普通用户和一个干净的检出目录。默认从 `PATH` 查找 `nsh`，打包脚本也接受指向可执行文件的 `NSH`。可设置 `CARGO_TARGET_DIR` 指向独立构建目录。
