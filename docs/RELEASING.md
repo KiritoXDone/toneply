@@ -4,7 +4,7 @@
 
 ## 先验证，再发布
 
-打开 **Desktop release → Run workflow**，选择要验证的分支，保持 `create_release` 未勾选。`main` 和已推送的功能分支都可以验证。这会构建三个平台、运行测试并上传 Actions 产物。手动验证也可以在仓库根目录执行下列命令，将 `main` 换成所需分支。
+打开 **Desktop release → Run workflow**，选择要验证的分支，保持 `create_release` 未勾选。`main` 和已推送的功能分支都可以验证。这会构建三个平台、验证产物并上传到 Actions。手动验证也可以在仓库根目录执行下列命令，将 `main` 换成所需分支。
 
 ```sh
 gh workflow run release.yml --ref main -f create_release=false
@@ -38,11 +38,22 @@ gh workflow run release.yml --ref main -f create_release=false
 
 各平台先用 `python -B scripts/desktop/lock.py` 为 NSH 生成的两个工作区补齐缺失的 Cargo.lock。若已有文件与[随源码提供的快照](../scripts/desktop/Cargo.lock)不同，请在新检出的源码中构建。打包后用 `python -B scripts/desktop/lock.py --check` 复查。这个快照覆盖桌面宿主，原生扩展独立测试使用[扩展自己的锁文件](../ext/toneply-native/Cargo.lock)。
 
-三端均执行 `nsh check`、`nsh test --release` 和 `cargo test --locked --manifest-path ext/toneply-native/Cargo.toml`。正式打包使用独立的 Cargo 输出目录，以免复用带有编译机路径的测试二进制。
+手动构建和标签发版都运行 `nsh check`，然后直接编译和验证交付物。正式打包使用独立的 Cargo 输出目录，避免复用开发或测试二进制。
 
-- **macOS** 运行归档、启动测量和性能统计工具测试，使用 `make archive` 构建、保留 ad hoc 签名并回验解压副本。发行声明放在 `Toneply.app` 外。
-- **Windows** 核对 GNU x64 和 MinGW，设置 `NSH_FAST_LINKER=0`，运行打包与归档回归测试，再分别构建便携包和安装版，详见下节。
-- **Linux** 安装 GTK 4、GStreamer、Xvfb、PulseAudio 等依赖。运行 `python3 -B tests/ArchiveLinux.py`、`bash scripts/linux/package-linux.sh`、`bash scripts/linux/smoke-linux.sh`。短测自建隔离的显示、D-Bus 和音频环境，`.nsh/linux-evidence/` 单独上传。依赖清单、启动和复验方法见 [Linux 指南](LINUX.md)。
+- **macOS** 用 `make archive` 生成 ZIP，核对 arm64 可执行文件、资源与 ad hoc 签名，再解压复核。发行声明放在 `Toneply.app` 外。
+- **Windows** 核对 GNU x64 和 MinGW，设置 `NSH_FAST_LINKER=0`，构建便携包和安装程序，并检查安装程序内的文件与便携包是否一致。
+- **Linux** 运行 `bash scripts/linux/package-linux.sh`、`bash scripts/linux/smoke-linux.sh`。在隔离环境解压启动，检查窗口、内置试听的实际输出和暂停恢复。依赖和可选的文件选择器检查见 [Linux 指南](LINUX.md)。
+
+业务回归、性能测试和打包工具的模拟测试留在本机。需要时可在项目根目录执行以下命令。
+
+```sh
+nsh test --release
+cargo test --locked --manifest-path ext/toneply-native/Cargo.toml
+python3 -B tests/ReleaseTools.py
+python3 -B tests/ReleaseAssets.py
+```
+
+平台专项测试按需运行。Mac 用 `python3 -B tests/ArchiveMac.py`、`make test-bench` 和 `xcrun swiftc -warnings-as-errors -typecheck tests/LaunchMac.swift`。Windows 用 PowerShell 运行 `tests/WindowsPackage.ps1` 和 `tests/WindowsArchive.ps1`。Linux 归档和短测逻辑的离线回归使用 `python3 -B tests/ArchiveLinux.py`。
 
 当前[组件索引](THIRD_PARTY_NOTICES.txt)合并后共 376 项，Mac、Windows、Linux 分别涉及 310、318、342 项。安装器的独立许可文件另附。三个应用均不内置外部音源和签名密钥。独立音源仓库使用 `sources/` 渠道，主题仓库仍使用 `v1/`。归档检查会核对两类路径、权限、扩展信任根与构建号。窗口焦点、真实输出设备、系统缩放和媒体键仍需[实机验证](PLATFORMS.md)。
 

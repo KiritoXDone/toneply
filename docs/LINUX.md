@@ -36,9 +36,6 @@ at-spi2-core python3-gi gir1.2-atspi-2.0
 ```sh
 python3 -B scripts/desktop/lock.py
 nsh check
-nsh test --release
-cargo test --locked --manifest-path ext/toneply-native/Cargo.toml
-python3 -B tests/ArchiveLinux.py
 bash scripts/linux/package-linux.sh
 bash scripts/linux/smoke-linux.sh
 python3 -B scripts/desktop/lock.py --check
@@ -65,4 +62,4 @@ python3 -B scripts/desktop/lock.py --check
 
 在本机另外安装 `xclip`，执行 `bash scripts/linux/smoke-linux.sh --picker`。也可在选项后面附上归档路径。脚本在默认检查之后返回首页，在独立 Xvfb 中粘贴一份本地副本的 URI，确认 GTK 允许「加入播放」后再提交。副本去掉了 ID3v2 标签，保留原始 MP3 帧。只有检测到新的曲名、非静音输出和暂停状态后，才将 `picker` 记为 `passed`。这项检查另外保存 `local.png`，出错会使本次命令失败。
 
-[离线回归测试](../tests/ArchiveLinux.py)可在不启动图形和音频服务的环境中执行。它用临时应用目录和模拟的 ELF 工具输出验证归档规则，真实窗口与音频结果以 Ubuntu 上的短测为准。
+工作流仅验证实际产物。需要在本机单独回归时，可运行 `nsh test --release`、`cargo test --locked --manifest-path ext/toneply-native/Cargo.toml`。执行 `python3 -B tests/ArchiveLinux.py` 可在不启动图形和音频服务的环境中进行[离线回归测试](../tests/ArchiveLinux.py)。它用临时应用目录和模拟的 ELF 工具输出验证归档规则，真实窗口与音频结果以 Ubuntu 上的短测为准。
