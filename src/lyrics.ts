@@ -11,8 +11,8 @@ export class LyricDocument {
   readonly lines: LyricLine[];
 
   /** Timed LRC, enhanced LRC or YRC. Each document has its own offset. */
-  constructor(lrc: string, translation?: string) {
-    this.lines = parse(lrc);
+  constructor(lrc: string | Pick<LyricDocument, "lines">, translation?: string) {
+    this.lines = typeof lrc === "string" ? parse(lrc) : copyLines(lrc);
     if (this.lines.length && translation) attachTranslations(this.lines, parse(translation));
   }
 
@@ -36,6 +36,64 @@ export class LyricDocument {
     }
     return this.lines[next]?.start;
   }
+}
+
+function validText(text: unknown): text is string {
+  return typeof text === "string" && !!text.length && text.length <= MAX_TEXT &&
+    !/[\x00-\x08\x0A-\x1F\x7F\u2028\u2029\uFFFD\uD800-\uDFFF]/u.test(text);
+}
+
+// A plugin's object belongs to another module graph. Keep only bounded cue
+// data and use the host's own clock lookups, never callbacks from that graph.
+function copyLines(doc: Pick<LyricDocument, "lines">): LyricLine[] {
+  try {
+    const rows = doc.lines;
+    if (!Array.isArray(rows) || rows.length > MAX_LINES) return [];
+    const lines: LyricLine[] = [];
+    let wordsLeft = 32_768;
+    let bytes = 0;
+    const encoder = new TextEncoder();
+    for (let i = 0, count = rows.length; i < count; i++) {
+      const { start, end, text, translation, words } = rows[i];
+      const previous = lines[i - 1];
+      if (!validText(text) || !text.trim() || !Number.isFinite(start) || start < 0 || start > 86400 ||
+          (end !== undefined && (!Number.isFinite(end) || end <= start || end > 86400)) ||
+          (previous && (previous.start >= start || (previous.end ?? start) > start))) return [];
+      if (previous && previous.end === undefined) {
+        previous.end = start;
+        const last = previous.words.at(-1);
+        if (last && (last.start >= start || (last.end ?? 0) > start)) previous.words = [];
+      }
+      const line: LyricLine = { start, text, words: [] };
+      if (end !== undefined) line.end = end;
+      if (validText(translation)) line.translation = translation;
+      bytes += encoder.encode(text + (line.translation ?? "")).length;
+      if (bytes > MAX_BYTES) return [];
+      // Invalid word cues degrade to a valid whole line.
+      if (Array.isArray(words) && words.length <= text.length && words.length <= wordsLeft) {
+        wordsLeft -= words.length;
+        line.words = copyWords(words, line);
+      }
+      lines.push(line);
+    }
+    return lines;
+  } catch { return []; } // A revoked plugin can also throw from a getter.
+}
+
+function copyWords(words: LyricWord[], line: LyricLine): LyricWord[] {
+  const result: LyricWord[] = [];
+  let cursor = 0;
+  for (let i = 0, count = words.length; i < count; i++) {
+    const { start, end, text } = words[i] ?? {};
+    const previous = result[i - 1];
+    if (!validText(text) || !line.text.startsWith(text, cursor) ||
+        !Number.isFinite(start) || start < line.start || start >= (line.end ?? 86400) ||
+        (previous && (previous.start >= start || (previous.end ?? start) > start)) ||
+        (end !== undefined && (!Number.isFinite(end) || end <= start || end > (line.end ?? 86400)))) return [];
+    result.push(end === undefined ? { start, text } : { start, end, text });
+    cursor += text.length;
+  }
+  return cursor === line.text.length ? result : [];
 }
 
 function upperBound(items: LyricWord[], time: number): number {

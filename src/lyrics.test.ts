@@ -166,3 +166,35 @@ test("lyrics never expose unparsed markers after exhausting the timestamp budget
   ].join("\n"));
   expect(doc.lines.map(line => line.text)).toEqual(["A", "B"]);
 });
+
+test("foreign lyrics preserve valid word timing and translation without retaining callbacks or extra fields", () => {
+  const word = { start: 1, end: 1.4, text: "甲", hidden: "discard" };
+  const row = { start: 1, text: "甲乙", translation: "示例", hidden: "discard",
+    words: [word, { start: 1.6, end: 2, text: "乙" }] };
+  const foreign = {
+    lines: [row, { start: 3, text: "丙", words: [] }],
+    index() { throw Error("foreign callback"); },
+    nextBoundary() { throw Error("foreign callback"); },
+  };
+  const doc = new LyricDocument(foreign);
+  word.start = 20;
+  row.translation = "changed";
+  expect(doc.lines[0]).toEqual({
+    start: 1, end: 3, text: "甲乙", translation: "示例",
+    words: [{ start: 1, end: 1.4, text: "甲" }, { start: 1.6, end: 2, text: "乙" }],
+  });
+  expect([doc.index(1), doc.nextBoundary(1.5)]).toEqual([0, 1.6]);
+});
+
+test("invalid plugin cues fall back to line timing while invalid documents are rejected", () => {
+  const row = { start: 1, text: "甲", translation: "bad\nline", words: [{ start: 2.1, text: "甲" }] };
+  const next = { start: 2, text: "乙", words: [{ start: 2, text: "丙" }] };
+  expect(new LyricDocument({ lines: [row, next] }).lines).toEqual([
+    { start: 1, end: 2, text: "甲", words: [] }, { start: 2, text: "乙", words: [] },
+  ]);
+  for (const lines of [
+    [next, row], [row, row], [{ ...row, start: NaN }], [{ ...row, end: Infinity }],
+    [{ ...row, text: "a".repeat(451) }], [{ ...row, end: 3 }, next], Array(2001).fill(row),
+  ]) expect(new LyricDocument({ lines }).lines).toEqual([]);
+  expect(new LyricDocument({ get lines(): never { throw Error("unloaded"); } }).lines).toEqual([]);
+});
