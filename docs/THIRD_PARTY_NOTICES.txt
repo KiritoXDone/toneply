@@ -1,19 +1,20 @@
 Toneply 0.1.0
 Third-party notices
 
-本清单按 NSH 0.12.0 生成的两个桌面入口、目标平台和打包时启用的功能整理。
-M 表示 Apple Silicon Mac，W 表示 Windows x64。方括号中的编号对应后面的原始许可和声明。
+本清单按 NSH 0.12.0 生成的三个桌面入口、目标平台和打包时启用的功能整理。
+M 表示 Apple Silicon Mac，W 表示 Windows x64，L 表示 Linux x64。方括号中的编号对应后面的原始许可和声明。
 本清单涵盖 Cargo 的普通依赖，排除了过程宏、测试、构建工具和另行安装的插件。
 依赖图中可能包含链接器最终移除的代码。以下声明仅适用于各自的第三方组件。
 
-These notices cover the normal dependency trees of the two NSH 0.12.0 runners,
+These notices cover the normal dependency trees of the three NSH 0.12.0 runners,
 excluding procedural macros, development tools and separately installed plugins.
 The linker may discard unused code. The terms below apply to the respective
 third-party components. Multiple documents may include alternative terms.
 
 M    macOS, aarch64-apple-darwin
  W   Windows, x86_64-pc-windows-gnu
-MW   Both targets
+  L  Linux, x86_64-unknown-linux-gnu
+MWL  All three targets
 
 Each row names a crate, its exact version, the license expression declared by
 its author and references to the notices below. Crate source archives are
@@ -23,345 +24,382 @@ listed once. The NSH license is from the 0.12.0 distribution.
 Component index
 ===============
 
-MW   adler2 2.0.1                                    0BSD OR MIT OR Apache-2.0   [N001, N002, N003]
-MW   aead 0.6.1                                      MIT OR Apache-2.0   [N004, N005]
-MW   aes 0.9.4                                       MIT OR Apache-2.0   [N004, N006]
-MW   aes-gcm 0.11.1                                  Apache-2.0 OR MIT   [N004, N007]
-MW   aes-kw 0.3.1                                    MIT OR Apache-2.0   [N004, N008]
-MW   aho-corasick 1.1.5                              Unlicense OR MIT   [N009, N010]
-MW   alloc-no-stdlib 3.0.0                           BSD-3-Clause   [N011]
-MW   allocator-api2 0.2.22                           MIT OR Apache-2.0   [N012, N003]
-MW   ambient-authority 0.0.2                         Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N013, N014, N015, N003]
-MW   arc-swap 1.9.5                                  MIT OR Apache-2.0   [N014, N016]
-MW   arrayref 0.3.9                                  BSD-2-Clause   [N017]
-MW   arrayvec 0.7.9                                  MIT OR Apache-2.0   [N014, N018]
-MW   async-lock 3.5.0                                Apache-2.0 OR MIT   [N014, N003]
-MW   base16ct 1.0.0                                  Apache-2.0 OR MIT   [N004, N019]
-MW   base62 2.3.0                                    MIT   [N020]
-MW   base64 0.22.1                                   MIT OR Apache-2.0   [N014, N021]
-MW   base64 0.23.1                                   MIT OR Apache-2.0   [N014, N022]
-MW   base64-simd 0.8.0                               MIT   [N023]
-MW   base64ct 1.8.3                                  Apache-2.0 OR MIT   [N004, N024]
-MW   bitflags 2.13.4                                 MIT OR Apache-2.0   [N014, N025]
-MW   block-buffer 0.12.3                             MIT OR Apache-2.0   [N004, N026]
-MW   block-padding 0.4.2                             MIT OR Apache-2.0   [N004, N026]
-M-   block2 0.6.2                                    MIT   [N027, N028]
-MW   brotli-decompressor 6.4.2                       BSD-3-Clause/MIT   [N011]
-MW   bumpalo 3.20.4                                  MIT OR Apache-2.0   [N014, N029]
-MW   bytemuck 1.25.2                                 Zlib OR Apache-2.0 OR MIT   [N030, N031, N032]
-MW   byteorder 1.5.1                                 Unlicense OR MIT   [N009, N010]
-MW   byteorder-lite 0.1.0                            Unlicense OR MIT   [N010]
-MW   bytes 1.12.2                                    MIT   [N033]
-MW   cap-primitives 4.0.3                            Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N034, N014, N015, N003]
-MW   cap-std 4.0.3                                   Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N035, N014, N015, N003]
-MW   cbc 0.2.1                                       MIT OR Apache-2.0   [N004, N036]
-MW   cfg-if 1.0.5                                    MIT OR Apache-2.0   [N014, N037]
-MW   chacha20 0.10.2                                 MIT OR Apache-2.0   [N004, N007]
-MW   chacha20poly1305 0.11.0                         Apache-2.0 OR MIT   [N004, N007]
-MW   chrono 0.4.46                                   MIT OR Apache-2.0   [N038]
-MW   cipher 0.5.3                                    MIT OR Apache-2.0   [N004, N039]
-MW   cmov 0.5.4                                      Apache-2.0 OR MIT   [N040, N041]
-MW   color_quant 1.1.0                               MIT   [N042]
-MW   const-oid 0.10.3                                Apache-2.0 OR MIT   [N004, N043]
-MW   constant_time_eq 0.6.2                          CC0-1.0 OR MIT-0 OR Apache-2.0   [N012, N044, N045]
-M-   core-foundation-sys 0.8.7                       MIT OR Apache-2.0   [N014, N046]
-MW   cpubits 0.1.1                                   MIT OR Apache-2.0   [N004, N047]
-MW   cpufeatures 0.3.2                               MIT OR Apache-2.0   [N004, N043]
-MW   crc32c 0.6.9                                    MIT OR Apache-2.0   [N040, N048]
-MW   crc32fast 1.5.6                                 MIT OR Apache-2.0   [N049, N050]
-MW   crossbeam-channel 0.5.17                        MIT OR Apache-2.0   [N014, N051, N052]
-MW   crossbeam-utils 0.8.23                          MIT OR Apache-2.0   [N014, N051]
-MW   crypto-bigint 0.7.12                            Apache-2.0 OR MIT   [N004, N053]
-MW   crypto-common 0.2.2                             MIT OR Apache-2.0   [N004, N054]
-MW   crypto-primes 0.7.2                             Apache-2.0 OR MIT   [N040, N055]
-MW   cshake 0.2.1                                    MIT OR Apache-2.0   [N004, N056]
-MW   ctr 0.10.1                                      MIT OR Apache-2.0   [N004, N036]
-MW   ctutils 0.4.9                                   Apache-2.0 OR MIT   [N040, N057]
-MW   curve25519-dalek 5.1.1                          BSD-3-Clause   [N058]
-MW   data-encoding 2.12.0                            MIT   [N059]
-MW   data-url 0.3.2                                  MIT OR Apache-2.0   [N014, N060]
-MW   der 0.8.3                                       Apache-2.0 OR MIT   [N004, N043]
-MW   digest 0.11.3                                   MIT OR Apache-2.0   [N004, N061]
-M-   dispatch2 0.3.1                                 Zlib OR Apache-2.0 OR MIT   [N027, N028]
-MW   ecdsa 0.17.1                                    Apache-2.0 OR MIT   [N062, N063]
-MW   ed25519 3.0.0                                   Apache-2.0 OR MIT   [N062, N063]
-MW   ed25519-dalek 3.0.0                             BSD-3-Clause   [N064]
-MW   elliptic-curve 0.14.3                           Apache-2.0 OR MIT   [N004, N065]
-MW   env_filter 2.1.0                                MIT OR Apache-2.0   [N066, N067]
-MW   equivalent 1.0.3                                Apache-2.0 OR MIT   [N014, N068]
-M-   errno 0.3.15                                    MIT OR Apache-2.0   [N014, N069]
-MW   escape-simd 0.1.1                               MIT AND Apache-2.0   [N070, N040, N071]
-MW   event-listener 5.4.2                            Apache-2.0 OR MIT   [N014, N003]
-MW   event-listener-strategy 0.5.4                   Apache-2.0 OR MIT   [N014, N003]
-MW   extended 0.1.0                                  MIT   [N230]
-MW   fdeflate 0.3.7                                  MIT OR Apache-2.0   [N072, N073]
-MW   fearless_simd 1.4.0                             Apache-2.0 OR MIT   [N072, N074]
-MW   ff 0.14.0                                       MIT/Apache-2.0   [N014, N075]
-MW   filetime 0.2.30                                 MIT/Apache-2.0   [N014, N037]
-MW   filtra 0.1.1                                    Apache-2.0 OR MIT   [N072, N076]
-MW   filtra_core 0.1.1                               Apache-2.0 OR MIT   [N072, N076]
-MW   filtra_kernels 0.1.1                            Apache-2.0 OR MIT   [N072, N076]
-MW   filtra_types 0.1.1                              Apache-2.0 OR MIT   [N072, N076]
-MW   flate2 1.2.0                                    MIT OR Apache-2.0   [N014, N077]
-MW   float-cmp 0.10.0                                MIT   [N078]
-MW   float-cmp 0.9.0                                 MIT   [N078]
-MW   foldhash 0.2.0                                  Zlib   [N079]
-MW   font-types 0.12.7                               MIT OR Apache-2.0   [N080, N081]
-MW   fontdb 0.24.0                                   MIT   [N082]
-MW   form_urlencoded 1.2.3                           MIT OR Apache-2.0   [N014, N083]
-MW   fs-set-times 0.20.4                             Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N084, N014, N015, N003]
-MW   futf 0.1.5                                      MIT / Apache-2.0   [N014, N085]
--W   getrandom 0.2.17                                MIT OR Apache-2.0   [N086, N087]
-MW   getrandom 0.3.4                                 MIT OR Apache-2.0   [N086, N088]
-MW   getrandom 0.4.4                                 MIT OR Apache-2.0   [N086, N089]
-MW   ghash 0.6.0                                     Apache-2.0 OR MIT   [N004, N007]
-MW   gif 0.14.2                                      MIT OR Apache-2.0   [N014, N090]
-MW   group 0.14.0                                    MIT/Apache-2.0   [N091, N014, N003]
-MW   half 2.7.1                                      MIT OR Apache-2.0   [N072, N092]
-MW   halfbrown 0.4.0                                 Apache-2.0/MIT   [N040, N093]
-MW   harfrust 0.16.2                                 MIT   [N094, N095]
-MW   hashbrown 0.16.1                                MIT OR Apache-2.0   [N014, N096]
-MW   hashbrown 0.17.2                                MIT OR Apache-2.0   [N014, N096]
-MW   hex-simd 0.8.0                                  MIT   [N023]
-MW   hkdf 0.13.0                                     MIT OR Apache-2.0   [N004, N097]
-MW   hmac 0.13.0                                     MIT OR Apache-2.0   [N004, N098]
-MW   html5ever 0.27.0                                MIT OR Apache-2.0   [N014, N099]
--W   http 1.6.0                                      MIT OR Apache-2.0   [N100, N101]
--W   httparse 1.10.1                                 MIT OR Apache-2.0   [N014, N102]
-MW   httpdate 1.0.4                                  MIT OR Apache-2.0   [N103, N104]
-MW   hybrid-array 0.4.16                             MIT OR Apache-2.0   [N004, N041]
-M-   iana-time-zone 0.1.65                           MIT OR Apache-2.0   [N105, N106]
-MW   icu_collections 2.4.0                           Unicode-3.0   [N107]
-MW   icu_locale_core 2.4.0                           Unicode-3.0   [N107]
-MW   icu_normalizer 2.4.0                            Unicode-3.0   [N107]
-MW   icu_normalizer_data 2.4.0                       Unicode-3.0   [N107]
-MW   icu_properties 2.4.0                            Unicode-3.0   [N107]
-MW   icu_properties_data 2.4.0                       Unicode-3.0   [N107]
-MW   icu_provider 2.4.0                              Unicode-3.0   [N107]
-MW   idna 1.1.0                                      MIT OR Apache-2.0   [N014, N060]
-MW   idna_adapter 1.2.2                              Apache-2.0 OR MIT   [N014, N108]
-MW   image 0.25.10                                   MIT OR Apache-2.0   [N072, N073]
-MW   image-webp 0.2.5                                MIT OR Apache-2.0   [N072, N073]
-MW   imagesize 0.15.0                                MIT   [N109]
-MW   indexmap 2.15.0                                 Apache-2.0 OR MIT   [N014, N110]
-MW   inout 0.2.6                                     MIT OR Apache-2.0   [N004, N111]
-MW   io-extras 0.19.1                                Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N112, N014, N015, N003]
-MW   io-lifetimes 2.0.4                              Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N113, N014, N015, N003]
-MW   io-lifetimes 3.0.2                              Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N113, N014, N015, N003]
-MW   ipnet 2.12.3                                    MIT OR Apache-2.0   [N114, N115]
-MW   itoa 1.0.19                                     MIT OR Apache-2.0   [N012, N003]
-MW   json-escape-simd 3.1.3                          MIT   [N070, N040, N071]
-MW   keccak 0.2.4                                    Apache-2.0 OR MIT   [N004, N116]
-MW   kurbo 0.13.2                                    Apache-2.0 OR MIT   [N040, N074]
-MW   lazy_static 1.5.1                               MIT OR Apache-2.0   [N014, N003]
-MW   libc 0.2.192                                    MIT OR Apache-2.0   [N012, N117]
-MW   litemap 0.8.3                                   Unicode-3.0   [N107]
-MW   lock_api 0.4.14                                 MIT OR Apache-2.0   [N014, N118]
-MW   lofty 0.26.0                                    MIT OR Apache-2.0   [N119]
-MW   log 0.4.35                                      MIT OR Apache-2.0   [N014, N025]
-MW   mac 0.1.1                                       MIT/Apache-2.0   [N120, N012]
-MW   markdown 1.0.0                                  MIT   [N121]
-MW   markup5ever 0.12.1                              MIT OR Apache-2.0   [N014, N099]
-MW   markup5ever_rcdom 0.3.0                         MIT OR Apache-2.0   [N014, N099]
-MW   maybe-owned 0.3.4                               MIT OR Apache-2.0   [N122, N123]
-MW   md-5 0.11.0                                     MIT OR Apache-2.0   [N004, N124]
-MW   memchr 2.8.4                                    Unlicense OR MIT   [N009, N010]
-MW   memmap2 0.9.12                                  MIT OR Apache-2.0   [N125, N126]
-MW   miniz_oxide 0.8.9                               MIT OR Zlib OR Apache-2.0   [N127, N072, N128, N129]
-MW   miniz_oxide 0.9.1                               MIT OR Zlib OR Apache-2.0   [N127, N072, N128, N129]
-MW   mio 1.2.6                                       MIT   [N130]
-MW   moxcms 0.8.2                                    BSD-3-Clause OR Apache-2.0   [N131, N132]
-MW   new_debug_unreachable 1.0.6                     MIT   [N133]
-M-   nix 0.32.0                                      MIT   [N134]
-MW   nsh-base 0.12.0                                 Apache-2.0   [N135]
-MW   nsh-core 0.12.0                                 Apache-2.0   [N135]
-MW   nsh-engine 0.12.0                               Apache-2.0   [N135]
-MW   nsh-i18n 0.12.0                                 Apache-2.0   [N135]
-MW   nsh-js 0.12.0                                   Apache-2.0   [N135, N040]
-M-   nsh-macos-app 0.12.0                            Apache-2.0   [N135]
-MW   nsh-package 0.12.0                              Apache-2.0   [N135]
-M-   nsh-platform-apple 0.12.0                       Apache-2.0   [N135]
-M-   nsh-platform-macos 0.12.0                       Apache-2.0   [N135]
--W   nsh-platform-windows 0.12.0                     Apache-2.0   [N135]
-MW   nsh-updater 0.12.0                              Apache-2.0   [N135]
--W   nsh-windows-app 0.12.0                          Apache-2.0   [N135]
-MW   num-complex 0.4.6                               MIT OR Apache-2.0   [N014, N025]
-MW   num-traits 0.2.19                               MIT OR Apache-2.0   [N014, N025]
-M-   objc2 0.6.5                                     MIT   [N027, N028]
-M-   objc2-app-kit 0.3.2                             Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-core-foundation 0.3.2                     Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-core-graphics 0.3.2                       Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-core-text 0.3.2                           Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-encode 4.1.0                              MIT   [N027, N028]
-M-   objc2-foundation 0.3.2                          MIT   [N027, N028]
-M-   objc2-image-io 0.3.2                            Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-io-kit 0.3.2                              Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-io-surface 0.3.2                          Zlib OR Apache-2.0 OR MIT   [N027, N028]
-M-   objc2-quartz-core 0.3.2                         Zlib OR Apache-2.0 OR MIT   [N027, N028]
-MW   ogg_pager 0.8.0                                 MIT OR Apache-2.0   [N119]
-MW   once_cell 1.21.4                                MIT OR Apache-2.0   [N014, N003]
-MW   ordered-float 5.5.1                             MIT   [N133]
-MW   outref 0.5.2                                    MIT   [N136]
-MW   oxc_sourcemap 9.0.0                             BSD-3-Clause   [N137]
-MW   p256 0.14.0                                     Apache-2.0 OR MIT   [N004, N065]
-MW   p384 0.14.0                                     Apache-2.0 OR MIT   [N004, N138]
-MW   p521 0.14.1                                     Apache-2.0 OR MIT   [N004, N065]
-MW   parking_lot 0.12.5                              MIT OR Apache-2.0   [N014, N118]
-MW   parking_lot_core 0.9.12                         MIT OR Apache-2.0   [N014, N118]
-MW   pbkdf2 0.13.0                                   MIT OR Apache-2.0   [N004, N139]
-MW   pem-rfc7468 1.0.0                               Apache-2.0 OR MIT   [N004, N140]
-MW   percent-encoding 2.3.2                          MIT OR Apache-2.0   [N014, N060]
-MW   phf 0.11.3                                      MIT   [N141]
-MW   phf 0.14.0                                      MIT   [N141]
-MW   phf_shared 0.11.3                               MIT   [N141]
-MW   phf_shared 0.14.0                               MIT   [N141]
-MW   pico-args 0.5.0                                 MIT   [N142]
-MW   pin-project-lite 0.2.19                         Apache-2.0 OR MIT   [N072, N003]
-MW   pkcs1 0.8.0                                     Apache-2.0 OR MIT   [N004, N053]
-MW   pkcs8 0.11.0                                    Apache-2.0 OR MIT   [N004, N043]
-MW   png 0.18.1                                      MIT OR Apache-2.0   [N014, N143]
-MW   poly1305 0.9.1                                  Apache-2.0 OR MIT   [N004, N144]
-MW   polycool 0.4.0                                  MIT OR Apache-2.0   [N040, N074]
-MW   polyval 0.7.3                                   Apache-2.0 OR MIT   [N004, N007]
-MW   potential_utf 0.1.6                             Unicode-3.0   [N107]
-MW   precomputed-hash 0.1.1                          MIT   [N145]
-MW   primefield 0.14.0                               Apache-2.0 OR MIT   [N004, N146]
-MW   primeorder 0.14.0                               Apache-2.0 OR MIT   [N004, N147]
-MW   pxfm 0.2.5                                      BSD-3-Clause OR Apache-2.0   [N131, N132]
-MW   quick-error 2.0.1                               MIT/Apache-2.0   [N049, N148]
-MW   quickjs-jit 0.15.5                              MIT   [N149]
-MW   quickjs-jit-core 0.15.5                         MIT   [N149]
-MW   quickjs-jit-stdlib 0.15.5                       Apache-2.0   [N040, N150]
-MW   quickjs-jit-sys 0.15.5                          MIT   [N149, N151]
-MW   rand 0.10.5                                     MIT OR Apache-2.0   [N152, N153, N154]
-MW   rand_core 0.10.1                                MIT OR Apache-2.0   [N155, N156, N157]
-MW   read-fonts 0.47.0                               MIT OR Apache-2.0   [N080, N081]
--W   ref-cast 1.0.27                                 MIT OR Apache-2.0   [N012, N003]
-MW   regex 1.13.2                                    MIT OR Apache-2.0   [N014, N025]
-MW   regex-automata 0.4.19                           MIT OR Apache-2.0   [N014, N025]
-MW   regex-lite 0.1.9                                MIT OR Apache-2.0   [N014, N025]
-MW   regex-syntax 0.8.12                             MIT OR Apache-2.0   [N014, N025, N158]
-MW   relative-path 2.1.0                             MIT OR Apache-2.0   [N014, N025]
-MW   resvg 0.51.0                                    Apache-2.0 OR MIT   [N072, N159]
-MW   rfc6979 0.6.0                                   Apache-2.0 OR MIT   [N062, N063]
-MW   rgb 0.8.53                                      MIT   [N160]
--W   ring 0.17.14                                    Apache-2.0 AND ISC   [N161, N162, N163, N164, N165, N014]
-MW   roxmltree 0.21.3                                MIT OR Apache-2.0   [N014, N166]
-MW   rsa 0.10.0                                      MIT OR Apache-2.0   [N014, N003]
-MW   rust-i18n 4.2.4                                 MIT   [N167]
-MW   rust-i18n-support 4.2.4                         MIT   [N167]
-MW   rustc-hash 2.1.5                                Apache-2.0 OR MIT   [N012, N003]
-M-   rustix 1.1.7                                    Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N168, N014, N015, N003]
--W   rustls 0.23.49                                  Apache-2.0 OR ISC OR MIT   [N014, N169, N170]
--W   rustls-pki-types 1.16.0                         MIT OR Apache-2.0   [N171, N172]
--W   rustls-platform-verifier 0.7.1                  MIT OR Apache-2.0   [N040, N173]
--W   rustls-webpki 0.103.17                          ISC   [N174]
-MW   ryu 1.0.23                                      Apache-2.0 OR BSL-1.0   [N012, N175]
-MW   scopeguard 1.2.0                                MIT OR Apache-2.0   [N014, N176]
-MW   sec1 0.8.1                                      Apache-2.0 OR MIT   [N004, N053]
-MW   semver 1.0.28                                   MIT OR Apache-2.0   [N012, N003]
-MW   serde 1.0.230                                   MIT OR Apache-2.0   [N012, N003]
-MW   serde_core 1.0.230                              MIT OR Apache-2.0   [N012, N003]
-MW   serde_json 1.0.158                              MIT OR Apache-2.0   [N012, N003]
-MW   sha1 0.11.0                                     MIT OR Apache-2.0   [N004, N124]
-MW   sha2 0.11.3                                     MIT OR Apache-2.0   [N004, N124]
-MW   sha3 0.12.0                                     MIT OR Apache-2.0   [N004, N177]
-MW   shake 0.1.0                                     MIT OR Apache-2.0   [N004, N056]
-MW   signature 3.0.0                                 Apache-2.0 OR MIT   [N004, N063]
-MW   simd-adler32 0.3.10                             MIT   [N178]
-MW   simd-json 0.18.1                                Apache-2.0 OR MIT   [N040, N093]
-MW   simdutf8 0.1.5                                  MIT OR Apache-2.0   [N072, N092]
-MW   simplecss 0.2.2                                 Apache-2.0 OR MIT   [N014, N179]
-MW   siphasher 1.0.6                                 MIT OR Apache-2.0   [N180, N040, N181]
-MW   skrifa 0.50.0                                   MIT OR Apache-2.0   [N080, N081]
-MW   slotmap 1.1.1                                   Zlib   [N182]
-MW   smallvec 1.16.8                                 MIT OR Apache-2.0   [N014, N183]
-MW   socket2 0.6.7                                   MIT OR Apache-2.0   [N014, N037]
-MW   spki 0.8.1                                      Apache-2.0 OR MIT   [N004, N053]
-MW   sponge-cursor 0.1.0                             MIT OR Apache-2.0   [N004, N056]
-MW   stable_deref_trait 1.2.1                        MIT OR Apache-2.0   [N014, N184]
-MW   strict-num 0.1.1                                MIT   [N185]
-MW   string_cache 0.8.9                              MIT OR Apache-2.0   [N014, N046]
-MW   subtle 2.6.1                                    BSD-3-Clause   [N186]
-MW   svgtypes 0.16.2                                 Apache-2.0 OR MIT   [N014, N187]
-MW   symphonia 0.6.1                                 MPL-2.0   [N231]
-MW   symphonia-bundle-flac 0.6.1                     MPL-2.0   [N231]
-MW   symphonia-bundle-mp3 0.6.1                      MPL-2.0   [N231]
-MW   symphonia-codec-pcm 0.6.1                       MPL-2.0   [N231]
-MW   symphonia-common 0.6.1                          MPL-2.0   [N231]
-MW   symphonia-core 0.6.1                            MPL-2.0   [N231]
-MW   symphonia-format-riff 0.6.1                     MPL-2.0   [N231]
-MW   symphonia-metadata 0.6.1                        MPL-2.0   [N231]
-MW   taffy 0.17.0                                    MIT   [N188]
-MW   tar 0.4.47                                      MIT OR Apache-2.0   [N014, N189]
-MW   tendril 0.4.3                                   MIT/Apache-2.0   [N014, N085]
-MW   thiserror 2.0.28                                MIT OR Apache-2.0   [N012, N003]
-MW   tiny-skia 0.12.0                                BSD-3-Clause   [N190]
-MW   tiny-skia-path 0.12.0                           BSD-3-Clause   [N190]
-MW   tinystr 0.8.5                                   Unicode-3.0   [N107]
-MW   tinyvec 1.13.3                                  Zlib OR Apache-2.0 OR MIT   [N040, N191, N032]
-MW   tokio 1.55.1                                    MIT   [N192]
-MW   tracing 0.1.45                                  MIT   [N193]
-MW   tracing-core 0.1.37                             MIT   [N193, N194]
-MW   triomphe 0.1.17                                 MIT OR Apache-2.0   [N195, N196]
-MW   typed-path 0.13.0                               MIT OR Apache-2.0   [N012, N003]
-MW   typenum 1.20.1                                  MIT OR Apache-2.0   [N197, N198, N199]
-MW   unicode-bidi 0.3.18                             MIT OR Apache-2.0   [N200, N014, N201]
-MW   unicode-id 0.3.7                                MIT OR Apache-2.0   [N202, N014, N201]
-MW   unicode-linebreak 0.1.5                         Apache-2.0   [N040]
-MW   unicode-properties 0.1.5                        (MIT OR Apache-2.0) AND Unicode-3.0   [N202, N014, N201, N095]
-MW   unicode-script 0.5.9                            MIT OR Apache-2.0   [N203, N196]
-MW   unicode-segmentation 1.14.0                     MIT OR Apache-2.0   [N202, N014, N201]
-MW   unicode-vo 0.1.0                                MIT/Apache-2.0   [N014, N179]
-MW   unicode-width 0.2.3                             MIT OR Apache-2.0   [N202, N014, N201]
-MW   universal-hash 0.6.1                            MIT OR Apache-2.0   [N004, N204]
--W   untrusted 0.9.0                                 ISC   [N205]
--W   ureq 3.5.2                                      MIT OR Apache-2.0   [N040, N206]
--W   ureq-proto 0.7.3                                MIT OR Apache-2.0   [N040, N207]
-MW   url 2.5.9                                       MIT OR Apache-2.0   [N014, N060]
-MW   usvg 0.51.0                                     Apache-2.0 OR MIT   [N072, N159]
-MW   utf-8 0.7.6                                     MIT OR Apache-2.0   [N012, N003]
--W   utf8-zero 0.8.1                                 MIT OR Apache-2.0   [N012, N003]
-MW   utf8_iter 1.1.0                                 Apache-2.0 OR MIT   [N208, N040, N209]
-MW   utf_types 1.0.0                                 Apache-2.0 OR MIT   [N210, N040, N209]
-MW   value-trait 0.12.3                              Apache-2.0/MIT   [N040, N093]
-MW   vsimd 0.8.0                                     MIT   [N023]
--W   webpki-roots 1.0.12                             CDLA-Permissive-2.0   [N211]
-MW   weezl 0.1.12                                    MIT OR Apache-2.0   [N014, N212]
--W   windows 0.62.2                                  MIT OR Apache-2.0   [N213, N214]
--W   windows-collections 0.3.2                       MIT OR Apache-2.0   [N213, N214]
--W   windows-core 0.62.2                             MIT OR Apache-2.0   [N213, N214]
--W   windows-future 0.3.2                            MIT OR Apache-2.0   [N213, N214]
--W   windows-link 0.101.0                            MIT OR Apache-2.0   [N213, N214]
--W   windows-link 0.2.1                              MIT OR Apache-2.0   [N213, N214]
--W   windows-numerics 0.3.1                          MIT OR Apache-2.0   [N213, N214]
--W   windows-result 0.4.1                            MIT OR Apache-2.0   [N213, N214]
--W   windows-strings 0.5.1                           MIT OR Apache-2.0   [N213, N214]
--W   windows-sys 0.101.0                             MIT OR Apache-2.0   [N213, N214]
--W   windows-sys 0.61.2                              MIT OR Apache-2.0   [N213, N214]
--W   windows-threading 0.2.1                         MIT OR Apache-2.0   [N213, N214]
--W   winx 0.36.5                                     Apache-2.0 WITH LLVM-exception   [N015]
-MW   wnaf 0.14.1                                     Apache-2.0 OR MIT   [N004, N215]
-MW   writeable 0.6.4                                 Unicode-3.0   [N107]
-MW   wuff 0.2.10                                     MIT   [N216]
-MW   x25519-dalek 3.0.0                              BSD-3-Clause   [N217]
-MW   xml5ever 0.18.1                                 MIT OR Apache-2.0   [N014, N099]
-MW   xmlwriter 0.1.0                                 MIT   [N218]
-MW   yoke 0.8.4                                      Unicode-3.0   [N107]
-MW   zerocopy 0.8.66                                 BSD-2-Clause OR Apache-2.0 OR MIT   [N219, N220, N221]
-MW   zerofrom 0.1.8                                  Unicode-3.0   [N107]
-MW   zeroize 1.9.2                                   Apache-2.0 OR MIT   [N040, N116]
-MW   zerotrie 0.2.5                                  Unicode-3.0   [N107]
-MW   zerovec 0.11.9                                  Unicode-3.0   [N107]
-MW   zip 9.10.1                                      MIT   [N194]
-MW   zlib-rs 0.6.10                                  Zlib   [N222]
-MW   zmij 1.0.23                                     MIT   [N003]
-MW   zopfli 0.8.4                                    Apache-2.0   [N223]
-MW   zstd 0.14.6                                     BSD-3-Clause   [N224]
-MW   zstd-safe 8.5.0                                 BSD-3-Clause   [N224]
-MW   zstd-sys 2.2.1+zstd.1.6.0                       BSD-3-Clause AND BSD-2-Clause   [N224, N225, N226, N227]
-MW   zune-core 0.5.6                                 MIT OR Apache-2.0 OR Zlib   [N040, N228, N229]
-MW   zune-jpeg 0.5.19                                MIT OR Apache-2.0 OR Zlib   [N040, N228, N229]
+MWL  adler2 2.0.1                                    0BSD OR MIT OR Apache-2.0   [N001, N002, N003]
+MWL  aead 0.6.1                                      MIT OR Apache-2.0   [N004, N005]
+MWL  aes 0.9.4                                       MIT OR Apache-2.0   [N004, N006]
+MWL  aes-gcm 0.11.1                                  Apache-2.0 OR MIT   [N004, N007]
+MWL  aes-kw 0.3.1                                    MIT OR Apache-2.0   [N004, N008]
+MWL  aho-corasick 1.1.5                              Unlicense OR MIT   [N009, N010]
+MWL  alloc-no-stdlib 3.0.0                           BSD-3-Clause   [N011]
+MWL  allocator-api2 0.2.22                           MIT OR Apache-2.0   [N012, N003]
+MWL  ambient-authority 0.0.2                         Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N013, N014, N015, N003]
+MWL  arc-swap 1.9.5                                  MIT OR Apache-2.0   [N014, N016]
+MWL  arrayref 0.3.9                                  BSD-2-Clause   [N017]
+MWL  arrayvec 0.7.9                                  MIT OR Apache-2.0   [N014, N018]
+MWL  async-lock 3.5.0                                Apache-2.0 OR MIT   [N014, N003]
+MWL  base16ct 1.0.0                                  Apache-2.0 OR MIT   [N004, N019]
+MWL  base62 2.3.0                                    MIT   [N020]
+MWL  base64 0.22.1                                   MIT OR Apache-2.0   [N014, N021]
+MWL  base64 0.23.1                                   MIT OR Apache-2.0   [N014, N022]
+MWL  base64-simd 0.8.0                               MIT   [N023]
+MWL  base64ct 1.8.3                                  Apache-2.0 OR MIT   [N004, N024]
+MWL  bitflags 2.13.4                                 MIT OR Apache-2.0   [N014, N025]
+MWL  block-buffer 0.12.3                             MIT OR Apache-2.0   [N004, N026]
+MWL  block-padding 0.4.2                             MIT OR Apache-2.0   [N004, N026]
+M--  block2 0.6.2                                    MIT   [N027, N028]
+MWL  brotli-decompressor 6.4.2                       BSD-3-Clause/MIT   [N011]
+MWL  bumpalo 3.20.4                                  MIT OR Apache-2.0   [N014, N029]
+MWL  bytemuck 1.25.2                                 Zlib OR Apache-2.0 OR MIT   [N030, N031, N032]
+MWL  byteorder 1.5.1                                 Unlicense OR MIT   [N009, N010]
+MWL  byteorder-lite 0.1.0                            Unlicense OR MIT   [N010]
+MWL  bytes 1.12.2                                    MIT   [N033]
+--L  cairo-rs 0.22.11                                MIT   [N232, N181]
+--L  cairo-sys-rs 0.22.9                             MIT   [N181]
+MWL  cap-primitives 4.0.3                            Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N034, N014, N015, N003]
+MWL  cap-std 4.0.3                                   Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N035, N014, N015, N003]
+MWL  cbc 0.2.1                                       MIT OR Apache-2.0   [N004, N036]
+MWL  cfg-if 1.0.5                                    MIT OR Apache-2.0   [N014, N037]
+MWL  chacha20 0.10.2                                 MIT OR Apache-2.0   [N004, N007]
+MWL  chacha20poly1305 0.11.0                         Apache-2.0 OR MIT   [N004, N007]
+MWL  chrono 0.4.46                                   MIT OR Apache-2.0   [N038]
+MWL  cipher 0.5.3                                    MIT OR Apache-2.0   [N004, N039]
+MWL  cmov 0.5.4                                      Apache-2.0 OR MIT   [N040, N041]
+MWL  color_quant 1.1.0                               MIT   [N042]
+MWL  const-oid 0.10.3                                Apache-2.0 OR MIT   [N004, N043]
+MWL  constant_time_eq 0.6.2                          CC0-1.0 OR MIT-0 OR Apache-2.0   [N012, N044, N045]
+M--  core-foundation-sys 0.8.7                       MIT OR Apache-2.0   [N014, N046]
+MWL  cpubits 0.1.1                                   MIT OR Apache-2.0   [N004, N047]
+MWL  cpufeatures 0.3.2                               MIT OR Apache-2.0   [N004, N043]
+MWL  crc32c 0.6.9                                    MIT OR Apache-2.0   [N040, N048]
+MWL  crc32fast 1.5.6                                 MIT OR Apache-2.0   [N049, N050]
+MWL  crossbeam-channel 0.5.17                        MIT OR Apache-2.0   [N014, N051, N052]
+MWL  crossbeam-utils 0.8.23                          MIT OR Apache-2.0   [N014, N051]
+MWL  crypto-bigint 0.7.12                            Apache-2.0 OR MIT   [N004, N053]
+MWL  crypto-common 0.2.2                             MIT OR Apache-2.0   [N004, N054]
+MWL  crypto-primes 0.7.2                             Apache-2.0 OR MIT   [N040, N055]
+MWL  cshake 0.2.1                                    MIT OR Apache-2.0   [N004, N056]
+MWL  ctr 0.10.1                                      MIT OR Apache-2.0   [N004, N036]
+MWL  ctutils 0.4.9                                   Apache-2.0 OR MIT   [N040, N057]
+MWL  curve25519-dalek 5.1.1                          BSD-3-Clause   [N058]
+MWL  data-encoding 2.12.0                            MIT   [N059]
+MWL  data-url 0.3.2                                  MIT OR Apache-2.0   [N014, N060]
+MWL  der 0.8.3                                       Apache-2.0 OR MIT   [N004, N043]
+MWL  digest 0.11.3                                   MIT OR Apache-2.0   [N004, N061]
+M--  dispatch2 0.3.1                                 Zlib OR Apache-2.0 OR MIT   [N027, N028]
+MWL  ecdsa 0.17.1                                    Apache-2.0 OR MIT   [N062, N063]
+MWL  ed25519 3.0.0                                   Apache-2.0 OR MIT   [N062, N063]
+MWL  ed25519-dalek 3.0.0                             BSD-3-Clause   [N064]
+MWL  elliptic-curve 0.14.3                           Apache-2.0 OR MIT   [N004, N065]
+MWL  env_filter 2.1.0                                MIT OR Apache-2.0   [N066, N067]
+MWL  equivalent 1.0.3                                Apache-2.0 OR MIT   [N014, N068]
+M--  errno 0.3.15                                    MIT OR Apache-2.0   [N014, N069]
+MWL  escape-simd 0.1.1                               MIT AND Apache-2.0   [N070, N040, N071]
+MWL  event-listener 5.4.2                            Apache-2.0 OR MIT   [N014, N003]
+MWL  event-listener-strategy 0.5.4                   Apache-2.0 OR MIT   [N014, N003]
+MWL  extended 0.1.0                                  MIT   [N230]
+MWL  fdeflate 0.3.7                                  MIT OR Apache-2.0   [N072, N073]
+MWL  fearless_simd 1.4.0                             Apache-2.0 OR MIT   [N072, N074]
+MWL  ff 0.14.0                                       MIT/Apache-2.0   [N014, N075]
+--L  field-offset 0.3.8                              MIT OR Apache-2.0   [N072, N233]
+MWL  filetime 0.2.30                                 MIT/Apache-2.0   [N014, N037]
+MWL  filtra 0.1.1                                    Apache-2.0 OR MIT   [N072, N076]
+MWL  filtra_core 0.1.1                               Apache-2.0 OR MIT   [N072, N076]
+MWL  filtra_kernels 0.1.1                            Apache-2.0 OR MIT   [N072, N076]
+MWL  filtra_types 0.1.1                              Apache-2.0 OR MIT   [N072, N076]
+MWL  flate2 1.2.0                                    MIT OR Apache-2.0   [N014, N077]
+MWL  float-cmp 0.10.0                                MIT   [N078]
+MWL  float-cmp 0.9.0                                 MIT   [N078]
+MWL  foldhash 0.2.0                                  Zlib   [N079]
+MWL  font-types 0.12.7                               MIT OR Apache-2.0   [N080, N081]
+--L  fontconfig-parser 0.5.9                         MIT   [N234]
+MWL  fontdb 0.24.0                                   MIT   [N082]
+MWL  form_urlencoded 1.2.3                           MIT OR Apache-2.0   [N014, N083]
+MWL  fs-set-times 0.20.4                             Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N084, N014, N015, N003]
+MWL  futf 0.1.5                                      MIT / Apache-2.0   [N014, N085]
+--L  futures-channel 0.3.34                          MIT OR Apache-2.0   [N235, N236]
+--L  futures-core 0.3.34                             MIT OR Apache-2.0   [N235, N236]
+--L  futures-executor 0.3.34                         MIT OR Apache-2.0   [N235, N236]
+--L  futures-io 0.3.34                               MIT OR Apache-2.0   [N235, N236]
+--L  futures-task 0.3.34                             MIT OR Apache-2.0   [N235, N236]
+--L  futures-util 0.3.34                             MIT OR Apache-2.0   [N235, N236]
+--L  gdk-pixbuf 0.22.11                              MIT   [N232, N181]
+--L  gdk-pixbuf-sys 0.22.9                           MIT   [N181]
+--L  gdk4 0.11.5                                     MIT   [N232, N181]
+--L  gdk4-sys 0.11.5                                 MIT   [N181]
+-WL  getrandom 0.2.17                                MIT OR Apache-2.0   [N086, N087]
+MWL  getrandom 0.3.4                                 MIT OR Apache-2.0   [N086, N088]
+MWL  getrandom 0.4.4                                 MIT OR Apache-2.0   [N086, N089]
+MWL  ghash 0.6.0                                     Apache-2.0 OR MIT   [N004, N007]
+MWL  gif 0.14.2                                      MIT OR Apache-2.0   [N014, N090]
+--L  gio 0.22.11                                     MIT   [N232, N181]
+--L  gio-sys 0.22.11                                 MIT   [N181]
+--L  glib 0.22.11                                    MIT   [N232, N181]
+--L  glib-sys 0.22.11                                MIT   [N181]
+--L  gobject-sys 0.22.9                              MIT   [N181]
+--L  graphene-rs 0.22.8                              MIT   [N232, N181]
+--L  graphene-sys 0.22.9                             MIT   [N181]
+MWL  group 0.14.0                                    MIT/Apache-2.0   [N091, N014, N003]
+--L  gsk4 0.11.5                                     MIT   [N232, N181]
+--L  gsk4-sys 0.11.5                                 MIT   [N181]
+--L  gtk4 0.11.5                                     MIT   [N232, N181]
+--L  gtk4-sys 0.11.5                                 MIT   [N181]
+MWL  half 2.7.1                                      MIT OR Apache-2.0   [N072, N092]
+MWL  halfbrown 0.4.0                                 Apache-2.0/MIT   [N040, N093]
+MWL  harfrust 0.16.2                                 MIT   [N094, N095]
+MWL  hashbrown 0.16.1                                MIT OR Apache-2.0   [N014, N096]
+MWL  hashbrown 0.17.2                                MIT OR Apache-2.0   [N014, N096]
+MWL  hex-simd 0.8.0                                  MIT   [N023]
+MWL  hkdf 0.13.0                                     MIT OR Apache-2.0   [N004, N097]
+MWL  hmac 0.13.0                                     MIT OR Apache-2.0   [N004, N098]
+MWL  html5ever 0.27.0                                MIT OR Apache-2.0   [N014, N099]
+-WL  http 1.6.0                                      MIT OR Apache-2.0   [N100, N101]
+-WL  httparse 1.10.1                                 MIT OR Apache-2.0   [N014, N102]
+MWL  httpdate 1.0.4                                  MIT OR Apache-2.0   [N103, N104]
+MWL  hybrid-array 0.4.16                             MIT OR Apache-2.0   [N004, N041]
+M-L  iana-time-zone 0.1.65                           MIT OR Apache-2.0   [N105, N106]
+MWL  icu_collections 2.4.0                           Unicode-3.0   [N107]
+MWL  icu_locale_core 2.4.0                           Unicode-3.0   [N107]
+MWL  icu_normalizer 2.4.0                            Unicode-3.0   [N107]
+MWL  icu_normalizer_data 2.4.0                       Unicode-3.0   [N107]
+MWL  icu_properties 2.4.0                            Unicode-3.0   [N107]
+MWL  icu_properties_data 2.4.0                       Unicode-3.0   [N107]
+MWL  icu_provider 2.4.0                              Unicode-3.0   [N107]
+MWL  idna 1.1.0                                      MIT OR Apache-2.0   [N014, N060]
+MWL  idna_adapter 1.2.2                              Apache-2.0 OR MIT   [N014, N108]
+MWL  image 0.25.10                                   MIT OR Apache-2.0   [N072, N073]
+MWL  image-webp 0.2.5                                MIT OR Apache-2.0   [N072, N073]
+MWL  imagesize 0.15.0                                MIT   [N109]
+MWL  indexmap 2.15.0                                 Apache-2.0 OR MIT   [N014, N110]
+MWL  inout 0.2.6                                     MIT OR Apache-2.0   [N004, N111]
+MWL  io-extras 0.19.1                                Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N112, N014, N015, N003]
+MWL  io-lifetimes 2.0.4                              Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N113, N014, N015, N003]
+MWL  io-lifetimes 3.0.2                              Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N113, N014, N015, N003]
+MWL  ipnet 2.12.3                                    MIT OR Apache-2.0   [N114, N115]
+MWL  itoa 1.0.19                                     MIT OR Apache-2.0   [N012, N003]
+MWL  json-escape-simd 3.1.3                          MIT   [N070, N040, N071]
+MWL  keccak 0.2.4                                    Apache-2.0 OR MIT   [N004, N116]
+MWL  kurbo 0.13.2                                    Apache-2.0 OR MIT   [N040, N074]
+MWL  lazy_static 1.5.1                               MIT OR Apache-2.0   [N014, N003]
+MWL  libc 0.2.192                                    MIT OR Apache-2.0   [N012, N117]
+--L  linux-raw-sys 0.12.1                            Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N237, N014, N015, N003]
+MWL  litemap 0.8.3                                   Unicode-3.0   [N107]
+MWL  lock_api 0.4.14                                 MIT OR Apache-2.0   [N014, N118]
+MWL  lofty 0.26.0                                    MIT OR Apache-2.0   [N119]
+MWL  log 0.4.35                                      MIT OR Apache-2.0   [N014, N025]
+MWL  mac 0.1.1                                       MIT/Apache-2.0   [N120, N012]
+MWL  markdown 1.0.0                                  MIT   [N121]
+MWL  markup5ever 0.12.1                              MIT OR Apache-2.0   [N014, N099]
+MWL  markup5ever_rcdom 0.3.0                         MIT OR Apache-2.0   [N014, N099]
+MWL  maybe-owned 0.3.4                               MIT OR Apache-2.0   [N122, N123]
+MWL  md-5 0.11.0                                     MIT OR Apache-2.0   [N004, N124]
+MWL  memchr 2.8.4                                    Unlicense OR MIT   [N009, N010]
+MWL  memmap2 0.9.12                                  MIT OR Apache-2.0   [N125, N126]
+--L  memoffset 0.9.1                                 MIT   [N238]
+MWL  miniz_oxide 0.8.9                               MIT OR Zlib OR Apache-2.0   [N127, N072, N128, N129]
+MWL  miniz_oxide 0.9.1                               MIT OR Zlib OR Apache-2.0   [N127, N072, N128, N129]
+MWL  mio 1.2.6                                       MIT   [N130]
+MWL  moxcms 0.8.2                                    BSD-3-Clause OR Apache-2.0   [N131, N132]
+MWL  new_debug_unreachable 1.0.6                     MIT   [N133]
+M--  nix 0.32.0                                      MIT   [N134]
+MWL  nsh-base 0.12.0                                 Apache-2.0   [N135]
+MWL  nsh-core 0.12.0                                 Apache-2.0   [N135]
+MWL  nsh-engine 0.12.0                               Apache-2.0   [N135]
+MWL  nsh-i18n 0.12.0                                 Apache-2.0   [N135]
+MWL  nsh-js 0.12.0                                   Apache-2.0   [N135, N040]
+--L  nsh-linux-app 0.12.0                            Apache-2.0   [N135]
+M--  nsh-macos-app 0.12.0                            Apache-2.0   [N135]
+MWL  nsh-package 0.12.0                              Apache-2.0   [N135]
+M--  nsh-platform-apple 0.12.0                       Apache-2.0   [N135]
+--L  nsh-platform-linux 0.12.0                       Apache-2.0   [N135]
+M--  nsh-platform-macos 0.12.0                       Apache-2.0   [N135]
+-W-  nsh-platform-windows 0.12.0                     Apache-2.0   [N135]
+MWL  nsh-updater 0.12.0                              Apache-2.0   [N135]
+-W-  nsh-windows-app 0.12.0                          Apache-2.0   [N135]
+MWL  num-complex 0.4.6                               MIT OR Apache-2.0   [N014, N025]
+MWL  num-traits 0.2.19                               MIT OR Apache-2.0   [N014, N025]
+M--  objc2 0.6.5                                     MIT   [N027, N028]
+M--  objc2-app-kit 0.3.2                             Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-core-foundation 0.3.2                     Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-core-graphics 0.3.2                       Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-core-text 0.3.2                           Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-encode 4.1.0                              MIT   [N027, N028]
+M--  objc2-foundation 0.3.2                          MIT   [N027, N028]
+M--  objc2-image-io 0.3.2                            Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-io-kit 0.3.2                              Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-io-surface 0.3.2                          Zlib OR Apache-2.0 OR MIT   [N027, N028]
+M--  objc2-quartz-core 0.3.2                         Zlib OR Apache-2.0 OR MIT   [N027, N028]
+MWL  ogg_pager 0.8.0                                 MIT OR Apache-2.0   [N119]
+MWL  once_cell 1.21.4                                MIT OR Apache-2.0   [N014, N003]
+--L  openssl-probe 0.2.2                             MIT OR Apache-2.0   [N014, N037]
+MWL  ordered-float 5.5.1                             MIT   [N133]
+MWL  outref 0.5.2                                    MIT   [N136]
+MWL  oxc_sourcemap 9.0.0                             BSD-3-Clause   [N137]
+MWL  p256 0.14.0                                     Apache-2.0 OR MIT   [N004, N065]
+MWL  p384 0.14.0                                     Apache-2.0 OR MIT   [N004, N138]
+MWL  p521 0.14.1                                     Apache-2.0 OR MIT   [N004, N065]
+--L  pango 0.22.9                                    MIT   [N232, N181]
+--L  pango-sys 0.22.11                               MIT   [N181]
+--L  pangocairo 0.22.9                               MIT   [N232, N181]
+--L  pangocairo-sys 0.22.9                           MIT   [N181]
+MWL  parking_lot 0.12.5                              MIT OR Apache-2.0   [N014, N118]
+MWL  parking_lot_core 0.9.12                         MIT OR Apache-2.0   [N014, N118]
+MWL  pbkdf2 0.13.0                                   MIT OR Apache-2.0   [N004, N139]
+MWL  pem-rfc7468 1.0.0                               Apache-2.0 OR MIT   [N004, N140]
+MWL  percent-encoding 2.3.2                          MIT OR Apache-2.0   [N014, N060]
+MWL  phf 0.11.3                                      MIT   [N141]
+MWL  phf 0.14.0                                      MIT   [N141]
+MWL  phf_shared 0.11.3                               MIT   [N141]
+MWL  phf_shared 0.14.0                               MIT   [N141]
+MWL  pico-args 0.5.0                                 MIT   [N142]
+MWL  pin-project-lite 0.2.19                         Apache-2.0 OR MIT   [N072, N003]
+MWL  pkcs1 0.8.0                                     Apache-2.0 OR MIT   [N004, N053]
+MWL  pkcs8 0.11.0                                    Apache-2.0 OR MIT   [N004, N043]
+MWL  png 0.18.1                                      MIT OR Apache-2.0   [N014, N143]
+MWL  poly1305 0.9.1                                  Apache-2.0 OR MIT   [N004, N144]
+MWL  polycool 0.4.0                                  MIT OR Apache-2.0   [N040, N074]
+MWL  polyval 0.7.3                                   Apache-2.0 OR MIT   [N004, N007]
+MWL  potential_utf 0.1.6                             Unicode-3.0   [N107]
+MWL  precomputed-hash 0.1.1                          MIT   [N145]
+MWL  primefield 0.14.0                               Apache-2.0 OR MIT   [N004, N146]
+MWL  primeorder 0.14.0                               Apache-2.0 OR MIT   [N004, N147]
+MWL  pxfm 0.2.5                                      BSD-3-Clause OR Apache-2.0   [N131, N132]
+MWL  quick-error 2.0.1                               MIT/Apache-2.0   [N049, N148]
+MWL  quickjs-jit 0.15.5                              MIT   [N149]
+MWL  quickjs-jit-core 0.15.5                         MIT   [N149]
+MWL  quickjs-jit-stdlib 0.15.5                       Apache-2.0   [N040, N150]
+MWL  quickjs-jit-sys 0.15.5                          MIT   [N149, N151]
+MWL  rand 0.10.5                                     MIT OR Apache-2.0   [N152, N153, N154]
+MWL  rand_core 0.10.1                                MIT OR Apache-2.0   [N155, N156, N157]
+MWL  read-fonts 0.47.0                               MIT OR Apache-2.0   [N080, N081]
+-WL  ref-cast 1.0.27                                 MIT OR Apache-2.0   [N012, N003]
+MWL  regex 1.13.2                                    MIT OR Apache-2.0   [N014, N025]
+MWL  regex-automata 0.4.19                           MIT OR Apache-2.0   [N014, N025]
+MWL  regex-lite 0.1.9                                MIT OR Apache-2.0   [N014, N025]
+MWL  regex-syntax 0.8.12                             MIT OR Apache-2.0   [N014, N025, N158]
+MWL  relative-path 2.1.0                             MIT OR Apache-2.0   [N014, N025]
+MWL  resvg 0.51.0                                    Apache-2.0 OR MIT   [N072, N159]
+MWL  rfc6979 0.6.0                                   Apache-2.0 OR MIT   [N062, N063]
+MWL  rgb 0.8.53                                      MIT   [N160]
+-WL  ring 0.17.14                                    Apache-2.0 AND ISC   [N161, N162, N163, N164, N165, N014]
+MWL  roxmltree 0.21.3                                MIT OR Apache-2.0   [N014, N166]
+MWL  rsa 0.10.0                                      MIT OR Apache-2.0   [N014, N003]
+MWL  rust-i18n 4.2.4                                 MIT   [N167]
+MWL  rust-i18n-support 4.2.4                         MIT   [N167]
+MWL  rustc-hash 2.1.5                                Apache-2.0 OR MIT   [N012, N003]
+M-L  rustix 1.1.7                                    Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N168, N014, N015, N003]
+--L  rustix-linux-procfs 0.1.1                       Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT   [N239, N014, N015, N003]
+-WL  rustls 0.23.49                                  Apache-2.0 OR ISC OR MIT   [N014, N169, N170]
+--L  rustls-native-certs 0.8.5                       Apache-2.0 OR ISC OR MIT   [N240, N014, N169, N170]
+-WL  rustls-pki-types 1.16.0                         MIT OR Apache-2.0   [N171, N172]
+-WL  rustls-platform-verifier 0.7.1                  MIT OR Apache-2.0   [N040, N173]
+-WL  rustls-webpki 0.103.17                          ISC   [N174]
+MWL  ryu 1.0.23                                      Apache-2.0 OR BSL-1.0   [N012, N175]
+MWL  scopeguard 1.2.0                                MIT OR Apache-2.0   [N014, N176]
+MWL  sec1 0.8.1                                      Apache-2.0 OR MIT   [N004, N053]
+MWL  semver 1.0.28                                   MIT OR Apache-2.0   [N012, N003]
+MWL  serde 1.0.230                                   MIT OR Apache-2.0   [N012, N003]
+MWL  serde_core 1.0.230                              MIT OR Apache-2.0   [N012, N003]
+MWL  serde_json 1.0.158                              MIT OR Apache-2.0   [N012, N003]
+MWL  sha1 0.11.0                                     MIT OR Apache-2.0   [N004, N124]
+MWL  sha2 0.11.3                                     MIT OR Apache-2.0   [N004, N124]
+MWL  sha3 0.12.0                                     MIT OR Apache-2.0   [N004, N177]
+MWL  shake 0.1.0                                     MIT OR Apache-2.0   [N004, N056]
+MWL  signature 3.0.0                                 Apache-2.0 OR MIT   [N004, N063]
+MWL  simd-adler32 0.3.10                             MIT   [N178]
+MWL  simd-json 0.18.1                                Apache-2.0 OR MIT   [N040, N093]
+MWL  simdutf8 0.1.5                                  MIT OR Apache-2.0   [N072, N092]
+MWL  simplecss 0.2.2                                 Apache-2.0 OR MIT   [N014, N179]
+MWL  siphasher 1.0.6                                 MIT OR Apache-2.0   [N180, N040, N181]
+MWL  skrifa 0.50.0                                   MIT OR Apache-2.0   [N080, N081]
+--L  slab 0.4.12                                     MIT   [N241]
+MWL  slotmap 1.1.1                                   Zlib   [N182]
+MWL  smallvec 1.16.8                                 MIT OR Apache-2.0   [N014, N183]
+MWL  socket2 0.6.7                                   MIT OR Apache-2.0   [N014, N037]
+MWL  spki 0.8.1                                      Apache-2.0 OR MIT   [N004, N053]
+MWL  sponge-cursor 0.1.0                             MIT OR Apache-2.0   [N004, N056]
+MWL  stable_deref_trait 1.2.1                        MIT OR Apache-2.0   [N014, N184]
+MWL  strict-num 0.1.1                                MIT   [N185]
+MWL  string_cache 0.8.9                              MIT OR Apache-2.0   [N014, N046]
+MWL  subtle 2.6.1                                    BSD-3-Clause   [N186]
+MWL  svgtypes 0.16.2                                 Apache-2.0 OR MIT   [N014, N187]
+MWL  symphonia 0.6.1                                 MPL-2.0   [N231]
+MWL  symphonia-bundle-flac 0.6.1                     MPL-2.0   [N231]
+MWL  symphonia-bundle-mp3 0.6.1                      MPL-2.0   [N231]
+MWL  symphonia-codec-pcm 0.6.1                       MPL-2.0   [N231]
+MWL  symphonia-common 0.6.1                          MPL-2.0   [N231]
+MWL  symphonia-core 0.6.1                            MPL-2.0   [N231]
+MWL  symphonia-format-riff 0.6.1                     MPL-2.0   [N231]
+MWL  symphonia-metadata 0.6.1                        MPL-2.0   [N231]
+MWL  taffy 0.17.0                                    MIT   [N188]
+MWL  tar 0.4.47                                      MIT OR Apache-2.0   [N014, N189]
+MWL  tendril 0.4.3                                   MIT/Apache-2.0   [N014, N085]
+MWL  thiserror 2.0.28                                MIT OR Apache-2.0   [N012, N003]
+MWL  tiny-skia 0.12.0                                BSD-3-Clause   [N190]
+MWL  tiny-skia-path 0.12.0                           BSD-3-Clause   [N190]
+MWL  tinystr 0.8.5                                   Unicode-3.0   [N107]
+MWL  tinyvec 1.13.3                                  Zlib OR Apache-2.0 OR MIT   [N040, N191, N032]
+MWL  tokio 1.55.1                                    MIT   [N192]
+MWL  tracing 0.1.45                                  MIT   [N193]
+MWL  tracing-core 0.1.37                             MIT   [N193, N194]
+MWL  triomphe 0.1.17                                 MIT OR Apache-2.0   [N195, N196]
+MWL  typed-path 0.13.0                               MIT OR Apache-2.0   [N012, N003]
+MWL  typenum 1.20.1                                  MIT OR Apache-2.0   [N197, N198, N199]
+MWL  unicode-bidi 0.3.18                             MIT OR Apache-2.0   [N200, N014, N201]
+MWL  unicode-id 0.3.7                                MIT OR Apache-2.0   [N202, N014, N201]
+MWL  unicode-linebreak 0.1.5                         Apache-2.0   [N040]
+MWL  unicode-properties 0.1.5                        (MIT OR Apache-2.0) AND Unicode-3.0   [N202, N014, N201, N095]
+MWL  unicode-script 0.5.9                            MIT OR Apache-2.0   [N203, N196]
+MWL  unicode-segmentation 1.14.0                     MIT OR Apache-2.0   [N202, N014, N201]
+MWL  unicode-vo 0.1.0                                MIT/Apache-2.0   [N014, N179]
+MWL  unicode-width 0.2.3                             MIT OR Apache-2.0   [N202, N014, N201]
+MWL  universal-hash 0.6.1                            MIT OR Apache-2.0   [N004, N204]
+-WL  untrusted 0.9.0                                 ISC   [N205]
+-WL  ureq 3.5.2                                      MIT OR Apache-2.0   [N040, N206]
+-WL  ureq-proto 0.7.3                                MIT OR Apache-2.0   [N040, N207]
+MWL  url 2.5.9                                       MIT OR Apache-2.0   [N014, N060]
+MWL  usvg 0.51.0                                     Apache-2.0 OR MIT   [N072, N159]
+MWL  utf-8 0.7.6                                     MIT OR Apache-2.0   [N012, N003]
+-WL  utf8-zero 0.8.1                                 MIT OR Apache-2.0   [N012, N003]
+MWL  utf8_iter 1.1.0                                 Apache-2.0 OR MIT   [N208, N040, N209]
+MWL  utf_types 1.0.0                                 Apache-2.0 OR MIT   [N210, N040, N209]
+MWL  value-trait 0.12.3                              Apache-2.0/MIT   [N040, N093]
+MWL  vsimd 0.8.0                                     MIT   [N023]
+-WL  webpki-roots 1.0.12                             CDLA-Permissive-2.0   [N211]
+MWL  weezl 0.1.12                                    MIT OR Apache-2.0   [N014, N212]
+-W-  windows 0.62.2                                  MIT OR Apache-2.0   [N213, N214]
+-W-  windows-collections 0.3.2                       MIT OR Apache-2.0   [N213, N214]
+-W-  windows-core 0.62.2                             MIT OR Apache-2.0   [N213, N214]
+-W-  windows-future 0.3.2                            MIT OR Apache-2.0   [N213, N214]
+-W-  windows-link 0.101.0                            MIT OR Apache-2.0   [N213, N214]
+-W-  windows-link 0.2.1                              MIT OR Apache-2.0   [N213, N214]
+-W-  windows-numerics 0.3.1                          MIT OR Apache-2.0   [N213, N214]
+-W-  windows-result 0.4.1                            MIT OR Apache-2.0   [N213, N214]
+-W-  windows-strings 0.5.1                           MIT OR Apache-2.0   [N213, N214]
+-W-  windows-sys 0.101.0                             MIT OR Apache-2.0   [N213, N214]
+-W-  windows-sys 0.61.2                              MIT OR Apache-2.0   [N213, N214]
+-W-  windows-threading 0.2.1                         MIT OR Apache-2.0   [N213, N214]
+-W-  winx 0.36.5                                     Apache-2.0 WITH LLVM-exception   [N015]
+MWL  wnaf 0.14.1                                     Apache-2.0 OR MIT   [N004, N215]
+MWL  writeable 0.6.4                                 Unicode-3.0   [N107]
+MWL  wuff 0.2.10                                     MIT   [N216]
+MWL  x25519-dalek 3.0.0                              BSD-3-Clause   [N217]
+MWL  xml5ever 0.18.1                                 MIT OR Apache-2.0   [N014, N099]
+MWL  xmlwriter 0.1.0                                 MIT   [N218]
+MWL  yoke 0.8.4                                      Unicode-3.0   [N107]
+MWL  zerocopy 0.8.66                                 BSD-2-Clause OR Apache-2.0 OR MIT   [N219, N220, N221]
+MWL  zerofrom 0.1.8                                  Unicode-3.0   [N107]
+MWL  zeroize 1.9.2                                   Apache-2.0 OR MIT   [N040, N116]
+MWL  zerotrie 0.2.5                                  Unicode-3.0   [N107]
+MWL  zerovec 0.11.9                                  Unicode-3.0   [N107]
+MWL  zip 9.10.1                                      MIT   [N194]
+MWL  zlib-rs 0.6.10                                  Zlib   [N222]
+MWL  zmij 1.0.23                                     MIT   [N003]
+MWL  zopfli 0.8.4                                    Apache-2.0   [N223]
+MWL  zstd 0.14.6                                     BSD-3-Clause   [N224]
+MWL  zstd-safe 8.5.0                                 BSD-3-Clause   [N224]
+MWL  zstd-sys 2.2.1+zstd.1.6.0                       BSD-3-Clause AND BSD-2-Clause   [N224, N225, N226, N227]
+MWL  zune-core 0.5.6                                 MIT OR Apache-2.0 OR Zlib   [N040, N228, N229]
+MWL  zune-jpeg 0.5.19                                MIT OR Apache-2.0 OR Zlib   [N040, N228, N229]
 
 Notices
 -------
@@ -591,10 +629,11 @@ limitations under the License.
 adler2 2.0.1, allocator-api2 0.2.22, ambient-authority 0.0.2, async-lock 3.5.0
 cap-primitives 4.0.3, cap-std 4.0.3, event-listener 5.4.2, event-listener-strategy 0.5.4
 fs-set-times 0.20.4, group 0.14.0, io-extras 0.19.1, io-lifetimes 2.0.4, io-lifetimes 3.0.2
-itoa 1.0.19, lazy_static 1.5.1, once_cell 1.21.4, pin-project-lite 0.2.19, ref-cast 1.0.27
-rsa 0.10.0, rustc-hash 2.1.5, rustix 1.1.7, semver 1.0.28, serde 1.0.230
-serde_core 1.0.230, serde_json 1.0.158, thiserror 2.0.28, typed-path 0.13.0, utf-8 0.7.6
-utf8-zero 0.8.1, zmij 1.0.23
+itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, once_cell 1.21.4
+pin-project-lite 0.2.19, ref-cast 1.0.27, rsa 0.10.0, rustc-hash 2.1.5, rustix 1.1.7
+rustix-linux-procfs 0.1.1, semver 1.0.28, serde 1.0.230, serde_core 1.0.230
+serde_json 1.0.158, thiserror 2.0.28, typed-path 0.13.0, utf-8 0.7.6, utf8-zero 0.8.1
+zmij 1.0.23
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1225,16 +1264,16 @@ event-listener-strategy 0.5.4, ff 0.14.0, filetime 0.2.30, flate2 1.2.0
 form_urlencoded 1.2.3, fs-set-times 0.20.4, futf 0.1.5, gif 0.14.2, group 0.14.0
 hashbrown 0.16.1, hashbrown 0.17.2, html5ever 0.27.0, httparse 1.10.1, idna 1.1.0
 idna_adapter 1.2.2, indexmap 2.15.0, io-extras 0.19.1, io-lifetimes 2.0.4
-io-lifetimes 3.0.2, lazy_static 1.5.1, lock_api 0.4.14, log 0.4.35, markup5ever 0.12.1
-markup5ever_rcdom 0.3.0, num-complex 0.4.6, num-traits 0.2.19, once_cell 1.21.4
-parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, png 0.18.1
-regex 1.13.2, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12
-relative-path 2.1.0, ring 0.17.14, roxmltree 0.21.3, rsa 0.10.0, rustix 1.1.7
-rustls 0.23.49, scopeguard 1.2.0, simplecss 0.2.2, smallvec 1.16.8, socket2 0.6.7
-stable_deref_trait 1.2.1, string_cache 0.8.9, svgtypes 0.16.2, tar 0.4.47, tendril 0.4.3
-unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-properties 0.1.5
-unicode-segmentation 1.14.0, unicode-vo 0.1.0, unicode-width 0.2.3, url 2.5.9, weezl 0.1.12
-xml5ever 0.18.1
+io-lifetimes 3.0.2, lazy_static 1.5.1, linux-raw-sys 0.12.1, lock_api 0.4.14, log 0.4.35
+markup5ever 0.12.1, markup5ever_rcdom 0.3.0, num-complex 0.4.6, num-traits 0.2.19
+once_cell 1.21.4, openssl-probe 0.2.2, parking_lot 0.12.5, parking_lot_core 0.9.12
+percent-encoding 2.3.2, png 0.18.1, regex 1.13.2, regex-automata 0.4.19, regex-lite 0.1.9
+regex-syntax 0.8.12, relative-path 2.1.0, ring 0.17.14, roxmltree 0.21.3, rsa 0.10.0
+rustix 1.1.7, rustix-linux-procfs 0.1.1, rustls 0.23.49, rustls-native-certs 0.8.5
+scopeguard 1.2.0, simplecss 0.2.2, smallvec 1.16.8, socket2 0.6.7, stable_deref_trait 1.2.1
+string_cache 0.8.9, svgtypes 0.16.2, tar 0.4.47, tendril 0.4.3, unicode-bidi 0.3.18
+unicode-id 0.3.7, unicode-properties 0.1.5, unicode-segmentation 1.14.0, unicode-vo 0.1.0
+unicode-width 0.2.3, url 2.5.9, weezl 0.1.12, xml5ever 0.18.1
 
 Apache License
                         Version 2.0, January 2004
@@ -1440,7 +1479,8 @@ limitations under the License.
 
 [N015]
 ambient-authority 0.0.2, cap-primitives 4.0.3, cap-std 4.0.3, fs-set-times 0.20.4
-io-extras 0.19.1, io-lifetimes 2.0.4, io-lifetimes 3.0.2, rustix 1.1.7, winx 0.36.5
+io-extras 0.19.1, io-lifetimes 2.0.4, io-lifetimes 3.0.2, linux-raw-sys 0.12.1
+rustix 1.1.7, rustix-linux-procfs 0.1.1, winx 0.36.5
 
 Apache License
                            Version 2.0, January 2004
@@ -2290,7 +2330,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 [N037]
-cfg-if 1.0.5, filetime 0.2.30, socket2 0.6.7
+cfg-if 1.0.5, filetime 0.2.30, openssl-probe 0.2.2, socket2 0.6.7
 
 Copyright (c) 2014 Alex Crichton
 
@@ -4888,9 +4928,10 @@ These files supply the missing notices; they do not change that already
 published archive or relicense the upstream portions.
 
 [N072]
-fdeflate 0.3.7, fearless_simd 1.4.0, filtra 0.1.1, filtra_core 0.1.1, filtra_kernels 0.1.1
-filtra_types 0.1.1, half 2.7.1, image 0.25.10, image-webp 0.2.5, miniz_oxide 0.8.9
-miniz_oxide 0.9.1, pin-project-lite 0.2.19, resvg 0.51.0, simdutf8 0.1.5, usvg 0.51.0
+fdeflate 0.3.7, fearless_simd 1.4.0, field-offset 0.3.8, filtra 0.1.1, filtra_core 0.1.1
+filtra_kernels 0.1.1, filtra_types 0.1.1, half 2.7.1, image 0.25.10, image-webp 0.2.5
+miniz_oxide 0.8.9, miniz_oxide 0.9.1, pin-project-lite 0.2.19, resvg 0.51.0, simdutf8 0.1.5
+usvg 0.51.0
 
 Apache License
                            Version 2.0, January 2004
@@ -8247,9 +8288,9 @@ THE SOFTWARE.
 
 [N135]
 nsh-base 0.12.0, nsh-core 0.12.0, nsh-engine 0.12.0, nsh-i18n 0.12.0, nsh-js 0.12.0
-nsh-macos-app 0.12.0, nsh-package 0.12.0, nsh-platform-apple 0.12.0
-nsh-platform-macos 0.12.0, nsh-platform-windows 0.12.0, nsh-updater 0.12.0
-nsh-windows-app 0.12.0
+nsh-linux-app 0.12.0, nsh-macos-app 0.12.0, nsh-package 0.12.0, nsh-platform-apple 0.12.0
+nsh-platform-linux 0.12.0, nsh-platform-macos 0.12.0, nsh-platform-windows 0.12.0
+nsh-updater 0.12.0, nsh-windows-app 0.12.0
 
 Copyright 2026 Longbridge <https://longbridge.com>
 
@@ -9878,7 +9919,7 @@ is licensed under:
 at your option.
 
 [N169]
-rustls 0.23.49
+rustls 0.23.49, rustls-native-certs 0.8.5
 
 ISC License (ISC)
 Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>
@@ -9897,7 +9938,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 [N170]
-rustls 0.23.49
+rustls 0.23.49, rustls-native-certs 0.8.5
 
 Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
 
@@ -10358,7 +10399,11 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 [N181]
-siphasher 1.0.6
+cairo-rs 0.22.11, cairo-sys-rs 0.22.9, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9
+gdk4 0.11.5, gdk4-sys 0.11.5, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-sys 0.22.11
+gobject-sys 0.22.9, graphene-rs 0.22.8, graphene-sys 0.22.9, gsk4 0.11.5, gsk4-sys 0.11.5
+gtk4 0.11.5, gtk4-sys 0.11.5, pango 0.22.9, pango-sys 0.22.11, pangocairo 0.22.9
+pangocairo-sys 0.22.9, siphasher 1.0.6
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -13136,3 +13181,441 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
+
+[N232]
+cairo-rs 0.22.11, gdk-pixbuf 0.22.11, gdk4 0.11.5, gio 0.22.11, glib 0.22.11
+graphene-rs 0.22.8, gsk4 0.11.5, gtk4 0.11.5, pango 0.22.9, pangocairo 0.22.9
+
+The gtk-rs Project is licensed under the MIT license, see the LICENSE file or
+<http://opensource.org/licenses/MIT>.
+
+Copyrights in the gtk-rs Project project are retained by their contributors.
+No copyright assignment is required to contribute to the gtk-rs Project
+project.
+
+For full authorship information, see the version control history.
+
+This project provides interoperability with various GNOME libraries but
+doesn't distribute any parts of them. Distributing compiled libraries and
+executables that link to those libraries may be subject to terms of the GNU
+LGPL or other licenses. For more information check the license of each GNOME
+library.
+
+[N233]
+field-offset 0.3.8
+
+MIT License
+
+Copyright (c) 2016-2021 Diggory Blake, and other contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+[N234]
+fontconfig-parser 0.5.9
+
+MIT License
+
+Copyright (c) 2021 Riey
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+[N235]
+futures-channel 0.3.34, futures-core 0.3.34, futures-executor 0.3.34, futures-io 0.3.34
+futures-task 0.3.34, futures-util 0.3.34
+
+Apache License
+                        Version 2.0, January 2004
+                     http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+   "License" shall mean the terms and conditions for use, reproduction,
+   and distribution as defined by Sections 1 through 9 of this document.
+
+   "Licensor" shall mean the copyright owner or entity authorized by
+   the copyright owner that is granting the License.
+
+   "Legal Entity" shall mean the union of the acting entity and all
+   other entities that control, are controlled by, or are under common
+   control with that entity. For the purposes of this definition,
+   "control" means (i) the power, direct or indirect, to cause the
+   direction or management of such entity, whether by contract or
+   otherwise, or (ii) ownership of fifty percent (50%) or more of the
+   outstanding shares, or (iii) beneficial ownership of such entity.
+
+   "You" (or "Your") shall mean an individual or Legal Entity
+   exercising permissions granted by this License.
+
+   "Source" form shall mean the preferred form for making modifications,
+   including but not limited to software source code, documentation
+   source, and configuration files.
+
+   "Object" form shall mean any form resulting from mechanical
+   transformation or translation of a Source form, including but
+   not limited to compiled object code, generated documentation,
+   and conversions to other media types.
+
+   "Work" shall mean the work of authorship, whether in Source or
+   Object form, made available under the License, as indicated by a
+   copyright notice that is included in or attached to the work
+   (an example is provided in the Appendix below).
+
+   "Derivative Works" shall mean any work, whether in Source or Object
+   form, that is based on (or derived from) the Work and for which the
+   editorial revisions, annotations, elaborations, or other modifications
+   represent, as a whole, an original work of authorship. For the purposes
+   of this License, Derivative Works shall not include works that remain
+   separable from, or merely link (or bind by name) to the interfaces of,
+   the Work and Derivative Works thereof.
+
+   "Contribution" shall mean any work of authorship, including
+   the original version of the Work and any modifications or additions
+   to that Work or Derivative Works thereof, that is intentionally
+   submitted to Licensor for inclusion in the Work by the copyright owner
+   or by an individual or Legal Entity authorized to submit on behalf of
+   the copyright owner. For the purposes of this definition, "submitted"
+   means any form of electronic, verbal, or written communication sent
+   to the Licensor or its representatives, including but not limited to
+   communication on electronic mailing lists, source code control systems,
+   and issue tracking systems that are managed by, or on behalf of, the
+   Licensor for the purpose of discussing and improving the Work, but
+   excluding communication that is conspicuously marked or otherwise
+   designated in writing by the copyright owner as "Not a Contribution."
+
+   "Contributor" shall mean Licensor and any individual or Legal Entity
+   on behalf of whom a Contribution has been received by Licensor and
+   subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   copyright license to reproduce, prepare Derivative Works of,
+   publicly display, publicly perform, sublicense, and distribute the
+   Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   (except as stated in this section) patent license to make, have made,
+   use, offer to sell, sell, import, and otherwise transfer the Work,
+   where such license applies only to those patent claims licensable
+   by such Contributor that are necessarily infringed by their
+   Contribution(s) alone or by combination of their Contribution(s)
+   with the Work to which such Contribution(s) was submitted. If You
+   institute patent litigation against any entity (including a
+   cross-claim or counterclaim in a lawsuit) alleging that the Work
+   or a Contribution incorporated within the Work constitutes direct
+   or contributory patent infringement, then any patent licenses
+   granted to You under this License for that Work shall terminate
+   as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the
+   Work or Derivative Works thereof in any medium, with or without
+   modifications, and in Source or Object form, provided that You
+   meet the following conditions:
+
+   (a) You must give any other recipients of the Work or
+       Derivative Works a copy of this License; and
+
+   (b) You must cause any modified files to carry prominent notices
+       stating that You changed the files; and
+
+   (c) You must retain, in the Source form of any Derivative Works
+       that You distribute, all copyright, patent, trademark, and
+       attribution notices from the Source form of the Work,
+       excluding those notices that do not pertain to any part of
+       the Derivative Works; and
+
+   (d) If the Work includes a "NOTICE" text file as part of its
+       distribution, then any Derivative Works that You distribute must
+       include a readable copy of the attribution notices contained
+       within such NOTICE file, excluding those notices that do not
+       pertain to any part of the Derivative Works, in at least one
+       of the following places: within a NOTICE text file distributed
+       as part of the Derivative Works; within the Source form or
+       documentation, if provided along with the Derivative Works; or,
+       within a display generated by the Derivative Works, if and
+       wherever such third-party notices normally appear. The contents
+       of the NOTICE file are for informational purposes only and
+       do not modify the License. You may add Your own attribution
+       notices within Derivative Works that You distribute, alongside
+       or as an addendum to the NOTICE text from the Work, provided
+       that such additional attribution notices cannot be construed
+       as modifying the License.
+
+   You may add Your own copyright statement to Your modifications and
+   may provide additional or different license terms and conditions
+   for use, reproduction, or distribution of Your modifications, or
+   for any such Derivative Works as a whole, provided Your use,
+   reproduction, and distribution of the Work otherwise complies with
+   the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise,
+   any Contribution intentionally submitted for inclusion in the Work
+   by You to the Licensor shall be under the terms and conditions of
+   this License, without any additional terms or conditions.
+   Notwithstanding the above, nothing herein shall supersede or modify
+   the terms of any separate license agreement you may have executed
+   with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+   names, trademarks, service marks, or product names of the Licensor,
+   except as required for reasonable and customary use in describing the
+   origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or
+   agreed to in writing, Licensor provides the Work (and each
+   Contributor provides its Contributions) on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+   implied, including, without limitation, any warranties or conditions
+   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+   PARTICULAR PURPOSE. You are solely responsible for determining the
+   appropriateness of using or redistributing the Work and assume any
+   risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory,
+   whether in tort (including negligence), contract, or otherwise,
+   unless required by applicable law (such as deliberate and grossly
+   negligent acts) or agreed to in writing, shall any Contributor be
+   liable to You for damages, including any direct, indirect, special,
+   incidental, or consequential damages of any character arising as a
+   result of this License or out of the use or inability to use the
+   Work (including but not limited to damages for loss of goodwill,
+   work stoppage, computer failure or malfunction, or any and all
+   other commercial damages or losses), even if such Contributor
+   has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing
+   the Work or Derivative Works thereof, You may choose to offer,
+   and charge a fee for, acceptance of support, warranty, indemnity,
+   or other liability obligations and/or rights consistent with this
+   License. However, in accepting such obligations, You may act only
+   on Your own behalf and on Your sole responsibility, not on behalf
+   of any other Contributor, and only if You agree to indemnify,
+   defend, and hold each Contributor harmless for any liability
+   incurred by, or claims asserted against, such Contributor by reason
+   of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+
+   To apply the Apache License to your work, attach the following
+   boilerplate notice, with the fields enclosed by brackets "[]"
+   replaced with your own identifying information. (Don't include
+   the brackets!)  The text should be enclosed in the appropriate
+   comment syntax for the file format. We also recommend that a
+   file or class name and description of purpose be included on the
+   same "printed page" as the copyright notice for easier
+   identification within third-party archives.
+
+Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+[N236]
+futures-channel 0.3.34, futures-core 0.3.34, futures-executor 0.3.34, futures-io 0.3.34
+futures-task 0.3.34, futures-util 0.3.34
+
+Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+[N237]
+linux-raw-sys 0.12.1
+
+Short version for non-lawyers:
+
+`linux-raw-sys` is triple-licensed under Apache 2.0 with the LLVM Exception,
+Apache 2.0, and MIT terms.
+
+
+Longer version:
+
+Copyrights in the `linux-raw-sys` project are retained by their contributors.
+No copyright assignment is required to contribute to the `linux-raw-sys`
+project.
+
+Some files include code derived from Rust's `libstd`; see the comments in
+the code for details.
+
+Except as otherwise noted (below and/or in individual files), `linux-raw-sys`
+is licensed under:
+
+ - the Apache License, Version 2.0, with the LLVM Exception
+   <LICENSE-Apache-2.0_WITH_LLVM-exception> or
+   <http://llvm.org/foundation/relicensing/LICENSE.txt>
+ - the Apache License, Version 2.0
+   <LICENSE-APACHE> or
+   <http://www.apache.org/licenses/LICENSE-2.0>,
+ - or the MIT license
+   <LICENSE-MIT> or
+   <http://opensource.org/licenses/MIT>,
+
+at your option.
+
+[N238]
+memoffset 0.9.1
+
+Copyright (c) 2017 Gilad Naaman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+[N239]
+rustix-linux-procfs 0.1.1
+
+Short version for non-lawyers:
+
+`rustix-linux-procfs` is triple-licensed under Apache 2.0 with the LLVM Exception,
+Apache 2.0, and MIT terms.
+
+
+Longer version:
+
+Copyrights in the `rustix-linux-procfs` project are retained by their contributors.
+No copyright assignment is required to contribute to the `rustix-linux-procfs`
+project.
+
+Some files include code derived from Rust's `libstd`; see the comments in
+the code for details.
+
+Except as otherwise noted (below and/or in individual files), `rustix-linux-procfs`
+is licensed under:
+
+ - the Apache License, Version 2.0, with the LLVM Exception
+   <LICENSE-Apache-2.0_WITH_LLVM-exception> or
+   <http://llvm.org/foundation/relicensing/LICENSE.txt>
+ - the Apache License, Version 2.0
+   <LICENSE-APACHE> or
+   <http://www.apache.org/licenses/LICENSE-2.0>,
+ - or the MIT license
+   <LICENSE-MIT> or
+   <http://opensource.org/licenses/MIT>,
+
+at your option.
+
+[N240]
+rustls-native-certs 0.8.5
+
+Rustls is distributed under the following three licenses:
+
+- Apache License version 2.0.
+- MIT license.
+- ISC license.
+
+These are included as LICENSE-APACHE, LICENSE-MIT and LICENSE-ISC
+respectively.  You may use this software under the terms of any
+of these licenses, at your option.
+
+[N241]
+slab 0.4.12
+
+Copyright (c) 2019 Carl Lerche
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
