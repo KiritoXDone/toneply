@@ -1,0 +1,11 @@
+{
+  "format": "toneply.source",
+  "api": "1.0",
+  "version": "0.1.0",
+  "build": 2,
+  "key": "islandwords",
+  "name": "岛屿配文 · 示例",
+  "description": "仅在你主动选用时，为 Toneply 随附试听曲《潮汐来信》提供离线双语示例配文。",
+  "permissions": {},
+  "operations": ["findLyrics"]
+}

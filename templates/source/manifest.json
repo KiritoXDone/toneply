@@ -1,0 +1,65 @@
+{
+  "format": "toneply.source",
+  "api": "1.0",
+  "version": "0.1.0",
+  "build": 2,
+  "key": "island",
+  "name": "岛屿电台 · 示例",
+  "description": "纯离线模拟。虚构曲库和节目均播放同一段 Toneply 原创试听，账户和设备仅在当前会话中有效。",
+  "permissions": {},
+  "operations": [
+    "home", "charts", "recommendations", "songs", "suggest", "searchSongs",
+    "searchCollections", "song", "stream", "lyrics",
+    "profile", "signIn", "signOut", "settings", "setSetting",
+    "playlists", "playlist", "createPlaylist", "renamePlaylist", "deletePlaylist",
+    "addToPlaylist", "removeFromPlaylist", "movePlaylistTrack",
+    "liked", "recent", "played", "like", "saveAlbum", "followArtist", "savePlaylist", "savedAlbums",
+    "fm", "stations", "stationNext", "shows", "show", "subscribeShow", "likeEpisode",
+    "comments", "postComment", "likeComment", "devices", "remoteState", "remoteUse",
+    "remotePlay", "remotePause", "remoteResume", "remoteSeek", "remoteVolume"
+  ],
+  "requiresAccount": [
+    "signOut", "playlists", "playlist", "createPlaylist", "renamePlaylist", "deletePlaylist",
+    "addToPlaylist", "removeFromPlaylist", "movePlaylistTrack",
+    "liked", "recent", "played", "like", "saveAlbum", "followArtist", "savePlaylist", "savedAlbums",
+    "subscribeShow", "likeEpisode", "postComment", "likeComment", "devices", "remoteState", "remoteUse",
+    "remotePlay", "remotePause", "remoteResume", "remoteSeek", "remoteVolume"
+  ],
+  "pages": [
+    { "id": "pier", "title": "码头推荐" },
+    { "id": "shelf", "title": "岛上唱片架" }
+  ],
+  "options": [
+    {
+      "id": "mood",
+      "title": "首页氛围",
+      "choices": [
+        { "id": "dawn", "title": "晨光" },
+        { "id": "dusk", "title": "暮色" }
+      ],
+      "initial": "dawn"
+    }
+  ],
+  "qualities": [
+    { "id": "demo-a", "label": "演示 A · 同一 MP3" },
+    { "id": "demo-b", "label": "演示 B · 同一 MP3" }
+  ],
+  "locales": {
+    "en": {
+      "岛屿电台 · 示例": "Island Radio · Demo",
+      "纯离线模拟。虚构曲库和节目均播放同一段 Toneply 原创试听，账户和设备仅在当前会话中有效。": "Offline demo. All fictional tracks and episodes play one Toneply original sample. The account and devices last for this session only.",
+      "码头推荐": "Pier picks",
+      "岛上唱片架": "Island record shelf",
+      "首页氛围": "Home mood",
+      "晨光": "Dawn",
+      "暮色": "Dusk",
+      "演示 A · 同一 MP3": "Demo A · Same MP3",
+      "演示 B · 同一 MP3": "Demo B · Same MP3",
+      "本期试听 · 示例": "Featured sample · Demo",
+      "岛屿歌单 · 示例": "Island playlists · Demo",
+      "专辑巡游 · 示例": "Album tour · Demo",
+      "已关注的音乐人 · 示例": "Followed artists · Demo",
+      "喜欢的节目 · 示例": "Liked episodes · Demo"
+    }
+  }
+}
