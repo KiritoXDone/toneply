@@ -1,74 +1,101 @@
+<img src="assets/toneply.svg" width="64" height="64" alt="Toneply 落针图标">
+
 # Toneply 叠音
 
-在 Mac 和 Windows 上听本机音乐。把音频、封面和两份歌词一起拖进窗口，点一句歌词跳到那一刻。想把屏幕留给别的事时，可以只留下迷你播放器或桌面歌词。
+一款用 NSH 构建的 macOS 与 Windows 原生音乐播放器。把音频、封面和双语歌词一起拖进来，点一句就能从那里听起。
 
-**[下载 0.1.0](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0)**　[使用指南](docs/USAGE.md) · [快捷键与平台差异](docs/PLATFORMS.md) · [性能实测](docs/RESULTS.md) · [开发文档](docs/README.md)
+**[下载最新版](https://github.com/KiritoXDone/toneply/releases/latest)**　[使用指南](docs/USAGE.md) · [快捷键](docs/PLATFORMS.md) · [性能实测](docs/RESULTS.md) · [反馈问题](https://github.com/KiritoXDone/toneply/issues) · [GPLv3](LICENSE)
 
-![播放《潮汐来信》时的封面和双语配文](docs/screenshots/stage.png)
+![《潮汐来信》的封面和随播放同步的中英配文](docs/screenshots/stage.png)
 
-## 开始听歌
+## 下载与运行
 
-| 平台 | 下载 | 使用 |
+| 平台 | 0.1.0 发行包 | 解压后 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon | [Mac 版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-macos-arm64.zip) | 解压后打开 `Toneply.app`。关闭主窗可继续播放，按 `⌘Q` 退出 |
-| Windows · x64 | [Windows 便携版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-windows-x64.zip) | 完整解压后打开目录里的 `Toneply.exe`。要在后台播放，请最小化窗口或切换到迷你播放器 |
+| macOS 14+ · Apple Silicon | [下载 Mac 版](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-macos-arm64.zip) | 打开 `Toneply.app`。关窗后可以继续听，按 `⌘Q` 退出 |
+| Windows · x64 | [下载 Windows 便携版](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/Toneply-0.1.0-windows-x64.zip) | 打开 `Toneply\Toneply.exe`，保留旁边的 `nsh` 文件夹。后台播放请最小化或切换到迷你播放器 |
 
-发行页同时提供 SHA-256 校验文件。Mac 版采用本机 ad hoc 签名，尚无 Developer ID 签名和 Apple 公证。Windows 版未做 Authenticode 签名。两个系统都可能提示无法验证发布者。
+> [!NOTE]
+> 请先完整解压。Mac 版使用本机 ad hoc 签名，尚无 Developer ID 签名和 Apple 公证。Windows 版未做 Authenticode 签名。系统可能提示无法验证发布者。
+>
+> [发行说明](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0) · [SHA256SUMS](https://github.com/KiritoXDone/toneply/releases/download/v0.1.0/SHA256SUMS) · [如何校验](docs/RELEASING.md#下载后检查) · [对应源码 ZIP](https://github.com/KiritoXDone/toneply/archive/refs/tags/v0.1.0.zip)
 
-1. **先试听**　首页点「立即播放」，听随应用提供的原创器乐[《潮汐来信》](assets/FirstPlay/README.md)。点配文跳转，滚动查看其他行。
-2. **播放自己的文件**　按 `⌘O` 或 `Ctrl+O`，或直接拖入文件。比如一起选中 `海风.flac`、`海风.lrc`、`海风.zh.lrc` 和 `海风.jpg`。可用格式取决于系统解码能力。
-3. **调整播放顺序**　点底栏队列按钮，拖动曲目排序。点击进度条定位，拖动时向上移动可精调。按 `D` 开关桌面歌词。
+## 第一次听
 
-**本版导入只在本次运行中有效。** 退出后需要重新选择本机文件。这些文件不能加入永久歌单或喜欢列表。应用不修改原文件。详见[文件配对、临时副本及清理](docs/USAGE.md#导入本机音乐)。
+1. 首页点「立即播放」，试听随应用提供的器乐[《潮汐来信》](assets/FirstPlay/README.md)。点任意一句配文即可跳转。
+2. 想听自己的歌，可以按 `⌘O` 或 `Ctrl+O`，也可以把 `海风.flac`、`海风.lrc`、`海风.zh.lrc` 和 `海风.jpg` 一起拖进窗口。可播放的格式取决于系统解码能力。
+3. 点底栏封面展开播放页，按 `T` 开关译文，按 `R` 循环当前句。要把窗口让给其他工作，按 `D` 将歌词留在桌面。
+
+**本机文件只保留到本次退出。** 它们暂时不能加入永久歌单或喜欢列表。叠音不会修改原文件。了解[文件配对、临时副本与清理](docs/USAGE.md#导入本机音乐)。
 
 ## 界面
-
-两端共用黑胶封面、双语播放页和底栏。Windows 窄窗会收起侧栏文字。播放页闲置时，窗口按钮可随播放控件一起淡出。Mac 使用独立偏好设置窗。
 
 | macOS | Windows 11 |
 | --- | --- |
 | [![Mac 首页](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Windows 首页](docs/screenshots/windows/home.png)](docs/screenshots/windows/home.png) |
 | [播放队列](docs/screenshots/queue.png) · [迷你播放器](docs/screenshots/mini.png) · [桌面歌词](docs/screenshots/lyrics.png) | [深色](docs/screenshots/windows/night.png) · [沉浸](docs/screenshots/windows/stage.png) · [唤醒](docs/screenshots/windows/awake.png) · [队列](docs/screenshots/windows/queue.png) · [窄窗](docs/screenshots/windows/narrow.png) |
 
+- **跟着歌词听**　支持 LRC、增强 LRC 和 YRC。有逐字时间标记时可以点字定位，也可以按 `L` 重听一句。手动翻词时音乐照常播放。
+- **整理队列**　按 `⌘K` 或 `Ctrl+K` 按歌名、歌手或专辑筛选本机曲目。用 `⌘J` 或 `Ctrl+J` 打开队列，拖动手柄调整顺序。
+- **精调进度**　拖动进度条时向上移动，进入精调后再左右拖动。按住空格可暂时降低音量，松开恢复。
+- **留出桌面**　锁定桌面歌词后，鼠标可以穿透浮窗。Windows 窄窗自动收起侧栏文字，沉浸播放时窗口按钮可随控制栏淡出。
+
+两端使用 NSH 原生窗口与 `AudioPlayer`，运行时无需浏览器或 Node 服务。[性能记录](docs/RESULTS.md)列出了启动、播放、暂停和恢复的实测数据、测量条件与尚未达到的目标。
+
+## 可选音乐来源
+
+本机播放无需账号或联网。主程序不预装音乐来源。在设置中可以按需[安装、切换或移除扩展](plugin-registry/README.md)。各来源能够提供的目录、账号和播放功能取决于对应服务及授权。
+
+开发新来源可以从[示例项目](templates/music-source/README.md)开始，参阅[宿主接口和权限说明](docs/SOURCES.md)。
+
 ## 本机构建
 
-Toneply 使用 NSH 0.12.0 的原生桌面窗口和 `AudioPlayer`。界面与播放状态使用 TypeScript 和 TSX，运行时无需浏览器或 Node 服务。[Rust 扩展](ext/toneply-native/)处理用户选中的文件、标签与内嵌封面、缓存预算和 Mac 程序坞图标。
-
-准备 NSH 0.12.0、TypeScript 和 Rust/Cargo。命令行可通过 `NSH`、`NSH_TSC` 指定工具路径。首次构建需准备相应平台的 NSH 和 Cargo 依赖。验证脚本另用 Python 3、Node.js 和 ffmpeg。
+准备 [NSH 0.12.0](https://github.com/longbridge/nsh/releases/tag/v0.12.0)、Rust、Cargo 和 Python 3。首次构建需要联网获取依赖。界面与播放状态使用 TypeScript 和 TSX，[Rust 扩展](ext/toneply-native/)负责文件读取、标签和内嵌封面、缓存预算及 Mac 程序坞图标。
 
 ### Apple Silicon Mac
 
 安装 Xcode 命令行工具，在仓库根目录运行以下命令。
 
 ```sh
+python3 -B scripts/desktop/lock.py
 make check test test-native test-bench
 python3 -B tests/ArchiveMac.py
-make build archive
+make archive
+python3 -B scripts/desktop/lock.py --check
 open dist/Toneply.app
 ```
 
-`make archive` 会检查应用标识、权限、签名和资源，再解压 ZIP 核对副本。运行 `make smoke-mac smoke-local smoke-stage` 可复测本机解码、拖放、双语歌词、队列和窗口切换。
-
 ### Windows x64
 
-先安装 PowerShell 7.2 或更高版本和 Windows SDK，再按 Rust 目标选择 C/C++ 工具链。0.1.0 使用 `x86_64-pc-windows-gnu` 打包。在仓库根目录运行以下命令。
+使用 PowerShell 7.2 或更高版本、Windows SDK 和 MinGW。0.1.0 使用 `x86_64-pc-windows-gnu` Rust 工具链打包。
 
 ```powershell
+python -B scripts/desktop/lock.py
 nsh check
 nsh test
-.\tests\WindowsPackage.ps1
-.\tests\WindowsArchive.ps1
+cargo test --locked --manifest-path ext/toneply-native/Cargo.toml
+pwsh -NoProfile -File tests/WindowsPackage.ps1
+pwsh -NoProfile -File tests/WindowsArchive.ps1
 .\scripts\windows\package-win.ps1
 .\scripts\windows\archive-win.ps1
+python -B scripts/desktop/lock.py --check
 ```
 
-[打包脚本](scripts/windows/package-win.ps1)映射 Rust 源码路径。在 GNU x64 工具链下，它还会映射 QuickJS 的 C 文件路径，避免把构建者的用户名带入程序。依赖已缓存时可加 `-Offline`。接着运行[归档校验](scripts/windows/archive-win.ps1)生成带校验文件的 ZIP。[本机播放测试](scripts/windows/local-smoke.ps1)使用隔离的静音样本。两端的构建产物都在 `dist/`。
+<details>
+<summary>本机验证与构建排错</summary>
 
-如果归档提示 `Local build path in Windows executable`，旧的编译缓存可能保留了本机路径。可在新开的 PowerShell 窗口里先运行 `$env:CARGO_TARGET_DIR = Join-Path $PWD '.nsh\release-clean'`，确认这个目录尚未使用，再依次重跑打包和归档脚本。原有缓存可以保留。
+- 两端的构建产物都在 `dist/`。可用 `NSH` 和 `NSH_TSC` 为构建脚本指定工具路径。部分实机测试还需 Node.js 和 ffmpeg。
+- Mac 的 `make archive` 检查应用标识、权限、签名和资源，并解压 ZIP 核对副本。运行 `make smoke-mac smoke-local smoke-stage` 可复测解码、拖放、双语歌词、队列和窗口切换。
+- Windows 的[本机播放测试](scripts/windows/local-smoke.ps1)使用隔离的静音样本。[打包脚本](scripts/windows/package-win.ps1)会映射本机源码路径。依赖已缓存时可加 `-Offline`。
+- 如果[归档校验](scripts/windows/archive-win.ps1)提示 `Local build path in Windows executable`，在新的 PowerShell 窗口将 `$env:CARGO_TARGET_DIR` 设为尚未使用的目录，再依次重跑打包与归档脚本。原有缓存可以保留。
 
-## 扩展
+</details>
 
-主程序不预装音乐来源。本机播放无需账号或联网。用户可以从设置手动安装或移除[可选扩展](docs/SOURCES.md)。扩展由各自的项目开发和分发，独立于播放器的发行包。
+## 参与项目
+
+[报告问题](https://github.com/KiritoXDone/toneply/issues/new)时，请写明系统版本、叠音版本、显示缩放和复现步骤。涉及播放问题时，请附上音频格式并隐去私人路径和账号信息。
+
+[开发文档](docs/README.md) · [架构](docs/ARCHITECTURE.md) · [测试方法](docs/BENCHMARKS.md) · [发版指南](docs/RELEASING.md) · [GitHub Actions](https://github.com/KiritoXDone/toneply/actions/workflows/release.yml)
 
 ## 许可证
 
