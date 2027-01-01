@@ -386,6 +386,43 @@ class SmokeInputs(unittest.TestCase):
         self.assertEqual([(r["test"], r["state"], r["peak"]) for r in report["checks"]],
                          [("sample", "Playing", 500), ("pause", "Paused", 0), ("resume", "Playing", 500)])
 
+    def test_left_layout_uses_fresh_state_and_only_captures_home(self):
+        right, left = Mock(), Mock()
+        report = {}
+        with tempfile.TemporaryDirectory() as temp, patch.object(smoke, "child") as child, \
+                patch.object(smoke, "Desktop", side_effect=[right, left]), patch.object(smoke, "exercise") as exercise:
+            app = Path(temp) / "Toneply"
+            child.return_value.__enter__.return_value.poll.return_value = None
+            smoke.run_layouts(app, None, Path(temp), report, None)
+            exercise.assert_called_once_with(right, report, None)
+            left.button.assert_called_once_with("立即播放")
+            left.capture.assert_called_once_with("home-left", compact=True)
+            left.choose_file.assert_not_called()
+            first, second = [call.kwargs["env"] for call in child.call_args_list]
+            for key in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+                self.assertNotEqual(first[key], second[key])
+            for env, layout in ((first, ":minimize,maximize,close"), (second, "close,minimize,maximize:")):
+                ini = Path(env["XDG_CONFIG_HOME"]) / "gtk-4.0/settings.ini"
+                self.assertEqual(ini.read_text(), f"[Settings]\ngtk-decoration-layout={layout}\n")
+
+    def test_compact_capture_requires_own_window_and_a_real_resize(self):
+        ui = object.__new__(smoke.Desktop)
+        ui.window, ui.evidence, ui.captures, ui.layout = "10", Path("."), {}, "close,minimize,maximize:"
+        ui.owned = Mock(return_value=False)
+        pixels = bytes([0, 255]) * 1280
+        with patch.object(smoke, "output") as output, patch.object(smoke.time, "sleep"), redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, "another process"):
+                ui.capture("home-left", compact=True)
+            output.assert_not_called()
+            ui.owned.return_value = True
+            output.side_effect = [b"", b"", b"1230 798", pixels, b"", b"", b"760 540", pixels]
+            with self.assertRaisesRegex(SystemExit, "compact layout"):
+                ui.capture("home-left", compact=True)
+            self.assertFalse(ui.captures)
+            ui.capture("home-left", compact=True)
+            output.assert_any_call("xdotool", "windowsize", "--sync", "10", "760", "540")
+            self.assertEqual(ui.captures["home-left"], dict(width=760, height=540, gtk_decoration_layout=ui.layout))
+
     def test_requested_picker_must_complete_or_fail_the_run(self):
         fixture = Path("ToneplyLocal.mp3")
         ui, report = self.exercise(fixture)

@@ -82,7 +82,7 @@ def measure(audible):
 
 
 class Desktop:
-    def __init__(self, runner, pulse, evidence):
+    def __init__(self, runner, pulse, evidence, captures, layout):
         # Distro GI bindings are available on the Ubuntu smoke host only.
         import gi
         gi.require_version("Atspi", "2.0")
@@ -90,6 +90,7 @@ class Desktop:
 
         self.atspi, self.gio, self.glib = Atspi, Gio, GLib
         self.runner, self.pulse, self.evidence = runner, pulse, evidence
+        self.captures, self.layout = captures, layout
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         Atspi.init()
         Atspi.set_timeout(800, 2500)
@@ -199,17 +200,24 @@ class Desktop:
         self.wait(f"MPRIS {title} {state}", matches, 11)
         print("MPRIS", title, state)
 
-    def capture(self, name):
+    def capture(self, name, *, compact=False):
         path = self.evidence / (name + ".png")
+        if compact:
+            archive.require(self.owned(self.window), "Refusing to resize another process")
+            output("xdotool", "windowsize", "--sync", self.window, "760", "540")
+        time.sleep(0.25)
         archive.require(self.owned(self.window), "Window owner changed")
         # Never capture the root display or the chooser.
-        time.sleep(0.25)
         output("import", "-silent", "-window", hex(int(self.window)), "-strip", "PNG24:" + str(path))
         w, h = map(int, output("identify", "-format", "%w %h", path).split())
         pixels = output("convert", path, "-resize", "64x40!", "-colorspace", "Gray", "-depth", "8", "gray:-")
         archive.require(w >= 760 and h >= 540 and len(pixels) == 2560 and max(pixels) - min(pixels) > 40,
                         f"Empty or undersized {name} window")
-        print(f"Captured {name} {w}x{h}")
+        if compact:
+            # Allow for GTK's client-side frame around the minimum content size.
+            archive.require(w < 900 and h < 620, "The window did not enter the compact layout")
+        self.captures[name] = dict(width=w, height=h, gtk_decoration_layout=self.layout)
+        print(f"Captured {name} {w}x{h} gtk-decoration-layout={self.layout}")
         return pixels
 
     def choose_file(self, fixture):
@@ -281,6 +289,29 @@ def exercise(ui, report, fixture=None):
     report["picker"] = "passed"
 
 
+def run_layouts(app, pulse, evidence, report, fixture):
+    # Without an XSettings daemon GTK reads settings.ini at startup. Give
+    # each launch fresh state so playback and restored bounds cannot leak.
+    report["windows"] = {}
+    for side, layout in (("right", ":minimize,maximize,close"), ("left", "close,minimize,maximize:")):
+        root = app.parent if side == "right" else app.parent / "left"
+        gtk = root / "config/gtk-4.0"
+        gtk.mkdir(parents=True)
+        (gtk / "settings.ini").write_text(f"[Settings]\ngtk-decoration-layout={layout}\n", encoding="utf-8")
+        for name in ("home", "data", "state"):
+            (root / name).mkdir(exist_ok=True)
+        env = dict(os.environ, HOME=str(root / "home"), XDG_CONFIG_HOME=str(root / "config"),
+                   XDG_DATA_HOME=str(root / "data"), XDG_STATE_HOME=str(root / "state"))
+        with child(app / "Toneply", env=env) as runner:
+            ui = Desktop(runner, pulse, evidence, report["windows"], layout)
+            if side == "right":
+                exercise(ui, report, fixture)
+            else:
+                ui.button("立即播放")
+                ui.capture("home-left", compact=True)
+            archive.require(runner.poll() is None, "The packaged runner exited unexpectedly")
+
+
 def main(work, evidence, package=None):
     archive.require(os.geteuid() != 0 and Path.home() == work / "home"
                     and os.environ["DBUS_SESSION_BUS_ADDRESS"].startswith(f"unix:path={work}/run/bus")
@@ -320,10 +351,7 @@ def main(work, evidence, package=None):
                 names = [row.split()[1] for row in output("pactl", "list", "short", kind).splitlines()]
                 archive.require(names == [expected], "Unexpected PulseAudio device")
             output("gst-inspect-1.0", "pulsesink")
-            with child(app / "Toneply") as runner:
-                ui = Desktop(runner, pulse, evidence)
-                exercise(ui, report, fixture)
-                archive.require(runner.poll() is None, "The packaged runner exited unexpectedly")
+            run_layouts(app, pulse, evidence, report, fixture)
             report["status"] = "passed"
     finally:
         report["seconds"] = round(time.monotonic() - start, 2)

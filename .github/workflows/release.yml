@@ -167,6 +167,7 @@ jobs:
           name: linux-evidence
           path: |
             .nsh/linux-evidence/home.png
+            .nsh/linux-evidence/home-left.png
             .nsh/linux-evidence/stage.png
             .nsh/linux-evidence/summary.json
             .nsh/linux-evidence/smoke.log

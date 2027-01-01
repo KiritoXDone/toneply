@@ -27,7 +27,7 @@ mkdir -p -- "$out"
 shopt -s nullglob dotglob
 for file in "$out"/*; do
     case "${file##*/}" in
-        home.png|stage.png|local.png|smoke.log|summary.json)
+        home.png|home-left.png|stage.png|local.png|smoke.log|summary.json)
             [[ ! -L $file && -f $file ]] || { echo 'Unsafe evidence file.' >&2; exit 1; }
             rm -- "$file" ;;
         *) echo 'Unexpected file in .nsh/linux-evidence.' >&2; exit 1 ;;
