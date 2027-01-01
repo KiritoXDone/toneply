@@ -1,4 +1,4 @@
-import { Canvas, effect, pixelRatio, signal, View } from "nsh";
+import { Canvas, computed, effect, pixelRatio, signal, View } from "nsh";
 import { currentWindow, type WindowControl } from "nsh/desktop";
 import { mainCaptionHeight } from "../desktopPlatform";
 import { useApp } from "../store";
@@ -43,16 +43,19 @@ function CaptionButton(props: { action: WindowControl; label: string; restore?: 
 export function StageCaption(props: { duration: number }) {
   const app = useApp(), win = currentWindow();
   const maximized = () => win.state()?.mode === "maximized";
-  const armed = signal(app.hasControls());
+  // Each reveal owns its delay. Hiding invalidates the previous token
+  // immediately, without writing back to the reactive graph in an effect.
+  const reveal = computed(() => app.hasControls() ? Symbol() : undefined);
+  const armed = signal(reveal());
   // A move can precede the press that wakes a hidden caption. Restore the
   // native hit targets only after that gesture, including with reduced motion.
   effect(() => {
-    if (!app.hasControls()) { armed.set(false); return; }
-    if (armed()) return;
-    const timer = setTimeout(() => armed.set(true), controlsFadeMs);
+    const token = reveal();
+    if (!token || armed() === token) return;
+    const timer = setTimeout(() => armed.set(token), controlsFadeMs);
     return () => clearTimeout(timer);
   });
-  const live = () => app.hasControls() && armed();
+  const live = () => app.hasControls() && armed() === reveal();
   return <View style={{ position: "absolute", right: 0, top: 0, width: captionWidth, height: mainCaptionHeight, zIndex: 5 }}>
     <View accessibilityElementsHidden={!live()} style={{ ...row, opacity: app.hasControls() ? 1 : 0,
       pointerEvents: live() ? "auto" : "none", transitionProperty: "opacity", transitionDuration: props.duration }}>
