@@ -545,6 +545,9 @@ export class LocalSession {
     this.stage?.cancelPending?.();
   }
 
+  /** Host only. The visualizer returns levels to the theme, never this path. */
+  visualizerPath(id: string) { return this.sources.get(id)?.audio.path; }
+
   /** Materialise only the requested audio. Release on load or failed/cancelled preparation. */
   async open(track: Track): Promise<Lease> {
     const source = this.sources.get(track.id);
