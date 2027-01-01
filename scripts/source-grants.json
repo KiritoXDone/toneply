@@ -1,6 +1,6 @@
 [
   { "host": "u.y.qq.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/cgi-bin/musicu.fcg"] },
-  { "host": "c.y.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/lyric/fcgi-bin/fcg_query_lyric_new.fcg", "/fav/fcgi-bin/fcg_get_profile_order_asset.fcg", "/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"] },
+  { "host": "c.y.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/fav/fcgi-bin/fcg_get_profile_order_asset.fcg"] },
   { "host": "c6.y.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/rsc/fcgi-bin/fcg_get_profile_homepage.fcg"] },
   { "host": "xui.ptlogin2.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/ssl/ptqrshow", "/ssl/ptqrlogin"] },
   { "host": "ssl.ptlogin2.graph.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/check_sig"] },
@@ -8,13 +8,11 @@
   { "host": "graph.qq.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/oauth2.0/authorize"] },
   { "host": "open.weixin.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/connect/qrconnect", "/connect/qrcode/"] },
   { "host": "lp.open.weixin.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/connect/l/qrconnect"] },
-  { "host": "api.tencentmusic.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/tme/trpc/proxy"] },
   { "host": "stream.qqmusic.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443 },
   { "host": "*.stream.qqmusic.qq.com", "methods": ["GET"], "schemes": ["https"], "port": 443 },
   { "host": "login-user.kugou.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/v2/qrcode", "/v2/get_userinfo_qrcode"] },
-  { "host": "userservice.kugou.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/risk/v3/r_register_dev"] },
   { "host": "lyrics.kugou.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/search", "/download"] },
   { "host": "gateway.kugou.com", "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/v5/url", "/pubsongs/v2/get_other_list_file_nofilt"] },
-  { "host": "gateway.kugou.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/everyday_song_recommend", "/v2/personal_recommend", "/v2/get_res_privilege/lite", "/v7/get_all_list", "/v4/get_list_all_file_v3", "/v1/modify_song_sort", "/v3/get_list_info", "/cloudlist.service/v6/add_song", "/cloudlist.service/v5/add_list", "/v4/delete_songs", "/v2/delete_list", "/v1/modify_list", "/playhistory/v1/get_songs", "/playhistory/v1/upload_songs", "/followservice/v3/follow_singer", "/followservice/v3/unfollow_singer", "/mcomment/v1/cmtlist", "/index.php"] },
+  { "host": "gateway.kugou.com", "methods": ["POST"], "schemes": ["https"], "port": 443, "pathPrefixes": ["/everyday_song_recommend", "/v2/personal_recommend", "/v7/get_all_list", "/v4/get_list_all_file_v3", "/v1/modify_song_sort", "/v3/get_list_info", "/cloudlist.service/v6/add_song", "/cloudlist.service/v5/add_list", "/v4/delete_songs", "/v2/delete_list", "/v1/modify_list", "/playhistory/v1/get_songs", "/playhistory/v1/upload_songs", "/followservice/v3/follow_singer", "/followservice/v3/unfollow_singer", "/mcomment/v1/cmtlist", "/index.php"] },
   { "host": "*.yun.kugou.com", "methods": ["GET"], "schemes": ["https"], "port": 443 }
 ]
