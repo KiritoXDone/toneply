@@ -20,22 +20,24 @@ REQUIRED = {
 }
 HOSTS = ["music.163.com", "163cn.tv", "p1.music.126.net", "p2.music.126.net"]
 GET_PREFIXES = {
-    "u.y.qq.com": "/cgi-bin/musicu.fcg",
-    "c.y.qq.com": "/splcloud/fcgi-bin/smartbox_new.fcg",
-    "qpic.y.qq.com": "/music_cover/",
-    "y.gtimg.cn": "/music/",
-    "mobiles.kugou.com": "/api/v3/",
-    "m.kugou.com": "/plist/index",
-    "imgessl.kugou.com": "/",
-    "api.github.com": "/repos/Kindness-Net/toneply-plugins/contents/v1/",
-    "raw.githubusercontent.com": "/Kindness-Net/toneply-plugins/main/v1/",
+    "u.y.qq.com": ("/cgi-bin/musicu.fcg",),
+    "c.y.qq.com": ("/splcloud/fcgi-bin/smartbox_new.fcg",),
+    "qpic.y.qq.com": ("/music_cover/",),
+    "y.gtimg.cn": ("/music/",),
+    "mobiles.kugou.com": ("/api/v3/",),
+    "m.kugou.com": ("/plist/index",),
+    "imgessl.kugou.com": ("/",),
+    "api.github.com": ("/repos/Kindness-Net/toneply-plugins/contents/v1/",
+                       "/repos/Kindness-Net/toneply-themes/contents/v1/"),
+    "raw.githubusercontent.com": ("/Kindness-Net/toneply-plugins/main/v1/",
+                                  "/Kindness-Net/toneply-themes/main/v1/"),
 }
 HTTP = [
     {"host": "openapi.music.163.com", "methods": ["POST"], "schemes": ["https"],
      "port": 443, "pathPrefixes": ["/openapi/music/basic/"]},
     {"host": "*.music.126.net", "methods": ["GET"], "schemes": ["https"], "port": 443},
     *({"host": host, "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": [prefix]}
-      for host, prefix in GET_PREFIXES.items()),
+      for host, prefixes in GET_PREFIXES.items() for prefix in prefixes),
 ]
 
 

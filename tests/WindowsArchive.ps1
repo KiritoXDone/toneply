@@ -121,13 +121,16 @@ try {
         'mobiles.kugou.com' = '/api/v3/'
         'm.kugou.com' = '/plist/index'
         'imgessl.kugou.com' = '/'
-        'api.github.com' = '/repos/Kindness-Net/toneply-plugins/contents/v1/'
-        'raw.githubusercontent.com' = '/Kindness-Net/toneply-plugins/main/v1/'
+        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/v1/',
+                             '/repos/Kindness-Net/toneply-themes/contents/v1/')
+        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/v1/',
+                                        '/Kindness-Net/toneply-themes/main/v1/')
     }
     foreach ($domain in $catalogGrants.Keys) {
-        $prefix = $catalogGrants[$domain]
-        $project.capabilities.network.http += @{host=$domain; methods=@('GET'); scheme='https'; port=443; pathPrefix=$prefix}
-        $caps.network.http += @{host=$domain; methods=@('GET'); schemes=@('https'); port=443; pathPrefixes=@($prefix)}
+        foreach ($prefix in $catalogGrants[$domain]) {
+            $project.capabilities.network.http += @{host=$domain; methods=@('GET'); scheme='https'; port=443; pathPrefix=$prefix}
+            $caps.network.http += @{host=$domain; methods=@('GET'); schemes=@('https'); port=443; pathPrefixes=@($prefix)}
+        }
     }
     $manifest = @{id=$project.id; version=$project.version; name=$project.name; application=$project.application}
     $metadata = @{id=$project.id; name=$project.name; version=$project.version; build=$project.build
@@ -245,27 +248,42 @@ try {
     Write-JsonFile $rules $caps
     Test-ArchiveCase 'wider-api-path' 'HTTP pathPrefixes'
     $caps.network.http[1].pathPrefixes = @('/openapi/music/basic/')
+    $allRules = $caps.network.http
+    $caps.network.http = @($allRules | Where-Object { !($_['pathPrefixes'] -like '*/toneply-themes/*') })
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'missing-theme-repository' 'HTTP grant count'
+    $caps.network.http = $allRules
     Write-JsonFile $rules $caps
     for ($i = 2; $i -lt $caps.network.http.Count; $i++) {
         $rule = $caps.network.http[$i]
         $domain = $rule.host
+        $prefix = $rule.pathPrefixes[0]
         $wider = $domain -eq 'imgessl.kugou.com' ? '/other/' : '/'
         $editable = $project.capabilities.network.http[$i]
-        $editable.pathPrefix = $wider
-        Write-JsonFile $sourceManifest $project
-        Test-ArchiveCase "source-path-$domain" 'HTTP pathPrefixes'
-        $editable.pathPrefix = $catalogGrants[$domain]
+        $wrongPaths = @($wider)
+        if ($catalogGrants[$domain] -is [array]) {
+            $peer = $catalogGrants[$domain] | Where-Object { $_ -cne $prefix }
+            $wrongPaths += @($peer, $prefix.TrimEnd('/'), $prefix.Replace('/v1/', '/v2/'), $prefix.ToLowerInvariant())
+        }
+        foreach ($wrong in $wrongPaths) {
+            $editable.pathPrefix = $wrong
+            Write-JsonFile $sourceManifest $project
+            Test-ArchiveCase "source-path-$domain$prefix-to-$wrong" 'HTTP pathPrefixes'
+        }
+        $editable.pathPrefix = $prefix
         Write-JsonFile $sourceManifest $project
         foreach ($change in @(
             @{key='host'; value="*.$domain"}, @{key='methods'; value=@('GET','POST')},
             @{key='port'; value=80}, @{key='schemes'; value=@('https','http')},
-            @{key='pathPrefixes'; value=@($wider)}, @{key='pathPrefix'; value='/'}
+            @{key='pathPrefix'; value='/'}
+            foreach ($wrong in $wrongPaths) { @{key='pathPrefixes'; value=@($wrong)} }
+            if ($catalogGrants[$domain] -is [array]) { @{key='pathPrefixes'; value=@($prefix,$peer)} }
         )) {
             $bad = $rule.Clone()
             $bad[$change.key] = $change.value
             $caps.network.http[$i] = $bad
             Write-JsonFile $rules $caps
-            Test-ArchiveCase ("$domain-" + $change.key) 'HTTP grant|HTTP methods|HTTP port|HTTP schemes|HTTP pathPrefixes'
+            Test-ArchiveCase ("$domain$prefix-" + $change.key + '-' + ($change.value -join ',')) 'HTTP grant|HTTP methods|HTTP port|HTTP schemes|HTTP pathPrefixes'
         }
         $caps.network.http[$i] = $rule
         Write-JsonFile $rules $caps

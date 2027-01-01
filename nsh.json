@@ -29,7 +29,9 @@
         { "host": "m.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/plist/index" },
         { "host": "imgessl.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/" },
         { "host": "api.github.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/repos/Kindness-Net/toneply-plugins/contents/v1/" },
-        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-plugins/main/v1/" }
+        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-plugins/main/v1/" },
+        { "host": "api.github.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/repos/Kindness-Net/toneply-themes/contents/v1/" },
+        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-themes/main/v1/" }
       ]
     }
   }

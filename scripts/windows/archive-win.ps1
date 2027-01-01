@@ -117,15 +117,19 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
         'mobiles.kugou.com' = '/api/v3/'
         'm.kugou.com' = '/plist/index'
         'imgessl.kugou.com' = '/'
-        'api.github.com' = '/repos/Kindness-Net/toneply-plugins/contents/v1/'
-        'raw.githubusercontent.com' = '/Kindness-Net/toneply-plugins/main/v1/'
+        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/v1/',
+                             '/repos/Kindness-Net/toneply-themes/contents/v1/')
+        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/v1/',
+                                        '/Kindness-Net/toneply-themes/main/v1/')
     }
     $expected = @(
         @{ host = 'openapi.music.163.com'; methods = @('POST'); schemes = @('https')
            port = 443; pathPrefixes = @('/openapi/music/basic/') }
         @{ host = '*.music.126.net'; methods = @('GET'); schemes = @('https'); port = 443 }
         foreach ($domain in $getPrefixes.Keys) {
-            @{ host = $domain; methods = @('GET'); schemes = @('https'); port = 443; pathPrefixes = @($getPrefixes[$domain]) }
+            foreach ($prefix in $getPrefixes[$domain]) {
+                @{ host = $domain; methods = @('GET'); schemes = @('https'); port = 443; pathPrefixes = @($prefix) }
+            }
         }
     )
     if ($network -isnot [Collections.IDictionary] -or $network.Count -ne 2 -or
@@ -135,6 +139,14 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
     }
     foreach ($rule in $expected) {
         $rows = @($network.http | Where-Object { $_['host'] -ceq $rule.host })
+        # GitHub has one rule per repository. Match the prefix before checking
+        # the complete rule, including its exact singleton array and field set.
+        if ($rows.Count -gt 1 -and $rule.Contains('pathPrefixes')) {
+            $rows = @($rows | Where-Object {
+                $_['pathPrefix'] -ceq $rule.pathPrefixes[0] -or $_['pathPrefixes'] -ccontains $rule.pathPrefixes[0]
+            })
+            if ($rows.Count -ne 1) { throw "Missing or duplicate HTTP pathPrefixes for $($rule.host)" }
+        }
         if ($rows.Count -ne 1 -or $rows[0].Count -ne $rule.Count) {
             throw "Missing, duplicate or unexpected HTTP grant for $($rule.host)"
         }
@@ -149,8 +161,8 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
                 if ($row['pathPrefix'] -isnot [string] -or $row.Contains($key)) { throw 'Invalid HTTP pathPrefix.' }
                 $value = @($row['pathPrefix'])
             }
-            if ((ConvertTo-Json -Compress -InputObject $value) -cne
-                (ConvertTo-Json -Compress -InputObject $rule[$key])) {
+            if (![string]::Equals((ConvertTo-Json -Compress -InputObject $value),
+                (ConvertTo-Json -Compress -InputObject $rule[$key]), [StringComparison]::Ordinal)) {
                 throw "Unexpected HTTP $key for $($rule.host)"
             }
         }

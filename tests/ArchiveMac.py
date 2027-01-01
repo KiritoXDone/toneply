@@ -34,12 +34,12 @@ class ManifestRegression(unittest.TestCase):
         for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
             rows = grants['network']['http']
             self.assertCountEqual((row["host"] for row in rows), (row["host"] for row in r.HTTP))
-            self.assertTrue({"api.github.com", "raw.githubusercontent.com"} <= set(r.GET_PREFIXES))
             for index, row in enumerate(rows):
                 if row['host'] not in r.GET_PREFIXES:
                     continue
                 host = row['host']
-                wider = '/' if r.GET_PREFIXES[host] != '/' else '/other/'
+                prefix = row['pathPrefixes'][0] if packaged else row['pathPrefix']
+                wider = '/' if prefix != '/' else '/other/'
                 for change in [
                     {'host': '*.' + host}, {'methods': ['GET', 'POST']}, {'port': 80},
                     {'schemes': ['http', 'https']} if packaged else {'scheme': 'http'},
@@ -54,6 +54,37 @@ class ManifestRegression(unittest.TestCase):
                     bad = copy.deepcopy(grants)
                     bad['network']['http'][index].pop('pathPrefixes' if packaged else 'pathPrefix')
                     r.check_grants(bad, packaged)
+    def test_repository_grants_are_separate_and_versioned(self):
+        repositories = {
+            "api.github.com": "/repos/Kindness-Net/toneply-{}/contents/v1/",
+            "raw.githubusercontent.com": "/Kindness-Net/toneply-{}/main/v1/",
+        }
+        for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
+            rows = grants['network']['http']
+            for host, template in repositories.items():
+                indices = [i for i, row in enumerate(rows) if row['host'] == host]
+                prefixes = [rows[i]['pathPrefixes'][0] if packaged else rows[i]['pathPrefix'] for i in indices]
+                self.assertCountEqual(prefixes, [template.format(kind) for kind in ('plugins', 'themes')])
+                for i, prefix in zip(indices, prefixes):
+                    other = next(p for p in prefixes if p != prefix)
+                    with self.subTest(packaged=packaged, missing=prefix), self.assertRaises(SystemExit):
+                        bad = copy.deepcopy(grants)
+                        del bad['network']['http'][i]
+                        r.check_grants(bad, packaged)
+                    for wrong in [other, prefix[:-1], prefix.replace('/v1/', '/v2/'), prefix.lower()]:
+                        with self.subTest(packaged=packaged, prefix=prefix, wrong=wrong), self.assertRaises(SystemExit):
+                            bad = copy.deepcopy(grants)
+                            if packaged:
+                                bad['network']['http'][i]['pathPrefixes'] = [wrong]
+                            else:
+                                bad['network']['http'][i]['pathPrefix'] = wrong
+                            r.check_grants(bad, packaged)
+                    with self.subTest(packaged=packaged, merged=prefix), self.assertRaises(SystemExit):
+                        bad = copy.deepcopy(grants)
+                        row = bad['network']['http'][i]
+                        row.pop('pathPrefix', None)
+                        row['pathPrefixes'] = [prefix, other]
+                        r.check_grants(bad, packaged)
     def test_reject_unsafe_grants(self):
         for where in [False,True]:
             for change in [
