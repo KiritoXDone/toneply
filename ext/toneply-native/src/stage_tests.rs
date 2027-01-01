@@ -47,10 +47,9 @@ fn private_copy_never_changes_original_and_old_token_cannot_remove_next() {
     assert_eq!(staged.metadata().unwrap().mode() & 0o777, 0o600);
     assert_eq!(f.0.target.metadata().unwrap().mode() & 0o777, 0o700);
     assert!(lease.info.url.starts_with("file:///"));
-    let flags = fs::fcntl_getfl(&lease.file).unwrap();
-    eprintln!(
-        "APFS clone reopened read-only: {}",
-        flags & OFlags::ACCMODE == OFlags::RDONLY
+    assert_eq!(
+        disk::read(&staged).unwrap(),
+        disk::read(&f.0.source).unwrap()
     );
     let old = lease.info.token.clone();
     drop(lease);
@@ -161,6 +160,28 @@ fn reject_links_empty_files_and_oversize_input() {
     assert_eq!(
         open_source(&f.0.source).unwrap_err().code(),
         Some("ERR_AUDIO_TOO_LARGE")
+    );
+}
+
+#[test]
+fn reject_linked_ancestors_fifos_and_shared_staging_directories() {
+    let f = Fixture::new();
+    let root = f.0.target.parent().unwrap();
+    let alias = root.join("alias");
+    symlink(root, &alias).unwrap();
+    assert!(open_source(&alias.join(f.0.source.file_name().unwrap())).is_err());
+    assert!(directory(&alias.join(DIRECTORY)).is_err());
+    assert!(!f.0.target.exists());
+
+    // A named pipe masquerading as audio must not wait for a writer.
+    let pipe = root.join("not-a-song.wav");
+    fs::mkfifoat(fs::CWD, &pipe, Mode::RUSR | Mode::WUSR).unwrap();
+    assert!(open_source(&pipe).is_err());
+    disk::create_dir(&f.0.target).unwrap();
+    disk::set_permissions(&f.0.target, disk::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(
+        directory(&f.0.target).unwrap_err().kind(),
+        io::ErrorKind::PermissionDenied
     );
 }
 

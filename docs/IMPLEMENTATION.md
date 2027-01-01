@@ -16,7 +16,8 @@ macOS 与 Windows 版共用 NSH 0.12.0 的 `AudioPlayer`。内置曲目随应用
 
 [StagedAudio](../ext/toneply-native/src/stage.rs)检查读取权限、路径、普通文件类型和大小。播放时在应用数据目录的 `toneply-audio-v1` 下生成随机命名的临时副本，无需把完整音频读入 JavaScript 堆。准备期间暂停、切歌、清空播放队列或退出会撤销待处理工作。复制任务在下一次检查时停止。
 
-- [macOS](../ext/toneply-native/src/stage_macos.rs) 优先尝试文件克隆，无法克隆时按 128 KiB 分块复制。播放器完成加载后即可释放副本。
+- [macOS](../ext/toneply-native/src/stage_unix.rs) 优先尝试文件克隆，无法克隆时按 128 KiB 分块复制。播放器完成加载后即可释放副本。
+- [Linux](../ext/toneply-native/src/stage_unix.rs) 通过 `openat2` 禁止路径中出现符号链接，要求 Linux 5.6 或更高版本。优先尝试文件克隆，失败后使用相同的分块复制。GTK 定位或重播时可能重新打开文件，副本保留到播放器释放。
 - [Windows](../ext/toneply-native/src/stage_windows.rs) 使用副本的绝对路径，避免中文路径的文件 URL 转义问题。解码器在定位时可能重新打开文件，副本保留至播放器释放。遇到占用时，本次运行最多记录 32 个待清理副本，重试前核对文件身份。[副本标记](../ext/toneply-native/src/copy_marker.rs)失败且应用异常退出时，未标记文件可能留在专用目录。
 
 ## 标签、封面与筛选

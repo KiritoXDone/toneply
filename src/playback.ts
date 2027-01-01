@@ -263,9 +263,9 @@ export class Playback {
         if (remote) this.synced.set(true);
         this.duration.set(duration);
         this.playerReady = true;
-        // Media Foundation may reopen the URL after loading or seeking.
-        // Keep the Windows lease until stopEngine disposes the player.
-        if (platform.os !== "windows") {
+        // Media Foundation and GtkMediaFile may reopen a file on seek or replay.
+        // Keep that lease until stopEngine has disposed the native player.
+        if (platform.os === "macos") {
           this.attachment?.release();
           this.attachment = undefined;
         }

@@ -18,8 +18,8 @@ use std::{
     },
 };
 
-#[cfg(target_os = "macos")]
-#[path = "stage_macos.rs"]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "stage_unix.rs"]
 mod platform;
 #[cfg(windows)]
 #[path = "stage_windows.rs"]

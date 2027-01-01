@@ -20,9 +20,11 @@ symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "i
 windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem"] }
 winx = "0.36.5"
 
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+rustix = { version = "1.1.7", features = ["fs", "process"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
-rustix = { version = "1.1.7", features = ["fs", "process"] }
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
