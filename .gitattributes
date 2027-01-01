@@ -1,5 +1,20 @@
-# Match the release ZIP documents and generated Cargo locks on Windows.
+# Preserve byte-for-byte desktop inputs with Git for Windows autocrlf.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.lock text eol=lf
+*.svg text eol=lf
+*.lrc text eol=lf
+*.sh text eol=lf
+*.icns binary
+*.png binary
+*.webp binary
+*.mp3 binary
+*.zip binary
+
+# Keep the exact release documents on every host.
 LICENSE text eol=lf
 docs/THIRD_PARTY_NOTICES.txt text eol=lf
 docs/SOURCE.txt text eol=lf
-scripts/desktop/Cargo.lock text eol=lf
