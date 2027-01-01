@@ -3,12 +3,15 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import warnings
 import zipfile
 
 
@@ -24,6 +27,10 @@ def write_sum(path):
     return line
 
 
+def snapshot(directory):
+    return {entry.name: entry.read_bytes() for entry in directory.iterdir()}
+
+
 class ReleaseAssets(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=ROOT / "tests")
@@ -34,6 +41,14 @@ class ReleaseAssets(unittest.TestCase):
         shutil.copyfile(ROOT / "scripts/release-assets.py", self.script)
         self.manifest = root / "nsh.json"
         self.manifest.write_text(json.dumps(APP))
+        self.output = root / "release"
+        self.license = root / "LICENSE"
+        shutil.copyfile(ROOT / "LICENSE", self.license)
+        (root / "docs").mkdir()
+        (root / "docs/SOURCE.txt").write_bytes(b"Toneply @VERSION@\nSource: v@VERSION@.zip\n")
+        (root / "docs/THIRD_PARTY_NOTICES.txt").write_bytes(b"Third party notices\n")
+        self.notices = {"LICENSE": self.license.read_bytes(), "THIRD_PARTY_NOTICES.txt": b"Third party notices\n",
+                        "SOURCE.txt": b"Toneply 0.1.0\nSource: v0.1.0.zip\n"}
         self.assets = root / "desktop assets"
         self.assets.mkdir()
         self.sums = self.assets / "SHA256SUMS"
@@ -118,7 +133,7 @@ class ReleaseAssets(unittest.TestCase):
     def test_bad_zip_crc_and_missing_entry_even_with_matching_digests(self):
         good = self.win.read_bytes()
         for bad, reason in ((b"", b"not a zip"), (good.replace(b"compiled bundle", b"corrupt! bundle"), b"ZIP checksum"),
-                            (good.replace(b"Toneply.exe", b"Missing.exe"), b"Missing or empty")):
+                            (good.replace(b"Toneply.exe", b"Missing.exe"), b"Unexpected application entry")):
             self.win.write_bytes(bad)
             write_sum(self.win)
             self.reject(reason)
@@ -134,7 +149,7 @@ class ReleaseAssets(unittest.TestCase):
         self.reject(b"version mismatch")
 
     def test_unsafe_zip_members(self):
-        link = zipfile.ZipInfo("Toneply/link")
+        link = zipfile.ZipInfo("Toneply/nsh/icon.ico")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
         original = self.win.read_bytes()
         for item in ("Toneply/../escape", "Toneply/evil\\path", "Toneply/nsh/APP.JSON", "Toneply/nsh", "C:/bad", link):
@@ -143,6 +158,100 @@ class ReleaseAssets(unittest.TestCase):
                 archive.writestr(item, b"x")
             write_sum(self.win)
             self.reject()
+
+    def test_package_keeps_raw_archives_and_appends_only_the_three_texts(self):
+        before = snapshot(self.assets)
+        second = self.output.with_name("second build")
+        for directory in (self.output, second):
+            self.invoke("package", self.assets, directory, "--tag", "v0.1.0")
+            self.assertEqual(snapshot(self.assets), before)
+            self.assertEqual(set(snapshot(directory)), set(before) | {"SHA256SUMS"})
+            self.invoke("collect", directory, "--tag", "v0.1.0")
+        self.assertEqual(snapshot(self.output), snapshot(second))
+        lines = []
+        for name, prefix in ((MAC, ""), (WIN, "Toneply/")):
+            path = self.output / name
+            data = path.read_bytes()
+            lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n".encode())
+            self.assertEqual((self.output / (name + ".sha256")).read_bytes(), lines[-1])
+            with zipfile.ZipFile(self.assets / name) as raw, zipfile.ZipFile(path) as result:
+                self.assertEqual(data[:raw.start_dir], before[name][:raw.start_dir])
+                self.assertEqual(result.namelist(), raw.namelist() + [prefix + key for key in self.notices])
+                for item in raw.infolist():
+                    self.assertEqual(result.read(item.filename), raw.read(item))
+                    self.assertEqual(result.getinfo(item.filename).external_attr, item.external_attr)
+                for key, text in self.notices.items():
+                    entry = result.getinfo(prefix + key)
+                    self.assertEqual(result.read(entry), text)
+                    self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                    self.assertEqual(entry.external_attr >> 16, stat.S_IFREG | 0o644)
+        self.assertEqual((self.output / "SHA256SUMS").read_bytes(), b"".join(lines))
+
+    def test_package_requires_a_matching_tag_new_destination_and_verified_inputs(self):
+        args = ("package", self.assets, self.output)
+        self.invoke(*args, valid=False)
+        self.invoke(*args, "--tag", "v0.1.1", valid=False)
+        self.assertFalse(self.output.exists())
+        self.output.mkdir()
+        self.invoke(*args, "--tag", "v0.1.0", valid=False)
+        self.output.rmdir()
+        self.invoke("package", self.assets, self.assets / "nested", "--tag", "v0.1.0", valid=False)
+        self.sums.write_bytes(self.mac_line + self.win_line)
+        self.invoke(*args, "--tag", "v0.1.0", valid=False)
+        self.sums.unlink()
+        self.win.with_suffix(".zip.sha256").write_bytes(self.mac_line)
+        self.invoke(*args, "--tag", "v0.1.0", valid=False, error=b"Invalid checksum")
+        write_sum(self.win)
+        self.license.write_bytes(b"Wrong license\n")
+        self.invoke(*args, "--tag", "v0.1.0", valid=False, error=b"GNU GPL")
+        self.assertFalse(self.output.exists())
+        self.assertFalse(self.sums.exists())
+        self.assertEqual(list(self.output.parent.glob(".package-*")), [])
+
+    def test_collect_rejects_incomplete_mixed_stale_and_duplicate_notices(self):
+        original = self.win.read_bytes()
+        valid = list(self.notices.items())
+        cases = [
+            (valid[:2], b"Incomplete"),
+            (valid, b"matching pair"),  # macOS archive still raw
+            (valid + valid[:1], b"duplicate"),
+            (valid + [("README.txt", b"extra")], b"Unexpected"),
+        ]
+        for key in self.notices:
+            bad = self.notices.copy()
+            bad[key] += b"!"
+            cases.append((bad.items(), b"Incorrect"))
+        for entries, reason in cases:
+            self.win.write_bytes(original)
+            with warnings.catch_warnings(), zipfile.ZipFile(self.win, "a") as archive:
+                warnings.filterwarnings("ignore", "Duplicate name")
+                for name, data in entries:
+                    archive.writestr("Toneply/" + name, data)
+            write_sum(self.win)
+            self.reject(reason)
+
+    def test_repackaging_an_existing_pair_is_rejected(self):
+        self.invoke("package", self.assets, self.output, "--tag", "v0.1.0")
+        (self.output / "SHA256SUMS").unlink()
+        target = self.output.with_name("double")
+        self.invoke("package", self.output, target, "--tag", "v0.1.0", valid=False)
+        self.assertFalse(target.exists())
+
+    def test_interruption_after_the_first_archive_leaves_no_partial_release(self):
+        package = runpy.run_path(str(self.script))["package"]
+        before = snapshot(self.assets)
+        copy = shutil.copyfile
+
+        def fail_second(source, destination):
+            if source.name == WIN:
+                raise OSError("interrupted copy")
+            return copy(source, destination)
+
+        with patch.object(shutil, "copyfile", fail_second), self.assertRaisesRegex(OSError, "interrupted copy"):
+            package(self.assets, self.output, "0.1.0")
+        self.assertFalse(self.output.exists())
+        self.assertEqual(snapshot(self.assets), before)
+        self.assertEqual(list(self.output.parent.glob(".package-*")), [])
 
 
 if __name__ == "__main__":
