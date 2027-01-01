@@ -284,7 +284,7 @@ test("full screen and the macOS stage leave no Windows caption or wake target", 
   expect(mac.audio()).toEqual([]);
 });
 
-async function playingWindowsStage(autoHide = true) {
+async function playingWindowsStage(autoHide = true, reducedMotion = true) {
   const state = initialState();
   state.immersive = true;
   state.preferences.autoHide = autoHide;
@@ -292,7 +292,7 @@ async function playingWindowsStage(autoHide = true) {
   state.preferences.muted = true;
   // Headless playback needs one advancing sample to start the idle timer.
   const app = await open("./PlaybackTick.tsx", { platform: "windows", width: 760, height: 540, clock: {},
-    reducedMotion: true, network: {}, storage: { "toneply.v1": encodeState(state) } });
+    reducedMotion, network: {}, storage: { "toneply.v1": encodeState(state) } });
   await app.press("id:play");
   await app.clock!.runFor(300);
   expect(app.audio().filter(call => call.command === "open").map(call => call.volume)).toEqual([0]);
@@ -343,4 +343,42 @@ test("disabling auto-hide preserves the Windows caption while music plays", asyn
   await app.clock!.fastForward(10000);
   expect(app.viewStyle("id:play")?.effectiveOpacity).toBe(1);
   expectStageCaption(app, 760);
+});
+
+test("touching the hidden caption keeps lyrics and transport fixed throughout the fade", async () => {
+  const app = await playingWindowsStage(true, false);
+  const clock = app.clock!;
+  const positions = () => ["lines", "play", "seek", "options"].map(id => {
+    const { x, y, width, height } = app.layout("id:" + id)!;
+    return [x, y, width, height];
+  });
+  const initial = positions();
+  for (const action of ["up", "cancel"] as const) {
+    await clock.fastForward(4900);
+    await clock.runFor(300);
+    expectNoCaptionButtons(app);
+    expect(app.viewStyle("id:play")?.effectiveOpacity).toBe(0);
+    expect(positions()).toEqual(initial);
+    await app.touch([{ id: 3, actions: [
+      { type: "down", target: captionWake, position: { x: 115, y: 24 } },
+      { type: "pause", duration: 60 }, { type: action },
+    ] }]);
+    expectNoCaptionButtons(app);
+    expect(positions()).toEqual(initial);
+    await clock.runFor(250);
+    expect(app.windowIds()).toEqual(["main"]);
+    expectStageCaption(app, 760);
+    expect(positions()).toEqual(initial);
+  }
+  await clock.fastForward(5200);
+  await app.keyboard.press("mod+j");
+  await clock.runFor(290);
+  expectStageCaption(app, 760);
+  expect(app.layout("id:queue-drawer")?.y).toBe(48);
+  await app.keyboard.press("escape");
+  expect(app.layout("id:queue-drawer")).toBe(null);
+  await clock.fastForward(5200);
+  await app.keyboard.press("escape");
+  expect(app.layout("id:win-title")?.height).toBe(56);
+  expect(app.requests()).toEqual([]);
 });
