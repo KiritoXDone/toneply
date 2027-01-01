@@ -2,7 +2,7 @@ import { cleanup, computed, effect, List, reduceMotion, signal, Text, untracked,
 import { clamp, clock } from "../media";
 import type { LyricLine } from "../lyrics";
 import { useApp } from "../store";
-import { windows } from "../desktopPlatform";
+import { singleWindow } from "../desktopPlatform";
 import { center, ellipsis, Icon, nums, row, uiFont, width } from "./kit";
 import { stageFocus } from "./controls";
 
@@ -172,7 +172,7 @@ export function Lines(props: { full?: boolean }) {
       </List>
       <If when={synchronized() && (app.scrolling() || p.loop() || intro())}>
         <View style={{ position: "absolute", ...center, bottom: 8, left: 0, right: 0, pointerEvents: "box-none" }}>
-          <View role="button" testID="line-badge" focusable accessible class={windows ? stageFocus : ""}
+          <View role="button" testID="line-badge" focusable accessible class={singleWindow ? stageFocus : ""}
             accessibilityLabel={app.scrolling() ? "回到当前句" : p.loop() ? "退出单句循环" : "跳至下一句"}
             style={{ ...row, gap: 7, paddingVertical: 8, paddingHorizontal: 15,
               backgroundColor: "#162322F0", borderRadius: 20, cursor: "pointer", borderWidth: 1, borderColor: "#FFFFFF29" }}

@@ -1,6 +1,6 @@
 import { cleanup, computed, signal, Text, untracked, View, type GestureResponderEvent } from "nsh";
 import { Slider } from "nsh/base";
-import { windows } from "../desktopPlatform";
+import { linux, singleWindow } from "../desktopPlatform";
 import { clamp, clock, collectionSource, sourceLabel, type CollectionRef, type Track } from "../media";
 import { persistent } from "../library";
 import { useApp } from "../store";
@@ -10,7 +10,7 @@ export const footerHeight = 90;
 const white = "#FCFCFA";
 const subtle = "#F7F9F8B0";
 const darkHover = "#FFFFFF1D";
-const narrow = () => windows && width() < 880;
+const narrow = () => singleWindow && width() < 880;
 export const stageFocus = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FFFFFF]";
 
 // Keep the library intact. Only the queue created by a new user action omits
@@ -95,7 +95,7 @@ export function SeekBar(props: { stage?: boolean; mini?: boolean }) {
   const rail = () => props.stage ? "#FFFFFF36" : c().track;
   const ink = () => props.stage ? white : c().hot;
   const number = () => props.stage ? subtle : c().dim;
-  const timeWidth = () => windows ? (p.duration() >= 3600 ? 60 : 40) : 31;
+  const timeWidth = () => singleWindow ? (p.duration() >= 3600 ? 60 : 40) : 31;
   const visible = () => p.seekable() && (app.scrubbing() || mouse() !== undefined);
   let pageX = 0, pageY = 0, serial = -1, value = 0, pointer = false;
   function cancel() {
@@ -124,8 +124,8 @@ export function SeekBar(props: { stage?: boolean; mini?: boolean }) {
         <Text style={{ ...uiFont, ...nums, fontSize: 12, color: number(), textAlign: "right", minWidth: timeWidth() }}>{clock(second())}</Text>
       </If>
       <View testID="seek" role="adjustable" accessible accessibilityLabel="播放进度"
-        focusable={windows ? p.seekable() : undefined}
-        class={windows ? props.stage ? stageFocus : focusRing() : ""}
+        focusable={singleWindow ? p.seekable() : undefined}
+        class={singleWindow ? props.stage ? stageFocus : focusRing() : ""}
         accessibilityValue={{ min: 0, max: Math.floor(p.duration()), now: second(), text: clock(second()) }}
         style={{ height: props.mini ? 11 : 22, minWidth: 1, justifyContent: "center", flex: props.stage ? undefined : 1,
           cursor: p.seekable() ? "pointer" : "default", borderRadius: 5 }}
@@ -226,10 +226,10 @@ export function Transport(props: { stage?: boolean; mini?: boolean }) {
           color={p.queue().shuffle ? (props.stage ? "#FF987E" : c().accent) : secondary()}
           size={props.stage ? 20 : 17} hover={bg()} onPress={() => app.shuffle()} />
       </If>
-      <IconButton name="prev" id="prev" label={windows ? "上一首  Ctrl+←" : "上一首"} color={color()} hover={bg()} size={size()} box={box()}
+      <IconButton name="prev" id="prev" label={singleWindow ? "上一首  Ctrl+←" : "上一首"} color={color()} hover={bg()} size={size()} box={box()}
         disabled={!p.track()} onPress={() => p.previous()} />
       <PlayButton stage={props.stage} mini={props.mini} />
-      <IconButton name="next" id="next" label={windows ? "下一首  Ctrl+→" : "下一首"} color={color()} hover={bg()} size={size()} box={box()}
+      <IconButton name="next" id="next" label={singleWindow ? "下一首  Ctrl+→" : "下一首"} color={color()} hover={bg()} size={size()} box={box()}
         disabled={!p.track()} onPress={() => p.next()} />
       <If when={!props.mini}>
         <View style={{ ...center }}>
@@ -252,7 +252,7 @@ export function Volume(props: { stage?: boolean }) {
   const muted = () => app.prefs().muted || !app.prefs().volume;
   const ink = () => props.stage ? white : c().text;
   const length = () => props.stage ? 73 : narrow() ? 44 : width() < 1030 ? 48 : 75;
-  const hitHeight = windows ? 32 : 23;
+  const hitHeight = singleWindow ? 32 : 23;
   return (
     <View style={{ ...row, gap: 4 }}>
       <IconButton id="mute" name={muted() ? "mute" : "volume"} color={ink()}
@@ -262,7 +262,7 @@ export function Volume(props: { stage?: boolean }) {
         trackStyle={{ height: hitHeight, justifyContent: "center" }}
         indicatorStyle={{ height: 3.5, borderRadius: 3, backgroundColor: props.stage ? "#FFFFFF30" : c().track }}
         rangeStyle={{ backgroundColor: ink(), borderRadius: 4 }}
-        thumbClass={windows ? props.stage ? stageFocus : focusRing() : undefined}
+        thumbClass={singleWindow ? props.stage ? stageFocus : focusRing() : undefined}
         thumbStyle={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ink(), borderWidth: 0 }}
         onChange={({ value }) => { if (typeof value === "number") app.volume(value / 100); }} />
     </View>
@@ -272,15 +272,15 @@ export function Volume(props: { stage?: boolean }) {
 export function CloudBadge(props: { stage?: boolean }) {
   const app = useApp();
   const current = () => app.player.track() && app.plugins.accepts(app.player.track()!);
-  return <View role="button" accessible focusable={windows || undefined}
-    class={windows ? props.stage ? stageFocus : focusRing() : ""}
+  return <View role="button" accessible focusable={singleWindow || undefined}
+    class={singleWindow ? props.stage ? stageFocus : focusRing() : ""}
     accessibilityLabel={current() && !app.plugins.catalogOnly() ?
       app.plugins.name() + "连接设置" : "管理来源"} testID="source-options"
     style={{ ...row, gap: 5, backgroundColor: props.stage ? "#FFFFFF1F" : c().glow,
-      maxWidth: windows ? 160 : undefined,
+      maxWidth: singleWindow ? 160 : undefined,
       paddingVertical: 3, paddingHorizontal: 7, borderRadius: 5, cursor: "pointer" }}
     onPress={() => app.go({ page: "settings" })}>
-    <Text style={{ ...uiFont, ...(windows ? { ...ellipsis, flexShrink: 1 } : {}), fontSize: 11, color: props.stage ? white : c().accent }}>
+    <Text style={{ ...uiFont, ...(singleWindow ? { ...ellipsis, flexShrink: 1 } : {}), fontSize: 11, color: props.stage ? white : c().accent }}>
       {!current() ? "管理来源" : app.plugins.catalogOnly() ? "仅浏览公开曲库" : app.player.excerpt() ? "试听片段" :
         !app.plugins.active()?.account || app.music.connected() ? app.plugins.name() : "连接" + app.plugins.name()}
     </Text>
@@ -289,15 +289,24 @@ export function CloudBadge(props: { stage?: boolean }) {
 
 export function QueueButton(props: { stage?: boolean }) {
   const app = useApp();
-  return <IconButton id="queue" name="queue" label={"播放队列  " + app.player.queue().entries.length + (windows ? "   Ctrl+J" : "")}
+  return <IconButton id="queue" name="queue" label={"播放队列  " + app.player.queue().entries.length + (singleWindow ? "   Ctrl+J" : "")}
     color={app.queueOpen() ? c().accent : props.stage ? white : c().text} size={20}
     hover={props.stage ? darkHover : undefined} onPress={() => app.queueOpen.update(v => !v)} />;
 }
 export function DesktopButton(props: { stage?: boolean }) {
   const app = useApp();
-  return <IconButton id="desktop" name="lyrics" label={app.desktop() ? "关闭桌面歌词" : "显示桌面歌词"}
+  // A Linux desktop need not expose the system tray. Keep unlocking
+  // accessible from the main player even with a click-through overlay.
+  const locked = () => linux && app.desktop() && app.locked();
+  const menu = () => void app.menu([
+    { label: locked() ? "解锁桌面歌词" : "锁定桌面歌词", onSelect: () => app.locked.update(value => !value) },
+    { label: "关闭桌面歌词", onSelect: () => app.toggleDesktop() },
+  ]);
+  return <IconButton id="desktop" name={locked() ? "unlock" : "lyrics"}
+    label={locked() ? "解锁桌面歌词" : app.desktop() ? "关闭桌面歌词" : "显示桌面歌词"}
     color={app.desktop() ? props.stage ? "#FF987E" : c().accent : props.stage ? white : c().text}
-    hover={props.stage ? darkHover : undefined} size={19} onPress={() => app.toggleDesktop()} />;
+    hover={props.stage ? darkHover : undefined} size={19} onContextMenu={linux && app.desktop() ? menu : undefined}
+    onPress={() => locked() ? app.locked.set(false) : app.toggleDesktop()} />;
 }
 export function Progress(props: { stage?: boolean }) {
   return <SeekBar stage={props.stage} />;
@@ -308,10 +317,10 @@ export function PlayerBar() {
   return (
     <View testID="footer" style={{ ...row, height: footerHeight, paddingHorizontal: narrow() ? 16 : 22, flexShrink: 0,
       backgroundColor: c().surface, borderTopWidth: 1, borderTopColor: c().rule }}>
-      <View style={{ flex: 1, ...row, gap: 10, minWidth: 0, paddingRight: windows ? 0 : 12 }}>
+      <View style={{ flex: 1, ...row, gap: 10, minWidth: 0, paddingRight: singleWindow ? 0 : 12 }}>
         <If when={p.track()} else={<Text style={{ ...uiFont, fontSize: 14, color: c().dim }}>还没有选择歌曲</Text>}>
           {track => <>
-            <View role="button" accessible={windows || undefined} focusable={windows || undefined} testID="open-stage"
+            <View role="button" accessible={singleWindow || undefined} focusable={singleWindow || undefined} testID="open-stage"
               accessibilityLabel={"展开播放页 " + track().title}
               onPress={() => app.toggleStage(true)} onContextMenu={() => app.songMenu(track())}
               style={{ ...row, gap: 13, minWidth: 0, flexShrink: 1, cursor: "pointer", borderRadius: 10 }} class={focusRing()}>
@@ -336,7 +345,7 @@ export function PlayerBar() {
         <View style={{ width: 1, height: 16, marginHorizontal: 4, backgroundColor: c().line }} />
         <DesktopButton />
         <QueueButton />
-        <If when={windows}>
+        <If when={singleWindow}>
           <IconButton id="expand-stage" name="expand" label="展开播放页  Ctrl+L" size={17}
             disabled={!p.track()} onPress={() => app.toggleStage(true)} />
         </If>

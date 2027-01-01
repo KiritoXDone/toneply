@@ -2,7 +2,7 @@ import { cleanup, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { titleBar } from "nsh/desktop";
 import { PaneToggle } from "./windowsNavigation";
-import { mainCaptionHeight, shortcut, windows } from "../desktopPlatform";
+import { linux, mainToolbarHeight, shortcut, singleWindow, windows } from "../desktopPlatform";
 import { AppMark } from "./brand";
 import type { Route } from "../browse";
 import { useApp } from "../store";
@@ -13,7 +13,7 @@ function Link(props: { text: string; target: Route; icon: Glyph; id?: string }) 
   const app = useApp();
   const active = () => {
     const route = app.browse.route();
-    return !(windows && app.settings()) && route.page === props.target.page && route.playlistID === props.target.playlistID;
+    return !!props.target && !(singleWindow && app.settings()) && route.page === props.target.page && route.playlistID === props.target.playlistID;
   };
   return (
     <View testID={props.id ?? "nav-" + props.target.page} role="button" accessible focusable accessibilityLabel={props.text}
@@ -66,8 +66,8 @@ function SourceMenu() {
 export function Sidebar() {
   const app = useApp();
   return (
-    <View testID={windows ? "win-nav" : undefined} style={{ width: side(), flexShrink: 0, backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
-      <View desktop={{ windowDrag: true }} style={{ paddingTop: windows ? 18 : 48, paddingBottom: windows ? 20 : 24, paddingHorizontal: 22 }}>
+    <View testID={singleWindow ? "win-nav" : undefined} style={{ width: side(), flexShrink: 0, backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
+      <View desktop={linux ? undefined : { windowDrag: true }} style={{ paddingTop: singleWindow ? 18 : 48, paddingBottom: 21, paddingHorizontal: 22 }}>
         <View style={{ ...row, gap: 8 }}>
           <AppMark id="sidebar-icon" value={app.prefs().appIcon} />
           <Text style={{ fontSize: 24, fontWeight: 700, letterSpacing: -0.95, color: c().ink }}>Toneply</Text>
@@ -92,7 +92,7 @@ export function Sidebar() {
           </View>
         </If>
       </Scroll>
-      <If when={app.plugins.list().length > (windows ? 0 : 1)}><SourceMenu /></If>
+      <If when={app.plugins.list().length > (singleWindow ? 0 : 1)}><SourceMenu /></If>
       <View style={{ ...row, gap: 9, marginHorizontal: 15, paddingHorizontal: 6, paddingVertical: 13,
         borderTopWidth: 1, borderTopColor: c().rule }}>
         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c().tint,
@@ -101,7 +101,7 @@ export function Sidebar() {
         </View>
         <Text style={{ color: c().text, fontWeight: 600, fontSize: 14 }}>叠音</Text>
         <Spacer />
-        <IconButton name="prefs" label={windows ? "设置  Ctrl+," : "偏好设置  ⌘,"} selected={windows && app.settings()} id="settings" size={18} onPress={() => app.go({ page: "settings" })} />
+        <IconButton name="prefs" label={singleWindow ? "设置  Ctrl+," : "偏好设置  ⌘,"} selected={singleWindow && app.settings()} id="settings" size={18} onPress={() => app.go({ page: "settings" })} />
       </View>
     </View>
   );
@@ -129,10 +129,10 @@ export function SearchBox(props: { local?: boolean }) {
           if (!local && b.route().page !== "local") b.search(text);
           app.searchRef?.blur();
         }}
-        style={{ ...uiFont, flex: 1, minWidth: 0, height: 34, padding: 0, fontSize: windows ? 14 : 13, color: c().ink,
+        style={{ ...uiFont, flex: 1, minWidth: 0, height: 34, padding: 0, fontSize: singleWindow ? 14 : 13, color: c().ink,
           caretColor: c().accent, placeholderColor: c().hint, backgroundColor: "transparent" }} />
       <If when={query()} else={
-        <If when={!windows || width() >= 1120}><View style={{ borderWidth: 1, borderColor: c().line, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
+        <If when={!singleWindow || width() >= 1120}><View style={{ borderWidth: 1, borderColor: c().line, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
           <Text style={{ color: c().dim, fontSize: 11, fontWeight: 500 }}>{shortcut("⌘ K")}</Text>
         </View></If>
       }>
@@ -147,27 +147,27 @@ export function SearchBox(props: { local?: boolean }) {
 export function TopBar() {
   const app = useApp(), b = app.browse;
   // The extra breathing room belongs below the caption, not above its center.
-  const inset = () => windows && !app.settings() ? 8 : 0;
+  const inset = () => singleWindow && !app.settings() ? 8 : 0;
   return (
-    <View testID={windows ? "win-title" : undefined} style={{ ...row, height: windows ? mainCaptionHeight + inset() : 72,
+    <View testID={singleWindow ? "win-title" : undefined} style={{ ...row, height: singleWindow ? mainToolbarHeight + inset() : 72,
       paddingLeft: gutter(), paddingRight: windows ? titleBar().right + 16 : gutter(), paddingBottom: inset(), gap: 7,
-      backgroundColor: windows && app.settings() ? c().side : c().paper }}>
-      <View style={{ ...row, marginLeft: -8, marginRight: windows ? 5 : 12 }}>
-        <If when={windows}><PaneToggle /></If>
-        <IconButton name="left" label={windows ? "返回  Alt+←" : "返回"}
-          id={windows && app.repository() ? "back-settings" : "back"} size={18}
-          disabled={!(windows && (app.settings() || app.queueOpen())) && !b.canBack()}
-          onPress={() => windows ? app.back() : b.back()} />
+      backgroundColor: singleWindow && app.settings() ? c().side : c().paper }}>
+      <View style={{ ...row, marginLeft: -8, marginRight: singleWindow ? 5 : 12 }}>
+        <If when={singleWindow}><PaneToggle /></If>
+        <IconButton name="left" label={singleWindow ? "返回  Alt+←" : "返回"}
+          id={singleWindow && app.repository() ? "back-settings" : "back"} size={18}
+          disabled={!(singleWindow && (app.settings() || app.queueOpen())) && !b.canBack()}
+          onPress={() => singleWindow ? app.back() : b.back()} />
         <IconButton name="right" label="前进" id="forward" size={18}
-          disabled={(windows && app.settings()) || !b.canForward()} onPress={() => b.forward()} />
+          disabled={(singleWindow && app.settings()) || !b.canForward()} onPress={() => b.forward()} />
       </View>
-      <If when={!windows || !app.settings()}>
+      <If when={!singleWindow || !app.settings()}>
         <If when={b.route().page === "local"} else={<If when={app.plugins.installed()}><SearchBox /></If>}>
           <SearchBox local />
         </If>
       </If>
-      <View desktop={{ windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : 0, alignSelf: "stretch", marginBottom: -inset() }} />
-      <If when={app.plugins.installed() && (!windows || (!app.settings() && width() >= 1190))}>
+      <View desktop={linux ? undefined : { windowDrag: true }} style={{ flex: 1, minWidth: windows ? 64 : 0, alignSelf: "stretch", marginBottom: -inset() }} />
+      <If when={app.plugins.installed() && (!singleWindow || (!app.settings() && width() >= 1190))}>
         <View role="button" testID="source" accessible focusable accessibilityLabel="音乐来源设置" onPress={() => app.go({ page: "settings" })}
           style={{ ...row, gap: 7, maxWidth: 170, flexShrink: 1, minWidth: 0,
             cursor: "pointer", padding: 6, borderRadius: 8 }} class={hoverFill()}>
@@ -178,12 +178,12 @@ export function TopBar() {
         </View>
         <View style={{ height: 15, width: 1, backgroundColor: c().line, marginHorizontal: 3 }} />
       </If>
-      <View style={{ ...row, gap: windows ? 4 : 7, flexShrink: 0 }}>
+      <View style={{ ...row, gap: singleWindow ? 4 : 7, flexShrink: 0 }}>
         <IconButton name={isDark() ? "sun" : "moon"} label={isDark() ? "切换到暖白" : "切换到深炭"}
-          id="theme" size={windows ? isDark() ? 14 : 15 : 18} color={windows ? c().dim : undefined}
-          weight={windows ? 1.5 : undefined} onPress={() => app.change({ theme: isDark() ? "light" : "dark" })} />
-        <IconButton name="small" label={windows ? "迷你播放器  Ctrl+Shift+M" : "迷你播放器"} id="mini"
-          size={windows ? 15 : 19} color={windows ? c().dim : undefined} weight={windows ? 1.5 : undefined}
+          id="theme" size={singleWindow ? isDark() ? 14 : 15 : 18} color={singleWindow ? c().dim : undefined}
+          weight={singleWindow ? 1.5 : undefined} onPress={() => app.change({ theme: isDark() ? "light" : "dark" })} />
+        <IconButton name="small" label={singleWindow ? "迷你播放器  Ctrl+Shift+M" : "迷你播放器"} id="mini"
+          size={singleWindow ? 15 : 19} color={singleWindow ? c().dim : undefined} weight={singleWindow ? 1.5 : undefined}
           onPress={() => app.openMini()} />
       </View>
     </View>

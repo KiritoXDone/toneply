@@ -4,7 +4,7 @@ import type { Instance } from "./pool";
 import type { ThemeSlot } from "./catalog";
 import type { Toneply } from "../store";
 import { clamp, type Track } from "../media";
-import { windows, mainCaptionHeight } from "../desktopPlatform";
+import { singleWindow, windows, mainCaptionHeight } from "../desktopPlatform";
 import { c, isDark, width, height } from "../ui/kit";
 import { captionWidth } from "../ui/stageCaption";
 import { desktopSize } from "../placement";
@@ -48,7 +48,7 @@ export function visible(app: Toneply, slot: ThemeSlot) {
   if (slot === "mini") return app.mini();
   if (slot === "desktopLyrics") return app.desktop();
   if (slot === "settings") return app.mainVisible() && app.themes.panel();
-  return app.mainVisible() && !app.themes.panel() && !(windows && app.settings());
+  return app.mainVisible() && !app.themes.panel() && !(singleWindow && app.settings());
 }
 
 export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full: () => boolean) {
@@ -85,7 +85,7 @@ export function project(app: Toneply, instance: Instance, slot: ThemeSlot, full:
     const safeArea =
       slot === "mini" || slot === "desktopLyrics"
         ? { top: 0, left: 0, right: 0 }
-        : { top: mainCaptionHeight, left: windows ? 0 : 78, right: windows ? captionWidth : 0 };
+        : { top: mainCaptionHeight, left: singleWindow ? 0 : 78, right: windows ? captionWidth : 0 };
     const screen: Screen = {
       slot,
       full: full(),

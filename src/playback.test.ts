@@ -845,7 +845,7 @@ scenario("local soft gain resets on pause and a hidden player drops its lease af
   const releasedAt: number[] = [];
   p.start([local]);
   const a = await openLocal(h, () => { releasedAt.push(players[0].disposals); });
-  expect(releasedAt).toEqual(platform.os === "windows" ? [] : [0]);
+  expect(releasedAt).toEqual(platform.os === "macos" ? [0] : []);
   a.tick(.2);
   expect([a.volume, p.phase(), heard]).toEqual([0.4, "playing", [local.id]]);
   controls.online = false;
@@ -864,7 +864,7 @@ scenario("local soft gain resets on pause and a hidden player drops its lease af
   expect(a.disposals).toBe(0);
   advance(1);
   expect([a.disposals, p.position(), p.phase()]).toEqual([1, 23, "paused"]);
-  expect(releasedAt).toEqual(platform.os === "windows" ? [1] : [0]);
+  expect(releasedAt).toEqual(platform.os === "macos" ? [0] : [1]);
   p.play();
   const b = await openLocal(h);
   expect([opens.length, streams.length, b.seeks, b.volume, heard.length]).toEqual([2, 0, [23], 0.6, 1]);

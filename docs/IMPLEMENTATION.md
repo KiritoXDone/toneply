@@ -2,7 +2,7 @@
 
 [原生桌面架构](ARCHITECTURE.md) · [使用指南](USAGE.md) · [平台差异](PLATFORMS.md) · [复测方法](BENCHMARKS.md)
 
-macOS 与 Windows 版共用 NSH 0.12.0 的 `AudioPlayer`。内置曲目随应用分发。本机文件只在本次运行中可用，退出后需要重新选择。应用可以离线启动、播放、显示歌词和保存偏好。
+macOS、Windows 与 Linux 版共用 NSH 0.12.0 的 `AudioPlayer`。内置曲目随应用分发。本机文件只在本次运行中可用，退出后需要重新选择。应用可以离线启动、播放、显示歌词和保存偏好。
 
 ## 本机文件与副本
 

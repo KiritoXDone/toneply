@@ -1,6 +1,6 @@
 import { cleanup, computed, effect, openUrl, Scroll, signal, Text, untracked, View } from "nsh";
 import { FileDialog } from "nsh/desktop";
-import { windows } from "../desktopPlatform";
+import { singleWindow } from "../desktopPlatform";
 import { selectedPath } from "../local";
 import { useApp } from "../store";
 import { fetchOfficialRepository, openRepository, repositoryAction, RepositoryNetworkError, type Listing } from "../pluginRepository";
@@ -21,8 +21,8 @@ export function PluginRepository(props: { back: () => void }) {
   const local = signal(false), rows = signal<Listing[]>([]);
   const reading = signal(false), hovering = signal(false), picking = signal(false);
   const status = signal(""), downloading = signal(""), retry = signal<Listing | undefined>();
-  // The Windows settings pane shares the main window with the player bar.
-  const short = () => windows && height() < 590;
+  // The inline settings pane shares the main window with the player bar.
+  const short = () => singleWindow && height() < 590;
   const disabled = () => reading() || picking() || plugins.busy();
   let live = true, request: AbortController | undefined;
 
@@ -185,7 +185,7 @@ export function PluginRepository(props: { back: () => void }) {
       const message = plugins.notice();
       if (!message) return;
       const activated = plugins.active()?.key === item.key && action(item) === "current";
-      const hint = windows
+      const hint = singleWindow
         ? (app.online() ? "返回首页即可浏览曲库。" : "可在设置中开启联网。")
         : (app.online() ? "返回主窗口即可浏览曲库。" : "可在偏好设置中开启联网。");
       status.set(activated ? message + hint : message);
@@ -221,7 +221,7 @@ export function PluginRepository(props: { back: () => void }) {
         <Text style={{ ...uiFont, fontSize: 12, lineHeight: 16, color: c().dim }}>{item.grants}</Text>
         <If when={state() === "repair"}>
           <Text style={{ ...uiFont, fontSize: 12, lineHeight: 17, color: c().ink }}>
-            {windows ? "请先在设置中移除未能加载的插件。" : "请先在偏好设置移除未能加载的插件。"}
+            {singleWindow ? "请先在设置中移除未能加载的插件。" : "请先在偏好设置移除未能加载的插件。"}
           </Text>
         </If>
       </View>
@@ -275,7 +275,7 @@ export function PluginRepository(props: { back: () => void }) {
     borderWidth: 1, borderColor: hovering() ? c().accent : "transparent" }} testID="plugin-repository"
     onFileDragEnter={() => hovering.set(true)} onFileDragLeave={() => hovering.set(false)}
     onFileDrop={e => drop(e.uris, e.links)}>
-    <If when={!windows}>
+    <If when={!singleWindow}>
       <View style={{ ...row, paddingHorizontal: 18, paddingTop: 10, gap: 6 }}>
         <IconButton name="left" id="back-settings" label="返回偏好设置" onPress={props.back} />
         <Text role="header" style={{ fontSize: 18, color: c().ink, fontWeight: 600 }}>插件仓库</Text>
@@ -294,7 +294,7 @@ export function PluginRepository(props: { back: () => void }) {
         <Pill id="official-repository" text="返回官方仓库" disabled={disabled()} height={26}
           font={12} onPress={() => void load()} />
       </If>
-      <If when={windows}>
+      <If when={singleWindow}>
         <IconButton name="refresh" id="refresh-repository" label="刷新官方仓库" size={17}
           disabled={disabled() || !online()} onPress={refresh} />
       </If>

@@ -2,7 +2,7 @@ import { cleanup, keymap, Scroll, signal, Text, View, type JSX } from "nsh";
 import { ArtworkCache } from "toneply-native";
 import { Window } from "nsh/desktop";
 import { Dialog } from "nsh/base";
-import { shortcut, onDevice, windows } from "../desktopPlatform";
+import { shortcut, onDevice, linux, singleWindow } from "../desktopPlatform";
 import { useApp } from "../store";
 import { c, ellipsis, focusRing, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, uiFont } from "./kit";
 import { IconChoices, iconSetting } from "./brand";
@@ -223,7 +223,7 @@ function Options(props: { open: () => void }) {
           <View style={{ ...row, gap: 8 }}>
             <Pill id="unpin" text={app.locked() ? "解锁" : "锁定"} height={28} font={12}
               onPress={() => app.locked.update(v => !v)} />
-            <Pill id="recenter" text="重置位置" height={28} font={12} onPress={resetDesktopPosition} />
+            <If when={!linux}><Pill id="recenter" text="重置位置" height={28} font={12} onPress={resetDesktopPosition} /></If>
           </View>
         </Option>
       </If>
@@ -242,7 +242,7 @@ function Options(props: { open: () => void }) {
     <Text style={{ ...uiFont, fontSize: 12, lineHeight: 19, color: c().dim, paddingHorizontal: 3, marginTop: 9 }}>
       {(app.diskError() ? "" : "喜欢、歌单和播放记录保存在" + onDevice + "。") +
         "本机文件只在本次运行中可用。播放时会创建临时副本，" +
-        (windows ? "播放器关闭后清理。" : "加载后释放。")}
+        (singleWindow ? "播放器关闭后清理。" : "加载后释放。")}
     </Text>
     <Label text="键盘快捷键" />
     <Group>

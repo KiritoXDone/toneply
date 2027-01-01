@@ -1,6 +1,6 @@
 import { Canvas, computed, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import { collectionKey } from "../library";
-import { windows } from "../desktopPlatform";
+import { singleWindow } from "../desktopPlatform";
 import { clamp, clock, firstPlay, isCloudTrack, type CollectionRef, type Track } from "../media";
 import { useApp } from "../store";
 import { CatalogAction, CollectionLink, playableRows } from "./controls";
@@ -14,7 +14,7 @@ const spacing = () => pageWidth() > 950 ? 20 : 16;
 export const cardSize = () => Math.floor((pageWidth() - (columns() - 1) * spacing()) / columns());
 const openingHeight = () => Math.floor(clamp(pageWidth() * 0.245, 211, 300));
 const compactHome = () => pageWidth() < 780 || height() < 750;
-const shortHome = () => windows && height() < 620;
+const shortHome = () => singleWindow && height() < 620;
 const localHeight = () => Math.round(clamp(Math.min(pageWidth() * 0.28, height() - 400), shortHome() ? 190 : 220, 276));
 const mainCardWidth = () => Math.round(pageWidth() * (pageWidth() < 780 ? 0.61 : 0.625));
 

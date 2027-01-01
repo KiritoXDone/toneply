@@ -1,6 +1,6 @@
 import { cleanup, computed, List, reduceMotion, signal, Text, View, type ListRef } from "nsh";
 import { activeIndex, keepCurrent, move, replace, type Entry } from "../queue";
-import { windows } from "../desktopPlatform";
+import { mainToolbarHeight, singleWindow } from "../desktopPlatform";
 import { clock } from "../media";
 import { confirm, useApp } from "../store";
 import { CatalogAction } from "./controls";
@@ -105,7 +105,7 @@ export function QueueDrawer() {
     } },
   ]);
   return (
-    <View style={{ ...spread, top: windows ? 48 : 0, zIndex: 25 }}>
+    <View style={{ ...spread, top: singleWindow ? mainToolbarHeight : 0, zIndex: 25 }}>
       <View focusable={false} onPress={() => app.queueOpen.set(false)} style={{ ...spread, backgroundColor: "#0B0D101F" }} />
       <View testID="queue-drawer" style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: width() < 1030 ? 385 : 416,
         backgroundColor: c().surface, boxShadow: "-12px 0 40px #12120E1F", borderLeftColor: c().rule, borderLeftWidth: 1 }}>

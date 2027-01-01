@@ -2,7 +2,7 @@ import { PlayerBar } from "./ui/controls";
 import { cleanup, computed, signal, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { applicationServices, windowKeys } from "./system";
-import { mainCaptionHeight, windows } from "./desktopPlatform";
+import { linux, mainCaptionHeight, singleWindow, windows } from "./desktopPlatform";
 import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
@@ -20,7 +20,7 @@ function TrustedSettings() {
   return <>
     <View style={{ flex: 1, flexDirection: "row" }}>
       <If when={compactPane()} else={<Sidebar />}><CompactSidebar /></If>
-      <View testID={windows ? "win-page" : undefined} style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
+      <View testID={singleWindow ? "win-page" : undefined} style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
         <TopBar />
         <WindowsSettings />
       </View>
@@ -34,20 +34,20 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
   const keyUp = windowKeys(app);
   return (
     <View testID="main-content" captureKeys={["space"]} onKeyUp={keyUp}
-      onLayout={windows ? ({ bounds }) => measureFrame(bounds.size) : undefined}
+      onLayout={singleWindow ? ({ bounds }) => measureFrame(bounds.size) : undefined}
       style={{ flex: 1, backgroundColor: c().paper }}
       onFileDragEnter={() => app.dragOver.set(true)}
       onFileDragLeave={() => app.dragOver.set(false)}
       onFileDrop={e => void app.openSelection(e.uris, e.links, "drop")}>
       <If when={app.ready() && props.themesReady && !app.suspended()}>
-        <If when={windows && app.settings()} else={<Slot name="shell" />}><TrustedSettings /></If>
+        <If when={singleWindow && app.settings()} else={<Slot name="shell" />}><TrustedSettings /></If>
         <If when={app.queueOpen()}><Slot name="queue" /></If>
         <Feedback />
         <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
         <If when={app.themes.panel()}><ThemeStudio /></If>
         <If when={props.caption}><ThemeCaption tone={props.caption!} /></If>
       </If>
-      <If when={windows && app.pluginPrompt()}><PluginConfirmation /></If>
+      <If when={singleWindow && app.pluginPrompt()}><PluginConfirmation /></If>
     </View>
   );
 }
@@ -64,10 +64,10 @@ export function Shell(props: { app: Toneply }) {
   const themesReady = signal(false);
   const caption = computed(() => windows ? app.themes.captionOverride(isDark()) : undefined);
   void app.themes.start().then(() => themesReady.set(true));
-  const closeMini = () => windows ? void quit() : app.mini.set(false);
+  const closeMini = () => singleWindow ? void quit() : app.mini.set(false);
   function mainChange({ open }: { open: boolean }) {
     if (open) app.openMain();
-    else if (windows && app.main() && !app.mini()) void quit();
+    else if (singleWindow && app.main() && !app.mini()) void quit();
     else app.closeMain();
   }
   cleanup(() => app.dispose());
@@ -77,9 +77,9 @@ export function Shell(props: { app: Toneply }) {
       <Window id="main" open={app.main()} onOpenChange={mainChange}
         onFocusChange={({ focused }) => { if (!focused) app.cancelSpace(); }}
         onModeChange={({ minimized }) => app.minimized.set(minimized)}
-        title="Toneply" titleBar={{ style: "hidden", height: mainCaptionHeight,
+        title="Toneply" titleBar={linux ? { style: "default" } : { style: "hidden", height: mainCaptionHeight,
           controls: windows && (app.themes.customCaption() || caption()) ? "app" : "system" }}
-        defaultSize={{ width: 1230, height: 798 }} minSize={windows ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
+        defaultSize={{ width: 1230, height: 798 }} minSize={singleWindow ? { width: 760, height: 540 } : { width: 920, height: 620 }} restoreBounds>
         <Main themesReady={themesReady()} caption={caption()} />
       </Window>
       <OtherWindows onCloseMini={closeMini} mini={<Slot name="mini" onClose={closeMini} />}

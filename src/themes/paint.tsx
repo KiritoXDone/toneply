@@ -1,6 +1,6 @@
 import { Canvas, computed, Path2D, reduceMotion, type CanvasRenderingContext2D, type TextStyle } from "nsh";
 import type { Shape, Style } from "../../templates/theme/sdk";
-import { windows } from "../desktopPlatform";
+import { linux, windows } from "../desktopPlatform";
 import { useApp } from "../store";
 import { uiFont } from "../ui/kit";
 import { listen } from "./screen";
@@ -8,12 +8,12 @@ import { listen } from "./screen";
 const fonts = {
   ui: uiFont,
   mono: {
-    fontFamily: windows ? "Cascadia Mono, Consolas, Microsoft YaHei UI" : "Menlo, PingFang SC",
+    fontFamily: linux ? "monospace, Noto Sans CJK SC" : windows ? "Cascadia Mono, Consolas, Microsoft YaHei UI" : "Menlo, PingFang SC",
     fontVariant: "tabular-nums" as const,
   },
-  editorial: { fontFamily: windows ? "Georgia, SimSun, serif" : "New York, Songti SC, Georgia, serif" },
+  editorial: { fontFamily: linux ? "Noto Serif CJK SC, serif" : windows ? "Georgia, SimSun, serif" : "New York, Songti SC, Georgia, serif" },
   display: {
-    fontFamily: windows ? "Segoe UI Variable Display, Microsoft YaHei UI" : "Avenir Next, PingFang SC",
+    fontFamily: linux ? "system-ui, Noto Sans CJK SC, sans-serif" : windows ? "Segoe UI Variable Display, Microsoft YaHei UI" : "Avenir Next, PingFang SC",
   },
 };
 const materials = {

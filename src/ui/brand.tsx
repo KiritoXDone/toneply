@@ -2,12 +2,12 @@ import { Image, Text, View, type ViewRef } from "nsh";
 import ink from "../../assets/toneply.svg";
 import ivory from "../../assets/toneply-ivory.svg";
 import vermilion from "../../assets/toneply-vermilion.svg";
-import { windows } from "../desktopPlatform";
+import { linux, windows } from "../desktopPlatform";
 import type { AppIcon } from "../library";
 import { useApp } from "../store";
 import { c, focusRing, hoverFill, Icon, isDark, row } from "./kit";
 
-export const iconSetting = windows ? "侧栏图标" : "应用图标";
+export const iconSetting = linux ? "侧栏徽标" : windows ? "侧栏图标" : "应用图标";
 const appMarks = { ink, ivory, vermilion };
 const variants: readonly AppIcon[] = ["ink", "ivory", "vermilion"];
 const names = { ink: "墨黑", ivory: "米白", vermilion: "朱红" };

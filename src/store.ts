@@ -8,7 +8,7 @@ import {
   type AppIcon, type Library, type Playlist, type Preferences, type Snapshot,
 } from "./library";
 import { LocalSession, chooseFiles, pickLyrics, selectedPath } from "./local";
-import { onDevice, windows } from "./desktopPlatform";
+import { onDevice, singleWindow } from "./desktopPlatform";
 import { clamp, cloudID, collectionSource, firstPlay, trackSource, type CollectionRef, type Track } from "./media";
 import { Plugins, readPackage } from "./plugins";
 import type { ExtensionsModule } from "nsh/extensions";
@@ -146,7 +146,7 @@ export class Toneply {
     this.browse = new Browse(this.online, text => this.notify(text), this.plugins.catalog,
       this.music, () => this.plugins.active()?.key);
     effect(() => {
-      if (!this.settings() || this.repository() || !this.showing() || (windows && !this.mainVisible())) untracked(() => this.music.cancelScan());
+      if (!this.settings() || this.repository() || !this.showing() || (singleWindow && !this.mainVisible())) untracked(() => this.music.cancelScan());
     });
     effect(() => {
       const visible = this.mainVisible() || (this.showing() && (this.mini() || this.desktop()));
@@ -395,7 +395,7 @@ export class Toneply {
     void this.flush();
   }
   openMini() {
-    if (windows && this.pluginPrompt()) return;
+    if (singleWindow && this.pluginPrompt()) return;
     this.leaveSettings(true);
     this.mini.set(true);
     this.closeMain();
@@ -408,7 +408,7 @@ export class Toneply {
     if (this.themes.prompt()) return;
     if (this.themes.panel()) this.themes.close();
     batch(() => {
-      if (windows) {
+      if (singleWindow) {
         if (!this.settings()) this.returnToStage = this.immersive();
         this.cancelDrag?.();
         this.queueOpen.set(false);
@@ -418,13 +418,13 @@ export class Toneply {
       this.settings.set(true);
       this.repository.set(repository);
     });
-    reveal(windows ? "main" : "settings");
+    reveal(singleWindow ? "main" : "settings");
   }
 
   prepareThemeStudio() {
     this.cancelDrag?.();
     this.cancelSpace();
-    if (windows) this.leaveSettings(true);
+    if (singleWindow) this.leaveSettings(true);
     else {
       this.settings.set(false);
       this.repository.set(undefined);
@@ -436,7 +436,7 @@ export class Toneply {
   // Windows hosts settings in the main pane. Keep browsing history intact
   // and restore the previous player view only on an explicit return.
   private leaveSettings(restore = false) {
-    if (!windows || !this.settings()) return;
+    if (!singleWindow || !this.settings()) return;
     batch(() => {
       this.pluginPrompt()?.finish(false);
       this.settings.set(false);
@@ -450,8 +450,8 @@ export class Toneply {
     if (this.queueOpen()) this.queueOpen.set(false);
     else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.immersive()) this.toggleStage(false);
-    else if (windows && this.repository()) this.repository.set(undefined);
-    else if (windows && this.settings()) this.leaveSettings(true);
+    else if (singleWindow && this.repository()) this.repository.set(undefined);
+    else if (singleWindow && this.settings()) this.leaveSettings(true);
     else this.browse.back();
   }
   openRepository(path?: string) {
@@ -462,7 +462,7 @@ export class Toneply {
     const dropped = origin === "drop";
     if (dropped) this.dragOver.set(false);
     if (!this.ready()) await this.startUp;
-    if (this.disposed || (windows && this.pluginPrompt())) return;
+    if (this.disposed || (singleWindow && this.pluginPrompt())) return;
     const notice = (message: string, manage = false) => {
       if (!dropped) this.openMain();
       this.notify(message, 5000, manage);
@@ -506,7 +506,7 @@ export class Toneply {
   // macOS presents the system alert on the separate preferences window.
   async confirmPlugin(title: string, description: string, label: string, removing = false) {
     if (this.disposed || !this.settings() || this.pluginPrompt()) return false;
-    if (!windows) {
+    if (!singleWindow) {
       const answer = await AlertDialog.show({ title, description, actions: [
         { id: "cancel", label: "取消", role: "cancel" },
         { id: "yes", label, role: removing ? "destructive" : "default" },
@@ -570,7 +570,7 @@ export class Toneply {
     this.desktop.update(value => !value);
   }
   go(route: Route) {
-    if (windows && this.pluginPrompt()) return;
+    if (singleWindow && this.pluginPrompt()) return;
     if (route.page === "settings") return this.showSettings();
     batch(() => {
       this.leaveSettings();
@@ -583,7 +583,7 @@ export class Toneply {
     this.saveSoon();
   }
   focusSearch() {
-    if (windows && this.pluginPrompt()) return;
+    if (singleWindow && this.pluginPrompt()) return;
     this.leaveSettings();
     this.themes.page.set(undefined);
     this.openMain();
@@ -597,7 +597,7 @@ export class Toneply {
     });
   }
   toggleStage(show = !this.immersive()) {
-    if (windows && this.pluginPrompt()) return;
+    if (singleWindow && this.pluginPrompt()) return;
     this.leaveSettings();
     this.themes.page.set(undefined);
     if (show && !this.player.track()) return this.notify("先选一首歌吧");
@@ -608,7 +608,7 @@ export class Toneply {
     this.saveSoon();
   }
   escape() {
-    if (windows && this.pluginPrompt()) this.pluginPrompt()?.finish(false);
+    if (singleWindow && this.pluginPrompt()) this.pluginPrompt()?.finish(false);
     else if (this.themes.panel()) this.themes.close();
     else if (this.themes.preview()) this.themes.cancel();
     else if (this.scrubbing()) this.cancelDrag?.();
@@ -616,7 +616,7 @@ export class Toneply {
     else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.scrolling()) this.returnToLine?.();
     else if (this.immersive()) this.toggleStage(false);
-    else if (windows && this.settings()) this.back();
+    else if (singleWindow && this.settings()) this.back();
     else this.searchRef?.blur();
   }
   demo() {

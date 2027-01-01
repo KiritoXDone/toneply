@@ -1,6 +1,6 @@
 import { computed, Image, reduceMotion, Text, View, type JSX } from "nsh";
 import { currentWindow, Menu, Window, type MenuItem } from "nsh/desktop";
-import { mainCaptionHeight, windows } from "../desktopPlatform";
+import { linux, mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
 import { clamp, clock, cloudID, firstPlay, sourceLabel, type Track } from "../media";
 import { useApp } from "../store";
 import { localPalette } from "./localCover";
@@ -14,11 +14,11 @@ const bright = "#FAF9F5";
 const faint = "#F5F8F5B8";
 const hover = "#FFFFFF18";
 const fade = () => reduceMotion() ? 0 : controlsFadeMs;
-const short = () => windows && height() < 650;
-const narrow = () => windows && width() < 1000;
+const short = () => singleWindow && height() < 650;
+const narrow = () => singleWindow && width() < 1000;
 const gap = () => width() < 1030 ? 24 : 39;
-const artSize = () => Math.round(clamp(Math.min(width() * 0.318, height() - (windows ? 330 : 316)), windows ? 180 : 238, 390));
-const panelWidth = () => Math.round(clamp(width() * 0.342, windows ? 284 : 316, 424));
+const artSize = () => Math.round(clamp(Math.min(width() * 0.318, height() - (singleWindow ? 330 : 316)), singleWindow ? 180 : 238, 390));
+const panelWidth = () => Math.round(clamp(width() * 0.342, singleWindow ? 284 : 316, 424));
 const leftInset = () => Math.round(width() * (narrow() ? 0.06 : 0.084));
 
 function Atmosphere() {
@@ -83,13 +83,13 @@ function Extras() {
       { type: "separator" },
       !!id && app.plugins.openable("song", id) &&
         { label: "在" + app.plugins.name() + "打开", onSelect: () => void app.external("song", id) },
-      { label: "迷你播放器", shortcut: windows ? "mod+shift+m" : undefined, onSelect: () => app.openMini() },
-      { label: "切换全屏", shortcut: windows ? "f11" : undefined, onSelect: () => {
-        if (!windows) return Menu.perform("toggleFullScreen");
+      { label: "迷你播放器", shortcut: singleWindow ? "mod+shift+m" : undefined, onSelect: () => app.openMini() },
+      { label: "切换全屏", shortcut: singleWindow ? "f11" : undefined, onSelect: () => {
+        if (!singleWindow) return Menu.perform("toggleFullScreen");
         const main = Window.get("main");
         main?.setMode(main.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
       } },
-      { label: windows ? "设置" : "偏好设置…", shortcut: windows ? "mod+," : undefined, onSelect: () => app.go({ page: "settings" }) },
+      { label: singleWindow ? "设置" : "偏好设置…", shortcut: singleWindow ? "mod+," : undefined, onSelect: () => app.go({ page: "settings" }) },
     ]);
   }
   return <IconButton id="options" label="播放与歌词设置" name="more" color={bright}
@@ -148,7 +148,7 @@ function Now(props: { track: Track; noLyrics: boolean }) {
         <View style={{ ...row, gap: 8 }}>
           <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 14, fontWeight: 400, color: faint }}>{props.track.artist}</Text>
           <Text style={{ ...uiFont, fontSize: 13, color: "#F8FAF7A0" }}>·</Text>
-          <Text style={{ ...uiFont, ...ellipsis, flexShrink: windows ? 1 : undefined, fontSize: 13, color: faint }}>{props.track.id === firstPlay.id ?
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: faint }}>{props.track.id === firstPlay.id ?
             "原创试听 · 双语配文" : props.track.id.startsWith("local:") ? props.track.album : sourceLabel(props.track, app.plugins.label(props.track))}</Text>
         </View>
       </View>
@@ -179,12 +179,12 @@ function NextUp() {
   });
   const remaining = computed(() => next() ? p.duration() - p.position() : 0);
   return <If when={remaining() > 0 && remaining() <= 12}>
-    <View role="button" focusable={windows || undefined} class={windows ? stageFocus : ""}
+    <View role="button" focusable={singleWindow || undefined} class={singleWindow ? stageFocus : ""}
       style={{ ...row, position: "absolute", right: narrow() ? 20 : 38, bottom: 26,
         borderRadius: 18, backgroundColor: "#0E1A1BCC", cursor: "pointer", paddingVertical: 9, paddingHorizontal: 16,
-        maxWidth: windows ? clamp((width() - panelWidth()) / 2 - (narrow() ? 36 : 54), 160, 330) : 330 }}
+        maxWidth: singleWindow ? clamp((width() - panelWidth()) / 2 - (narrow() ? 36 : 54), 160, 330) : 330 }}
       onPress={() => p.next()}>
-      <Text style={{ ...uiFont, ...ellipsis, flexShrink: windows ? 1 : undefined, fontSize: 13, color: bright }}>{"下一首  ·  " + next()?.title + "    " + clock(remaining())}</Text>
+      <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: bright }}>{"下一首  ·  " + next()?.title + "    " + clock(remaining())}</Text>
     </View>
   </If>;
 }
@@ -198,17 +198,17 @@ export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
   const wake = () => app.wake();
   return (
     <View style={{ flex: 1, overflow: "hidden" }} testID="stage" onMouseMove={wake}
-      onTouchStartCapture={windows ? wake : undefined} onKeyDown={windows ? wake : undefined}
-      onFocusIn={windows ? wake : undefined}
+      onTouchStartCapture={singleWindow ? wake : undefined} onKeyDown={singleWindow ? wake : undefined}
+      onFocusIn={singleWindow ? wake : undefined}
       onContextMenu={() => { const track = p.track(); if (track) app.songMenu(track); }}>
       <Atmosphere />
-      <View desktop={{ windowDrag: true }} onPress={windows ? wake : undefined}
+      <View desktop={linux ? undefined : { windowDrag: true }} onPress={singleWindow ? wake : undefined}
         style={{ position: "absolute", top: 0, left: 0, right: 0,
-          height: windows ? mainCaptionHeight : 51, zIndex: windows ? 3 : undefined }} />
+          height: singleWindow ? mainToolbarHeight : 51, zIndex: singleWindow ? 3 : undefined }} />
       <If when={caption()}><StageCaption duration={fade()} /></If>
-      <View accessibilityElementsHidden={windows && !app.hasControls()}
-        style={{ ...row, position: "absolute", top: windows ? 0 : 5, left: windows ? 8 : 85,
-        right: windows ? (caption() ? captionWidth : 0) + 16 : 20, height: windows ? mainCaptionHeight : 37, zIndex: 4,
+      <View accessibilityElementsHidden={singleWindow && !app.hasControls()}
+        style={{ ...row, position: "absolute", top: singleWindow ? 0 : 5, left: singleWindow ? 8 : 85,
+        right: singleWindow ? (caption() ? captionWidth : 0) + 16 : 20, height: singleWindow ? mainToolbarHeight : 37, zIndex: 4,
         pointerEvents: app.hasControls() ? "box-none" : "none", opacity: app.hasControls() ? 1 : 0,
         transitionProperty: "opacity", transitionDuration: fade() }}>
         <IconButton id="collapse" name="down" label="收起播放页  Esc"
@@ -217,17 +217,17 @@ export function Stage(props: { lyrics?: (full:boolean) => JSX.Element } = {}) {
           onPress={() => app.toggleStage(false)} />
         <If when={full()}>
           <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, maxWidth: "60%", color: faint,
-            pointerEvents: windows ? "none" : undefined, fontSize: 14, marginLeft: 8 }}>{p.track()?.title + "  ·  " + p.track()?.artist}</Text>
+            pointerEvents: singleWindow ? "none" : undefined, fontSize: 14, marginLeft: 8 }}>{p.track()?.title + "  ·  " + p.track()?.artist}</Text>
         </If>
         <View desktop={windows ? { windowDrag: true } : undefined}
-          style={{ flex: 1, minWidth: 0, alignSelf: windows ? "stretch" : undefined }} />
+          style={{ flex: 1, minWidth: 0, alignSelf: singleWindow ? "stretch" : undefined }} />
         <If when={p.isCloud()}><CloudBadge stage /></If>
         <View style={{ width: 7 }} />
         <Extras />
       </View>
       <If when={p.track()}>{track =>
         <If when={full()} else={
-          <View style={{ flex: 1, ...row, paddingTop: windows ? 48 : 47, paddingBottom: 35, justifyContent: available() ? "flex-start" : "center",
+          <View style={{ flex: 1, ...row, paddingTop: singleWindow ? mainToolbarHeight : 47, paddingBottom: 35, justifyContent: available() ? "flex-start" : "center",
             paddingLeft: available() ? leftInset() : 0, paddingRight: available() ? leftInset() * 0.64 : 0,
             gap: width() * (narrow() ? 0.055 : 0.078) }}>
             <Now track={track()} noLyrics={!available()} />

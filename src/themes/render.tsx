@@ -16,7 +16,7 @@ import {
 import type { Element, Input, Press, Screen } from "../../templates/theme/sdk";
 import { useApp } from "../store";
 import { clamp } from "../media";
-import { windows } from "../desktopPlatform";
+import { mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
 import { c, Cover, focusRing, Icon, IconButton, row, spread } from "../ui/kit";
 import type { Glyph } from "../ui/glyphs";
 import { Sidebar, TopBar } from "../ui/navigation";
@@ -123,7 +123,7 @@ function Surface(props: Part) {
   const id = () => {
     const name = attrs().key;
     if (!name) return undefined;
-    if (windows && scope.name === "shell" && name === "page" && scope.id === "needle") return "win-page";
+    if (singleWindow && scope.name === "shell" && name === "page" && scope.id === "needle") return "win-page";
     return "skin-" + scope.id + "-" + name;
   };
   const button = (kind: "press" | "hold", action?: Press) => {
@@ -314,7 +314,7 @@ function Root(props: Part) {
           <IconButton
             name="close"
             id="close-mini"
-            label={windows ? "退出 Toneply" : "关闭迷你播放器"}
+            label={singleWindow ? "退出 Toneply" : "关闭迷你播放器"}
             box={26}
             onPress={scope.close}
           />
@@ -324,7 +324,7 @@ function Root(props: Part) {
   }
   if (scope.name === "queue" && !native()) {
     return (
-      <View style={{ ...spread, top: windows ? 48 : 0, zIndex: 25 }}>
+      <View style={{ ...spread, top: singleWindow ? mainToolbarHeight : 0, zIndex: 25 }}>
         <View style={{ ...spread, backgroundColor: "#00000028" }} onPress={() => app.queueOpen.set(false)} />
         <View
           style={{

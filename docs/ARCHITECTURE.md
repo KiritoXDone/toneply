@@ -2,7 +2,7 @@
 
 [实现与边界](IMPLEMENTATION.md) · [桌面交互](DESIGN.md) · [平台差异](PLATFORMS.md) · [复测方法](BENCHMARKS.md)
 
-macOS 和 Windows 发行包都不预装插件。随包的《潮汐来信》、用户选择的本机音乐、封面和双语歌词都能离线使用。NSH 0.12.0 提供原生窗口、文件选择器和音频引擎，QuickJS 执行应用代码。播放过程无需 Node 服务或嵌入式浏览器。
+macOS、Windows 和 Linux 的构建都不预装插件。随包的《潮汐来信》、用户选择的本机音乐、封面和双语歌词都能离线使用。NSH 0.12.0 提供原生窗口、文件选择器和音频引擎，QuickJS 执行应用代码。播放过程无需 Node 服务或嵌入式浏览器。
 
 ## 谁拥有播放状态
 
@@ -18,11 +18,11 @@ macOS 和 Windows 发行包都不预装插件。随包的《潮汐来信》、�
 
 ## 主窗如何组合页面
 
-[Desktop](../src/Desktop.tsx) 在浏览视图和[播放页](../src/ui/stage.tsx)之间切换。浏览时，两端共用[侧栏和顶栏](../src/ui/navigation.tsx)、[首页](../src/ui/home.tsx)和[音乐库](../src/ui/library.tsx)。[播放条](../src/ui/controls.tsx)位于整个浏览区下方，播放页复用其中的播控和进度条。
+[Desktop](../src/Desktop.tsx) 在浏览视图和[播放页](../src/ui/stage.tsx)之间切换。浏览时，三端共用[侧栏和顶栏](../src/ui/navigation.tsx)、[首页](../src/ui/home.tsx)和[音乐库](../src/ui/library.tsx)。[播放条](../src/ui/controls.tsx)位于整个浏览区下方，播放页复用其中的播控和进度条。
 
-- **窗口宽度。** Windows 根据[主窗测量值](../src/ui/frame.ts)和用户选择切换到[紧凑侧栏](../src/ui/windowsNavigation.tsx)。切换只替换导航控件，页面和筛选条件仍由应用持有。
+- **窗口宽度。** Windows 和 Linux 根据[主窗测量值](../src/ui/frame.ts)和用户选择切换到[紧凑侧栏](../src/ui/windowsNavigation.tsx)。切换只替换导航控件，页面和筛选条件仍由应用持有。Linux 通过 GTK 提供原生标题栏，工具栏占用完整内容宽度。
 - **队列与反馈。** [队列抽屉](../src/ui/queue.tsx)和[状态提示](../src/ui/feedback.tsx)挂在主窗内，浏览视图和播放页共用。抽屉直接操作当前播放器的队列。
-- **设置。** 两端共用[设置内容](../src/ui/settings.tsx)。Mac 在独立窗口中显示，Windows 在主窗内容区内显示，保留底栏。Windows 的插件确认框由主窗单独挂载，确认期间隐藏消息和拖放遮罩。
+- **设置。** 三端共用[设置内容](../src/ui/settings.tsx)。Mac 在独立窗口中显示，Windows 和 Linux 在主窗内容区内显示，保留底栏。单窗口模式的插件确认框由主窗单独挂载，确认期间隐藏消息和拖放遮罩。
 
 ## 一首本机音乐从导入到播放
 

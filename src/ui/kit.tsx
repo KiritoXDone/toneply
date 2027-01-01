@@ -3,7 +3,7 @@ import { Canvas, colorScheme, computed, context, effect, Image, Path2D, reduceMo
 import demoCover from "../../assets/FirstPlay/tide.png";
 import { clamp, firstPlay, type Track } from "../media";
 import { useApp } from "../store";
-import { windows } from "../desktopPlatform";
+import { linux, singleWindow, windows } from "../desktopPlatform";
 import { compactPane, mainHeight, mainWidth } from "./frame";
 import { LocalSleeve, localPalette } from "./localCover";
 import { glyphs, type Glyph } from "./glyphs";
@@ -39,12 +39,12 @@ export function accentPalette(value: string) {
 export const c = () => isDark() ? colors()().dark : colors()().light;
 export const uiFont = windows
   ? { fontFamily: "Segoe UI Variable Text, Segoe UI Variable, Segoe UI, Microsoft YaHei UI, system-ui" }
-  : {};
+  : linux ? { fontFamily: "system-ui, Noto Sans CJK SC, Noto Sans, sans-serif" } : {};
 export const onAccent = () => "#FFFFFF";
 export const width = mainWidth;
 export const height = mainHeight;
 export const side = () => compactPane() ? 56 : Math.round(clamp(width() * 0.165, 180, 218));
-export const gutter = () => windows && width() < 980 ? 20 : Math.round(clamp(width() * 0.029, 25, 46));
+export const gutter = () => singleWindow && width() < 980 ? 20 : Math.round(clamp(width() * 0.029, 25, 46));
 export const pageWidth = () => width() - side() - 2 * gutter();
 export const spread = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } as const;
 export const row = { flexDirection: "row", alignItems: "center" } as const;
@@ -80,7 +80,7 @@ export function Icon(props: IconProps) {
 type IconAction = {
   name: Glyph; label: string; id?: string; size?: number; box?: number; color?: string; weight?: number;
   background?: string; hover?: string; solid?: boolean; disabled?: boolean; selected?: boolean;
-  onPress: () => void; hold?: () => void; release?: () => void; style?: ViewStyle;
+  onPress: () => void; onContextMenu?: () => void; hold?: () => void; release?: () => void; style?: ViewStyle;
 };
 export function IconButton(props: IconAction) {
   const d = () => props.box ?? 32;
@@ -89,7 +89,7 @@ export function IconButton(props: IconAction) {
       accessibilityState={{ disabled: !!props.disabled, selected: !!props.selected }}
       tooltip={<Tooltip style={{ backgroundColor: c().bubble, paddingVertical: 5, paddingHorizontal: 9,
         borderRadius: 6 }}><Text style={{ ...uiFont, color: c().bubbleText, fontSize: 12 }}>{props.label}</Text></Tooltip>} focusable={!props.disabled} disabled={props.disabled}
-      onPress={() => { if (!props.disabled) props.onPress(); }}
+      onPress={() => { if (!props.disabled) props.onPress(); }} onContextMenu={props.onContextMenu}
       delayLongPress={350} onLongPress={props.hold} onPressUp={props.release}
       style={[{ ...center, width: d(), height: d(), flexShrink: 0, borderRadius: d() / 2,
         cursor: props.disabled ? "default" : "pointer", backgroundColor: props.background ?? "transparent",

@@ -3,7 +3,7 @@ import { Window } from "nsh/desktop";
 import { clock } from "../media";
 import { useApp } from "../store";
 import { windowKeys } from "../system";
-import { windows } from "../desktopPlatform";
+import { linux, singleWindow } from "../desktopPlatform";
 import { Cover, c, center, ellipsis, focusRing, IconButton, nums, row, uiFont } from "./kit";
 import { Heart, SeekBar, Transport } from "./controls";
 import { desktopSize, place } from "../placement";
@@ -18,7 +18,8 @@ function FloatingLyrics(props: { children: JSX.Element }) {
       borderWidth: app.locked() ? 0 : 1, borderColor: "#FFFFFF1E", gap: 6 }}>
       <If when={!app.locked() && hover()}>
         <View style={{ position: "absolute", right: 11, top: 3, ...row, gap: 1 }}>
-          <IconButton name="unlock" id="lock" label={windows ? "锁定并穿透鼠标 · 从系统托盘解锁" : "锁定并穿透鼠标 · 从菜单栏解锁"} color="#FFFFFFDC" hover="#FFFFFF24"
+          <IconButton name="unlock" id="lock" label={linux ? "锁定桌面歌词 · 从播放栏解锁" :
+            singleWindow ? "锁定并穿透鼠标 · 从系统托盘解锁" : "锁定并穿透鼠标 · 从菜单栏解锁"} color="#FFFFFFDC" hover="#FFFFFF24"
             box={26} size={14} onPress={() => app.locked.set(true)} />
           <IconButton name="prefs" label="歌词设置" color="#FFFFFFDC" hover="#FFFFFF24"
             box={26} size={14} onPress={() => app.go({ page: "settings" })} />
@@ -57,8 +58,8 @@ export function Compact(props: { onClose: () => void }) {
         borderRadius: 16, paddingTop: 11, paddingBottom: 5, borderWidth: 1, borderColor: c().rule }}>
       <View style={{ ...row, gap: 10 }}>
         <View style={{ ...row, gap: 9, flex: 1, minWidth: 0 }} desktop={{ windowDrag: true }}>
-          <View testID="expand" role="button" accessibilityLabel="返回主窗口" focusable={windows || undefined}
-            class={windows ? focusRing() : ""} style={{ cursor: "pointer", borderRadius: 9 }}
+          <View testID="expand" role="button" accessibilityLabel="返回主窗口" focusable={singleWindow || undefined}
+            class={singleWindow ? focusRing() : ""} style={{ cursor: "pointer", borderRadius: 9 }}
             onPress={() => app.openMain()}><Cover track={p.track()} size={49} radius={9} /></View>
           <View style={{ flex: 1, minWidth: 0, gap: 4, pointerEvents: "none" }}>
             <Text style={{ ...uiFont, ...ellipsis, color: c().ink, fontSize: 14, fontWeight: 600 }}>{p.track()?.title ?? "Toneply"}</Text>
@@ -69,7 +70,7 @@ export function Compact(props: { onClose: () => void }) {
         <Transport mini />
         <View style={{ gap: 2 }}>
           <IconButton name="expand" label="返回主窗口" box={24} size={13} onPress={() => app.openMain()} />
-          <IconButton id="close-mini" name="close" label={windows ? "退出 Toneply" : "关闭迷你播放器"}
+          <IconButton id="close-mini" name="close" label={singleWindow ? "退出 Toneply" : "关闭迷你播放器"}
             box={24} size={14} onPress={props.onClose} />
         </View>
       </View>
@@ -90,7 +91,7 @@ function MiniFrame(props: { children: JSX.Element }) {
 export function OtherWindows(props: { onCloseMini: () => void; mini: JSX.Element; floating: JSX.Element }) {
   const app = useApp();
   return <>
-    <If when={!windows}><SettingsWindow /></If>
+    <If when={!singleWindow}><SettingsWindow /></If>
     <Window id="mini" kind="panel" frame="none" title="Toneply · 迷你播放器"
       level="floating" defaultSize={{ width: 420, height: 90 }} restoreBounds resizable={false}
       transparent open={app.mini()} onOpenChange={e => {
@@ -101,7 +102,8 @@ export function OtherWindows(props: { onCloseMini: () => void; mini: JSX.Element
       <MiniFrame>{props.mini}</MiniFrame>
     </Window>
     <Window id="lyrics" title="Toneply · 桌面歌词" kind="overlay" frame="none"
-      defaultSize={desktopSize} defaultPosition={untracked(() => place())} level="floating" restoreBounds
+      defaultSize={desktopSize} defaultPosition={linux ? undefined : untracked(() => place())}
+      level="floating" restoreBounds={!linux}
       transparent activate={false} focusable={false} workspaces="all" shadow={false} resizable={false}
       pointerEvents={app.locked() ? "none" : "auto"} open={app.desktop()} onOpenChange={e => app.desktop.set(e.open)}>
       <FloatingLyrics>{props.floating}</FloatingLyrics>

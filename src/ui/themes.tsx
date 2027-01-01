@@ -1,6 +1,6 @@
 import { computed, Scroll, signal, Text, View, type InputRef } from "nsh";
 import { Dialog, Input, Tab, Tabs } from "nsh/base";
-import { mainCaptionHeight, shortcut } from "../desktopPlatform";
+import { mainCaptionHeight, mainToolbarHeight, shortcut } from "../desktopPlatform";
 import { useApp } from "../store";
 import { themeUpdate, type ThemeListing } from "../themes/catalog";
 import { available, names, type SavedMix } from "../themes/mix";
@@ -250,7 +250,7 @@ function Panel() {
     role={t.prompt() ? "alertdialog" : "dialog"} accessibilityDescription={t.prompt()?.detail}
     animation="none" autoFocus={false} closeOnBackdropPress={false} closeOnEscape={false} onCancel={() => t.close()}
     backdropTestID="theme-backdrop" backdropStyle={{ backgroundColor: isDark() ? "#070908A1" : "#15181657" }}
-    style={{ ...center, width: "100%", height: "100%", paddingHorizontal: 18, paddingTop: mainCaptionHeight,
+    style={{ ...center, width: "100%", height: "100%", paddingHorizontal: 18, paddingTop: Math.max(mainCaptionHeight, 16),
       paddingBottom: 16, pointerEvents: "box-none" }}>
     <View testID="theme-panel" desktop={{ windowDrag: false }}
       style={{ width: "100%", maxWidth: t.prompt() ? 470 : 760, minHeight: 0, flexShrink: 1,
@@ -282,7 +282,7 @@ export function PreviewRail() {
   const app = useApp(), t = app.themes;
   const name = () => t.installed().find(m => m.id === t.preview()?.base)?.name ?? "落针";
   return <If when={t.preview() && !t.panel()}>
-    <View style={{ position: "absolute", left: 0, right: 0, top: mainCaptionHeight + 24,
+    <View style={{ position: "absolute", left: 0, right: 0, top: mainToolbarHeight + 24,
       alignItems: "center", pointerEvents: "box-none", zIndex: 48 }}>
       <View testID="theme-rail" desktop={{ windowDrag: false }} style={{ ...row, gap: 8, maxWidth: "95%",
         paddingLeft: 16, paddingRight: 9, paddingVertical: 9, backgroundColor: c().surface, borderRadius: 17,

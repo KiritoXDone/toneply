@@ -2,6 +2,7 @@ import { computed, Scroll, Text, View } from "nsh";
 import { Tooltip } from "nsh/base";
 import type { MenuItem } from "nsh/desktop";
 import type { Place, Route } from "../browse";
+import { linux } from "../desktopPlatform";
 import { useApp } from "../store";
 import { AppMark } from "./brand";
 import { compactPane, togglePane } from "./frame";
@@ -77,7 +78,7 @@ export function CompactSidebar() {
   }
   return <View testID="win-nav" style={{ width: side(), alignItems: "center", paddingBottom: 8, flexShrink: 0,
     backgroundColor: c().side, borderRightWidth: 1, borderRightColor: c().rule }}>
-    <View desktop={{ windowDrag: true }} style={{ ...center, height: 56, alignSelf: "stretch" }}>
+    <View desktop={linux ? undefined : { windowDrag: true }} style={{ ...center, height: 56, alignSelf: "stretch" }}>
       <AppMark id="sidebar-icon" size={30} value={app.prefs().appIcon} />
     </View>
     <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ gap: 2, paddingHorizontal: 5, paddingBottom: 6 }}>

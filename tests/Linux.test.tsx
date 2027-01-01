@@ -1,0 +1,128 @@
+import { expect, open, test, type App } from "nsh/test";
+import { encodeState, initialState } from "../src/library";
+
+function desktop() {
+  const state = initialState();
+  Object.assign(state.preferences, { online: false, muted: true, volume: 0 });
+  return open("../App.tsx", {
+    platform: "linux", clock: {}, reducedMotion: true, width: 760, height: 540,
+    network: {}, storage: { "toneply.v1": encodeState(state) },
+  });
+}
+
+function noCustomCaption(app: App) {
+  for (const id of ["stage-minimize", "stage-maximize", "stage-close", "stage-caption-wake",
+    "theme-window-minimize", "theme-window-maximize", "theme-window-close"]) {
+    expect(app.layout("id:" + id)).toBe(null);
+  }
+}
+
+test("Linux adapts navigation and keeps the full toolbar width below the native title bar", async () => {
+  const app = await desktop();
+  for (const [width, height] of [[760, 540], [900, 620], [1230, 798]]) {
+    await app.setViewport(width, height);
+    noCustomCaption(app);
+    expect(app.layout("id:win-nav")?.width).toBe(width < 1008 ? 56 : 203);
+    const title = app.layout("id:win-title")!, mini = app.layout("id:mini")!;
+    const margin = title.x + title.width - mini.x - mini.width;
+    expect(margin >= 16 && margin <= 46).toBe(true);
+    const footer = app.layout("id:footer")!, play = app.layout("id:play")!;
+    expect(Math.abs(play.x + play.width / 2 - width / 2) <= 2).toBe(true);
+    expect(footer.y + footer.height <= height + 1).toBe(true);
+    for (const id of ["home-import", "home-stage", "home-mini", "home-desktop", "settings", "pane-toggle"]) {
+      const item = app.layout("id:" + id)!;
+      expect(item.clipped || item.hidden || item.y + item.height > footer.y).toBe(false);
+    }
+    expect(app.texts()).toContain("按 Ctrl+K 筛选本机音乐");
+    const font = app.spanStyle("text:按 Ctrl+K 筛选本机音乐").fontFamily;
+    expect(font).toContain("system-ui");
+    expect(font).toContain("Noto Sans CJK SC");
+    expect(font).not.toContain("Segoe");
+    expect(app.accessibility("id:mini")?.label).toContain("Ctrl+Shift+M");
+    expect(app.texts().join(" ")).not.toMatch(/⌘|偏好设置|这台 Mac|程序坞/);
+  }
+  await app.press("id:pane-toggle");
+  expect(app.layout("id:win-nav")?.width).toBe(56);
+  await app.keyboard.press("mod+k");
+  await app.type("id:local-filter", "本机筛选");
+  expect(app.value("id:local-filter")).toBe("本机筛选");
+  expect(app.requests()).toEqual([]);
+  expect(app.audio()).toEqual([]);
+});
+
+test("Linux settings, repository and queue share the main window and return in order", async () => {
+  const app = await desktop();
+  await app.press("id:nav-library");
+  await app.keyboard.press("mod+,");
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.accessibility("id:settings")?.selected).toBe(true);
+  expect(app.texts()).toContain("侧栏徽标");
+  expect(app.texts().join(" ")).not.toMatch(/⌘|偏好设置|这台 Mac|程序坞/);
+  await app.press("id:browse-plugins");
+  expect(app.layout("id:plugin-repository")).not.toBe(null);
+  await app.keyboard.press("mod+j");
+  expect(app.layout("id:queue-drawer")!.y >= 48).toBe(true);
+  await app.keyboard.press("escape");
+  expect(app.layout("id:queue-drawer")).toBe(null);
+  expect(app.layout("id:plugin-repository")).not.toBe(null);
+  await app.keyboard.press("alt+left");
+  expect(app.layout("id:plugin-repository")).toBe(null);
+  await app.keyboard.press("escape");
+  expect(app.accessibility("id:nav-library")?.selected).toBe(true);
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.requests()).toEqual([]);
+});
+
+test("Linux stage keeps its menu at the right edge without Windows caption controls", async () => {
+  const app = await desktop();
+  await app.press("id:open-stage");
+  await app.waitFor("id:lines");
+  for (const [width, height] of [[760, 540], [1230, 798]]) {
+    await app.setViewport(width, height);
+    const options = app.layout("id:options")!;
+    expect(width - options.x - options.width).toBe(16);
+    for (const id of ["lines", "play", "seek", "queue"]) {
+      const box = app.layout("id:" + id)!;
+      expect(!box.clipped && box.y >= 48 && box.y + box.height <= height && box.x + box.width <= width).toBe(true);
+    }
+    noCustomCaption(app);
+  }
+  // F11 belongs to the native desktop. Exercise both app-controlled paths
+  // in the headless driver, which does not dispatch native accelerators.
+  await app.press("id:options");
+  await app.chooseMenuItem("切换全屏");
+  expect(app.window("main").state()?.mode).toBe("fullScreen");
+  noCustomCaption(app);
+  await app.keyboard.press("f");
+  expect(app.window("main").state()?.mode).toBe("normal");
+  await app.press("id:collapse");
+  expect(app.audio()).toEqual([]);
+});
+
+test("Linux desktop lyrics can be unlocked from the player without a tray", async () => {
+  const app = await desktop();
+  await app.press("id:desktop");
+  expect(app.windowIds()).toContain("lyrics");
+  await app.rightClick("id:desktop");
+  await app.chooseMenuItem("锁定桌面歌词");
+  expect(app.accessibility("id:desktop")?.label).toBe("解锁桌面歌词");
+  await app.rightClick("id:desktop");
+  await app.chooseMenuItem("解锁桌面歌词");
+  expect(app.accessibility("id:desktop")?.label).toBe("关闭桌面歌词");
+  await app.rightClick("id:desktop");
+  await app.chooseMenuItem("锁定桌面歌词");
+  await app.press("id:desktop");
+  expect(app.windowIds()).toContain("lyrics");
+  await app.press("id:desktop");
+  expect(app.windowIds()).toEqual(["main"]);
+  await app.keyboard.press("mod+shift+m");
+  expect(app.windowIds()).toEqual(["mini"]);
+  expect(app.accessibility("id:close-mini")?.label).toBe("退出 Toneply");
+  await app.press("id:expand");
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.requests()).toEqual([]);
+  expect(app.audio()).toEqual([]);
+  // NSH owns Ctrl+Q and delivers it as an application quit request.
+  await app.quitRequest();
+  expect(app.quit()).toBe(true);
+});
