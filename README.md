@@ -69,3 +69,9 @@ nsh test
 ## 扩展
 
 主程序不预装音乐来源。本机播放无需账号或联网。用户可以从设置手动安装或移除[可选扩展](docs/SOURCES.md)。扩展由各自的项目开发和分发，独立于播放器的发行包。
+
+## 许可证
+
+Toneply 主程序和本仓库的项目代码采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。发行包内的 `SOURCE.txt` 指向对应版本的源码和构建说明。
+
+[第三方组件](docs/THIRD_PARTY_NOTICES.txt)保留各自的版权与许可。随附的[试听曲与配文](assets/FirstPlay/README.md)、[封面原稿](docs/artwork/PROMPTS.md)另有制作说明。独立分发的音乐来源遵循各自仓库的许可。

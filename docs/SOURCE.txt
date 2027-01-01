@@ -1,0 +1,31 @@
+Toneply 叠音 @VERSION@  |  GPL-3.0-only
+Source ZIP: https://github.com/KiritoXDone/toneply/archive/refs/tags/v@VERSION@.zip
+Source tree: https://github.com/KiritoXDone/toneply/tree/v@VERSION@
+Build instructions: https://github.com/KiritoXDone/toneply/blob/v@VERSION@/docs/RELEASING.md
+NSH 0.12.0: https://github.com/longbridge/nsh/tree/v0.12.0
+
+对应源码与构建
+上方源码包包含主程序、原生扩展、资源、依赖锁定文件和打包脚本。
+在仓库根目录按 README.md 的本机构建说明操作。两个平台的编译、校验
+与归档命令见 .github/workflows/release.yml。NSH 使用上方版本的源码。
+第三方依赖的名称、版本、来源和声明见随包 THIRD_PARTY_NOTICES.txt。
+
+Toneply is a native desktop music player for macOS and Windows.
+Copyright (C) 2026–2027 Toneply contributors
+
+You may redistribute and modify the Toneply program under version 3 only
+of the GNU General Public License as published by the Free Software
+Foundation. The program is provided without any warranty, including the
+implied warranties of merchantability or fitness for a particular purpose.
+See the accompanying LICENSE for the complete terms.
+
+The tagged source archive above includes the application, native extension,
+resources, lockfiles and build scripts. Start with README.md in the source
+tree. The platform-specific commands are in .github/workflows/release.yml.
+Rust crate sources are available at https://crates.io/crates/<name>/<version>
+using the component names and versions in THIRD_PARTY_NOTICES.txt.
+
+Third-party components retain their respective notices and terms.
+For the origin of the bundled recording, synchronized text and cover, see
+assets/FirstPlay/README.md and docs/artwork/PROMPTS.md in the source tree.
+Separately distributed music sources are not included in this package.
