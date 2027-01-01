@@ -1,12 +1,14 @@
 import { expect, open, test, type App } from "nsh/test";
+import type { TitleBarArea } from "nsh/desktop";
 import { gtkStage, gtkToolbar } from "../src/ui/linuxHeader";
 import { encodeState, initialState } from "../src/library";
 
-function desktop() {
+function desktop(bar?: TitleBarArea) {
   const state = initialState();
   Object.assign(state.preferences, { online: false, muted: true, volume: 0 });
   return open("../App.tsx", {
     platform: "linux", clock: {}, reducedMotion: true, width: 760, height: 540,
+    modules: bar ? { "nsh/desktop": { titleBar: bar } } : undefined,
     network: {}, storage: { "toneply.v1": encodeState(state) },
   });
 }
@@ -70,6 +72,42 @@ test("Linux shares the toolbar with GTK and uses both edges when no buttons are 
   expect(app.value("id:local-filter")).toBe("本机筛选");
   expect(app.requests()).toEqual([]);
   expect(app.audio()).toEqual([]);
+});
+
+test("Linux keeps navigation and player actions clear of GTK buttons in either theme", async () => {
+  // Supply the measurements GTK would report to the headless NSH window.
+  for (const [left, right] of [[116, 0], [0, 116], [81, 47]]) {
+    const app = await desktop({ left, right, height: 48 });
+    for (const [width, height] of [[760, 540], [1230, 798]]) {
+      await app.setViewport(width, height);
+      const checkToolbar = () => {
+        const pane = app.layout("id:pane-toggle")!, mini = app.layout("id:mini")!;
+        expect(pane.x >= left + 12).toBe(true);
+        expect(width - mini.x - mini.width >= right + 16).toBe(true);
+        expect(app.layout("id:sidebar-icon")!.y >= 48).toBe(left > 0);
+        for (const id of ["pane-toggle", "back", "forward", "theme", "mini"]) {
+          const box = app.layout("id:" + id)!;
+          expect(!box.clipped && box.y + box.height / 2 === 24).toBe(true);
+        }
+      };
+      checkToolbar();
+      const old = app.accessibility("id:theme")?.label;
+      await app.press("id:theme");
+      expect(app.accessibility("id:theme")?.label === old).toBe(false);
+      await app.press("id:settings");
+      checkToolbar();
+      await app.keyboard.press("escape");
+      await app.press("id:open-stage");
+      await app.waitFor("id:lines");
+      const collapse = app.layout("id:collapse")!, options = app.layout("id:options")!;
+      expect(collapse.x).toBe(left ? left + 12 : 8);
+      expect(width - options.x - options.width).toBe(right + 16);
+      await app.press("id:collapse");
+      expect(app.layout("id:stage")).toBe(null);
+    }
+    expect(app.requests()).toEqual([]);
+    expect(app.audio()).toEqual([]);
+  }
 });
 
 test("Linux settings, repository and queue share the main window and return in order", async () => {
