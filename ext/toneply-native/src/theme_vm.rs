@@ -1,5 +1,5 @@
-//! Each theme runs on its own thread in a bare QuickJS runtime. Only source
-//! and bounded JSON strings cross the boundary. No host values, callbacks,
+//! Each theme or music source runs on its own thread in bare QuickJS. Only
+//! code and bounded JSON strings cross the boundary. No host values, callbacks,
 //! module loaders, NSH globals or QuickJS standard-library bindings enter it.
 
 use nsh_core::element::{JsError, Local, System, module};
@@ -24,13 +24,18 @@ const STACK: usize = 256 * 1024;
 const LOAD_TIME: Duration = Duration::from_millis(100);
 const RENDER_TIME: Duration = Duration::from_millis(20);
 const MAX_VMS: usize = 8;
+const MAX_SOURCE_VMS: usize = 6;
 // A close frees its handle immediately. The old thread retains its slot until
 // QuickJS has been destroyed. Bound both live handles and actual workers so
 // rapid switching never builds up a queue or exceeds the memory budget.
 static HANDLES: Semaphore = Semaphore::const_new(MAX_VMS);
 static SLOTS: Semaphore = Semaphore::const_new(MAX_VMS);
+// A search can activate several providers. Neither their active instances
+// nor their retiring worker threads may consume a theme's quota.
+static SOURCE_HANDLES: Semaphore = Semaphore::const_new(MAX_SOURCE_VMS);
+static SOURCE_SLOTS: Semaphore = Semaphore::const_new(MAX_SOURCE_VMS);
 
-/// Owns the isolated JavaScript environments of this host VM.
+/// Owns this host’s isolated themes and music sources.
 #[module]
 pub struct ThemeVm;
 
@@ -38,42 +43,19 @@ pub struct ThemeVm;
 impl ThemeVm {
     /// Creates a private runtime for a synchronous JSON renderer.
     pub async fn open(source: String, sys: System) -> Result<String, JsError> {
-        if source.len() > MAX_SOURCE {
-            return Err(limit());
-        }
-        let handle = HANDLES.try_acquire().map_err(|_| limit())?;
-        let mut random = [0; 16];
-        getrandom::fill(&mut random).map_err(|_| failed())?;
-        let id = format!("{:032x}", u128::from_le_bytes(random));
-        let instances = sys.locals.get::<Instances>();
-        let (requests, inbox) = sync_channel(1);
-        let (ready, result) = oneshot::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let worker = Worker {
-            _handle: handle,
-            requests,
-            stop: stop.clone(),
-            busy: true,
-        };
-        instances.0.borrow_mut().insert(id.clone(), worker);
-        let pending = instances.pending(&id);
-        let slot = tokio::time::timeout(RENDER_TIME, SLOTS.acquire())
-            .await
-            .map_err(|_| limit())?
-            .map_err(|_| failed())?;
-        if stop.load(Ordering::Relaxed) {
-            return Err(closed());
-        }
-        thread::Builder::new()
-            .name("toneply-theme".into())
-            .stack_size(2 * 1024 * 1024)
-            .spawn(move || {
-                let _slot = slot;
-                serve(source, stop, ready, inbox);
-            })
-            .map_err(|_| failed())?;
-        pending.wait(result, LOAD_TIME).await?;
-        Ok(id)
+        Worker::open(source, sys, &HANDLES, &SLOTS, "toneply-theme").await
+    }
+
+    /// Creates a private music source in a separate worker quota.
+    pub async fn open_source(source: String, sys: System) -> Result<String, JsError> {
+        Worker::open(
+            source,
+            sys,
+            &SOURCE_HANDLES,
+            &SOURCE_SLOTS,
+            "toneply-source",
+        )
+        .await
     }
 
     /// Sends one JSON request. Concurrent calls and failed renders retire the instance.
@@ -115,6 +97,53 @@ struct Worker {
     requests: SyncSender<Request>,
     stop: Arc<AtomicBool>,
     busy: bool,
+}
+
+impl Worker {
+    async fn open(
+        source: String,
+        sys: System,
+        handles: &'static Semaphore,
+        slots: &'static Semaphore,
+        thread_name: &'static str,
+    ) -> Result<String, JsError> {
+        if source.len() > MAX_SOURCE {
+            return Err(limit());
+        }
+        let handle = handles.try_acquire().map_err(|_| limit())?;
+        let mut random = [0; 16];
+        getrandom::fill(&mut random).map_err(|_| failed())?;
+        let id = format!("{:032x}", u128::from_le_bytes(random));
+        let instances = sys.locals.get::<Instances>();
+        let (requests, inbox) = sync_channel(1);
+        let (ready, result) = oneshot::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = Worker {
+            _handle: handle,
+            requests,
+            stop: stop.clone(),
+            busy: true,
+        };
+        instances.0.borrow_mut().insert(id.clone(), worker);
+        let pending = instances.pending(&id);
+        let slot = tokio::time::timeout(RENDER_TIME, slots.acquire())
+            .await
+            .map_err(|_| limit())?
+            .map_err(|_| failed())?;
+        if stop.load(Ordering::Relaxed) {
+            return Err(closed());
+        }
+        thread::Builder::new()
+            .name(thread_name.into())
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let _slot = slot;
+                serve(source, stop, ready, inbox);
+            })
+            .map_err(|_| failed())?;
+        pending.wait(result, LOAD_TIME).await?;
+        Ok(id)
+    }
 }
 
 impl Drop for Worker {

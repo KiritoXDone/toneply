@@ -26,6 +26,14 @@ async fn drained() {
         .await
         .expect("theme worker did not exit")
         .unwrap();
+    assert_eq!(SOURCE_HANDLES.available_permits(), MAX_SOURCE_VMS);
+    let _sources = tokio::time::timeout(
+        Duration::from_secs(2),
+        SOURCE_SLOTS.acquire_many(MAX_SOURCE_VMS as u32),
+    )
+    .await
+    .expect("source worker did not exit")
+    .unwrap();
 }
 
 async fn open(sys: &System, source: &str) -> String {
@@ -259,5 +267,31 @@ fn discards_a_finished_reply_after_close() {
         reply.send(Ok("0")).unwrap();
         ThemeVm::close(id.clone(), host);
         assert_eq!(pending.wait(result, RENDER_TIME).await, Err(closed()));
+    });
+}
+
+#[test]
+fn source_workers_have_a_separate_quota_from_themes() {
+    run(async {
+        let host = System::default();
+        let source = || ThemeVm::open_source("text => text".into(), host.clone());
+        let first = source().await.unwrap();
+        for _ in 1..MAX_SOURCE_VMS {
+            source().await.unwrap();
+        }
+        assert_eq!(source().await, Err(limit()));
+        let theme = open(&host, "text => text").await;
+        for _ in 1..MAX_VMS {
+            open(&host, "text => text").await;
+        }
+        assert_eq!(
+            ThemeVm::open("text => text".into(), host.clone()).await,
+            Err(limit())
+        );
+        ThemeVm::close(first, host.clone());
+        let next = source().await.unwrap();
+        assert_eq!(call(&host, &next, "1").await.unwrap(), "1");
+        assert_eq!(call(&host, &theme, "2").await.unwrap(), "2");
+        host.locals.close_all();
     });
 }
