@@ -8,7 +8,7 @@ import { shortcutHint, withShortcut } from "../shortcuts";
 import { AppMark } from "./brand";
 import { useApp } from "../store";
 import { sourceCommands, sourceLinks, type NavigationLink } from "./sourceNavigation";
-import { c, ellipsis, focusRing, hoverFill, gutter, height, Icon, IconButton, isDark, row, side, Spacer, uiFont, width } from "./kit";
+import { c, ellipsis, focusRing, hoverFill, gutter, height, Icon, IconButton, isDark, row, side, Spacer, textSize, uiFont, width } from "./kit";
 
 const compact = () => height() < 730;
 function Link(props: NavigationLink) {
@@ -16,16 +16,11 @@ function Link(props: NavigationLink) {
   const active = () => {
     if (singleWindow && app.settings()) return false;
     if (app.sources.visible()) {
-      const page = app.sources.page();
-      const sameSource = app.sources.key() === app.plugins.active()?.key;
-      const onSourceHome = sameSource && page.tab === "home" && !!page.id &&
-        app.plugins.active()?.pages?.some(item => item.id === page.id);
-      if (props.id === "nav-sources") return !onSourceHome;
-      if (props.id?.startsWith("nav-source-")) return onSourceHome && page.id === props.id.slice("nav-source-".length);
-      return false;
+      return props.id === "nav-sources";
     }
     const route = app.browse.route();
-    return !!props.target && route.page === props.target.page && route.playlistID === props.target.playlistID;
+    return !!props.target && route.page === props.target.page && route.playlistID === props.target.playlistID
+      && route.section === props.target.section && (route.page !== "discover" || route.source === props.target.source);
   };
   return (
     <View testID={props.id ?? "nav-" + props.target?.page} role="button" accessible focusable accessibilityLabel={props.text}
@@ -44,7 +39,7 @@ function Group(props: { text: string; create?: boolean }) {
   const app = useApp();
   return (
     <View style={{ ...row, paddingLeft: 13, paddingRight: 6, marginTop: compact() ? 6 : 14, marginBottom: 3, height: compact() ? 21 : 25 }}>
-      <Text style={{ fontSize: 12, fontWeight: 500, color: c().hint }}>{props.text}</Text>
+      <Text style={{ fontSize: textSize(12), fontWeight: 500, color: c().hint }}>{props.text}</Text>
       <Spacer />
       <If when={props.create}>
         <IconButton id="new-playlist" name="add" label="新建歌单" size={16} box={25} onPress={() => void app.playlist()} />
@@ -60,7 +55,7 @@ function SourceMenu(props: { extra: NavigationLink[] }) {
     onPress={() => void app.menu(sourceCommands(app, props.extra))} class={focusRing() + " " + hoverFill()}
     style={{ ...row, marginHorizontal: 15, marginBottom: 7, height: 33, gap: 5,
       paddingHorizontal: 7, borderRadius: 8, cursor: "pointer" }}>
-    <Text style={{ ...ellipsis, flex: 1, fontSize: 13, color: c().dim }}>{label()}</Text>
+    <Text style={{ ...ellipsis, flex: 1, fontSize: textSize(13), color: c().dim }}>{label()}</Text>
     <Icon name="down" size={14} color={c().hint} />
   </View>;
 }
@@ -77,14 +72,13 @@ export function Sidebar() {
       <View desktop={{ windowDrag: true }} style={{ paddingTop: headingTop(), paddingBottom: compact() ? 12 : 21, paddingHorizontal: 22 }}>
         <View style={{ ...row, gap: 8 }}>
           <AppMark id="sidebar-icon" value={app.prefs().appIcon} />
-          <Text style={{ fontSize: 24, fontWeight: 700, letterSpacing: -0.95, color: c().ink }}>Toneply</Text>
+          <Text style={{ fontSize: 24, fontWeight: 700, letterSpacing: windows ? -0.3 : -0.95, color: c().ink }}>Toneply</Text>
         </View>
       </View>
       <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ paddingHorizontal: 12, gap: 2, paddingBottom: 18 }}>
         <Link text="首页" icon="home" target={{ page: "home" }} />
         <Link text="音乐库" icon="albums" target={{ page: "library" }} />
         <If when={app.plugins.list().length}>
-          <Link text="来源" icon="layers" id="nav-sources" action={() => app.sources.open()} />
           <Each of={links().slice(0, visible())} key={item => item.id ?? item.target?.page}>{item =>
             <Link id={item().id} text={item().text} icon={item().icon} target={item().target} action={item().action} />
           }</Each>
@@ -101,11 +95,16 @@ export function Sidebar() {
         <If when={!app.library().playlists.length}>
           <View style={{ ...row, paddingHorizontal: 13, height: 32, gap: 7, borderRadius: 8, cursor: "pointer" }}
             class={hoverFill()} onPress={() => void app.playlist()} role="button" accessibilityLabel="创建第一张歌单">
-            <Text style={{ fontSize: 13, color: c().hint }}>创建第一张歌单</Text>
+            <Text style={{ fontSize: textSize(13), color: c().hint }}>创建第一张歌单</Text>
           </View>
         </If>
       </Scroll>
-      <If when={app.plugins.list().length}><SourceMenu extra={links().slice(visible())} /></If>
+      <If when={app.plugins.list().length}>
+        <View style={{ paddingHorizontal: 12, paddingBottom: 2 }}>
+          <Link text="来源" icon="layers" id="nav-sources" action={() => app.sources.open()} />
+        </View>
+        <SourceMenu extra={links().slice(visible())} />
+      </If>
       <View style={{ ...row, gap: 9, marginHorizontal: 15, paddingHorizontal: 6, paddingVertical: compact() ? 7 : 13,
         borderTopWidth: 1, borderTopColor: c().rule }}>
         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c().tint,
@@ -186,7 +185,7 @@ export function SearchBox(props: { local?: boolean }) {
           caretColor: c().accent, placeholderColor: c().hint, backgroundColor: "transparent" }} />
       <If when={query()} else={
         <If when={(!singleWindow || width() >= 1120) && !!shortcutHint(app.prefs().shortcuts, "search")}><View style={{ borderWidth: 1, borderColor: c().line, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
-          <Text style={{ color: c().dim, fontSize: 11, fontWeight: 500 }}>{shortcutHint(app.prefs().shortcuts, "search")}</Text>
+          <Text style={{ color: c().dim, fontSize: textSize(11), fontWeight: 500 }}>{shortcutHint(app.prefs().shortcuts, "search")}</Text>
         </View></If>
       }>
         <IconButton name="close" label={local ? "清空筛选" : "清空搜索"}
@@ -197,7 +196,7 @@ export function SearchBox(props: { local?: boolean }) {
         <Overlay anchor={anchor} placement="bottom" align="start" offset={6} margin={10}
           onCancel={close} onPressOutside={close}>
           <View testID="search-suggestions" role="listbox" accessibilityLabel="搜索建议"
-            style={{ width: boxWidth(), backgroundColor: c().surface, padding: 5, borderRadius: 12,
+            style={{ ...uiFont, width: boxWidth(), backgroundColor: c().surface, padding: 5, borderRadius: 12,
               borderWidth: 1, borderColor: c().rule, boxShadow: [{ x: 0, y: 5, blur: 16, color: "#0000001A" }] }}>
             <Each of={b.suggestions()} key={text => text}>{(text, index) =>
               <View testID={"suggestion-" + index()} role="option" accessible focusable accessibilityLabel={text()}
@@ -205,7 +204,7 @@ export function SearchBox(props: { local?: boolean }) {
                 class={focusRing() + " " + hoverFill()} style={{ ...row, gap: 9, height: 34, paddingHorizontal: 9,
                   borderRadius: 7, backgroundColor: selected() === text() ? c().glow : "transparent", cursor: "pointer" }}>
                 <Icon name="search" size={14} color={selected() === text() ? c().accent : c().hint} />
-                <Text style={{ ...uiFont, ...ellipsis, flex: 1, fontSize: 13, color: selected() === text() ? c().accent : c().text }}>{text()}</Text>
+                <Text style={{ ...uiFont, ...ellipsis, flex: 1, fontSize: textSize(13), color: selected() === text() ? c().accent : c().text }}>{text()}</Text>
                 <If when={selected() === text()}><Icon name="arrow" size={14} color={c().accent} /></If>
               </View>
             }</Each>
@@ -247,7 +246,7 @@ export function TopBar() {
           style={{ ...row, gap: 7, maxWidth: 170, flexShrink: 1, minWidth: 0,
             cursor: "pointer", padding: 6, borderRadius: 8 }} class={hoverFill()}>
           <Icon name={app.online() ? "cloud" : "computer"} size={16} color={c().dim} />
-          <Text style={{ ...ellipsis, flexShrink: 1, fontSize: 13, color: c().dim }}>
+          <Text style={{ ...ellipsis, flexShrink: 1, fontSize: textSize(13), color: c().dim }}>
             {app.online() ? app.plugins.name() : "离线模式"}
           </Text>
         </View>

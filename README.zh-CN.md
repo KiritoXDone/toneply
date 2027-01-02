@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3"><img alt="正式版 v0.1.3" src="https://img.shields.io/badge/release-v0.1.3-23665e" /></a>
+  <a href="https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4"><img alt="正式版 v0.1.4" src="https://img.shields.io/badge/release-v0.1.4-23665e" /></a>
   <a href="./LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-34659c" /></a>
   <a href="https://github.com/longbridge/nsh"><img alt="使用 NSH 构建" src="https://img.shields.io/badge/built%20with-NSH-594a93" /></a>
 </p>
@@ -38,20 +38,20 @@
 
 ## 下载
 
-### 正式版 v0.1.3
+### 正式版 v0.1.4
 
 本版移除宿主硬编码音源域名白名单，开放公开 HTTPS 443 网络能力以支持自研独立音源（`.toneplysource` 按来源逐条授权，封面与音频经宿主防重定向代理加载）及新版签名插件，并修复插件切换账号时旧资料回写问题。
 
 | 平台 | 下载 | 首次运行 |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon | [Mac 版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-macos-arm64.zip) | 解压后打开 `Toneply.app` |
-| Windows · x64 | [安装版](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-windows-x64-setup.exe) | 运行安装程序，安装到当前用户 |
-| Windows · x64 | [便携版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-windows-x64.zip) | 完整解压后运行 `Toneply\Toneply.exe` |
-| Linux · x64 | [Linux 版 tar.gz](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-linux-x64.tar.gz) | 解压后运行 `./Toneply/Toneply`。[GTK 与 GStreamer 依赖](docs/LINUX.md#解压运行) |
+| macOS 14+ · Apple Silicon | [Mac 版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-macos-arm64.zip) | 解压后打开 `Toneply.app` |
+| Windows · x64 | [安装版](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-windows-x64-setup.exe) | 运行安装程序，安装到当前用户 |
+| Windows · x64 | [便携版 ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-windows-x64.zip) | 完整解压后运行 `Toneply\Toneply.exe` |
+| Linux · x64 | [Linux 版 tar.gz](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-linux-x64.tar.gz) | 解压后运行 `./Toneply/Toneply`。[GTK 与 GStreamer 依赖](docs/LINUX.md#解压运行) |
 
 Mac 版仅使用本机 ad hoc 签名，未经 Apple 公证。Windows 安装版和便携版均未签名，系统可能提示无法验证发布者。Windows 和 Linux 版请保留可执行文件旁的 `nsh` 目录。
 
-[发行说明](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3) · [SHA256SUMS](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/SHA256SUMS) · [校验方法](docs/RELEASING.md#下载后检查) · [对应源码 ZIP](https://github.com/KiritoXDone/toneply/archive/refs/tags/v0.1.3.zip) · [历史版本](https://github.com/KiritoXDone/toneply/releases)
+[发行说明](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4) · [SHA256SUMS](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/SHA256SUMS) · [校验方法](docs/RELEASING.md#下载后检查) · [对应源码 ZIP](https://github.com/KiritoXDone/toneply/archive/refs/tags/v0.1.4.zip) · [历史版本](https://github.com/KiritoXDone/toneply/releases)
 
 ## 开始听歌
 

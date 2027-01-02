@@ -383,3 +383,16 @@ test("touching the hidden caption keeps lyrics and transport fixed throughout th
   expect(app.layout("id:win-title")?.height).toBe(56);
   expect(app.requests()).toEqual([]);
 });
+
+test("Windows inherits hinted Segoe UI and YaHei UI across views with lifted small text", async () => {
+  const app = await windowsApp();
+  for (const label of ["我的音乐", "从本机播放", "按 Ctrl+K 筛选本机音乐"]) {
+    const style = app.spanStyle("text:" + label);
+    expect(style.fontFamily).toBe("Segoe UI, Microsoft YaHei UI, system-ui");
+    expect(style.fontFamily).not.toContain("Variable");
+  }
+  expect(app.spanStyle("text:我的音乐").fontSize).toBe(13);
+  expect(app.spanStyle("text:按 Ctrl+K 筛选本机音乐").fontSize).toBe(14);
+  expect(app.spanStyle("text:首页 >> nth=1").letterSpacing).toBe(0);
+  await app.quitRequest();
+});

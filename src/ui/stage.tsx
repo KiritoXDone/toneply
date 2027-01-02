@@ -6,7 +6,7 @@ import { clamp, clock, cloudID, firstPlay, sourceLabel, trackSource, type Track 
 import { useApp } from "../store";
 import { gtkStage } from "./linuxHeader";
 import { localPalette } from "./localCover";
-import { center, Cover, ellipsis, height, IconButton, row, spread, uiFont, Vinyl, width } from "./kit";
+import { center, Cover, ellipsis, height, IconButton, row, spread, textSize, textTracking, uiFont, Vinyl, width } from "./kit";
 import { captionWidth, controlsFadeMs, StageCaption } from "./stageCaption";
 import { CloudBadge, Heart, Progress, QueueButton, stageFocus, Transport, Volume } from "./controls";
 import { Lines } from "./lyrics";
@@ -160,13 +160,13 @@ function Now(props: { track: Track; noLyrics: boolean }) {
       <View style={{ width: "100%", gap: short() ? 3 : 6, marginTop: short() ? 12 : height() < 685 ? 17 : 25 }}>
         <View style={{ ...row, gap: 12 }}>
           <Text style={{ ...uiFont, ...ellipsis, flex: 1, fontSize: width() < 1050 ? 23 : 26, fontWeight: 700,
-            letterSpacing: -0.55, color: bright }}>{props.track.title}</Text>
+            letterSpacing: textTracking(-0.55), color: bright }}>{props.track.title}</Text>
           <Heart track={props.track} inverse />
         </View>
         <View style={{ ...row, gap: 8 }}>
           <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 14, fontWeight: 400, color: faint }}>{props.track.artist}</Text>
-          <Text style={{ ...uiFont, fontSize: 13, color: "#F8FAF7A0" }}>·</Text>
-          <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: faint }}>{p.lyricSource() ?
+          <Text style={{ ...uiFont, fontSize: textSize(13), color: "#F8FAF7A0" }}>·</Text>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: textSize(13), color: faint }}>{p.lyricSource() ?
             "歌词 · " + app.plugins.name(p.lyricSource()) : props.track.id === firstPlay.id ?
             "原创试听 · 双语配文" : props.track.id.startsWith("local:") ? props.track.album : sourceLabel(props.track, app.plugins.label(props.track))}</Text>
         </View>
@@ -174,11 +174,11 @@ function Now(props: { track: Track; noLyrics: boolean }) {
       <PlaybackGroup />
       <If when={props.noLyrics && app.hasControls()}>
         <View style={{ ...row, justifyContent: "center", position: "absolute", bottom: -22, left: 0, right: 0 }}>
-          <Text style={{ ...uiFont, color: faint, fontSize: 13 }}>{
+          <Text style={{ ...uiFont, color: faint, fontSize: textSize(13) }}>{
             p.lyricState() === "loading" ? "正在读取歌词…" : retryLyrics() ? "歌词加载失败" : "暂无同步歌词"}</Text>
           <If when={p.lyricState() !== "loading"}>
             <Text role="button" onPress={() => retryLyrics() ? p.ensureLyrics(true) : void app.importLyrics()}
-              style={{ ...uiFont, fontSize: 13, color: bright, paddingHorizontal: 9, cursor: "pointer" }}>
+              style={{ ...uiFont, fontSize: textSize(13), color: bright, paddingHorizontal: 9, cursor: "pointer" }}>
               {retryLyrics() ? "重试" : "导入歌词"}
             </Text>
           </If>
@@ -203,7 +203,7 @@ function NextUp() {
         borderRadius: 18, backgroundColor: "#0E1A1BCC", cursor: "pointer", paddingVertical: 9, paddingHorizontal: 16,
         maxWidth: singleWindow ? clamp((width() - panelWidth()) / 2 - (narrow() ? 36 : 54), 160, 330) : 330 }}
       onPress={() => p.next()}>
-      <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: 13, color: bright }}>{"下一首  ·  " + next()?.title + "    " + clock(remaining())}</Text>
+      <Text style={{ ...uiFont, ...ellipsis, flexShrink: singleWindow ? 1 : undefined, fontSize: textSize(13), color: bright }}>{"下一首  ·  " + next()?.title + "    " + clock(remaining())}</Text>
     </View>
   </If>;
 }

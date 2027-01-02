@@ -1,10 +1,10 @@
 # 开始使用 Toneply 叠音
 
-本文介绍 [Toneply v0.1.3](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3)（构建号 5）。[v0.1.0 初版](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0)只提供 Mac 版和 Windows 便携版，没有 Linux、Windows 安装程序、多音源面板或 TSX 主题。
+本文介绍 [Toneply v0.1.4](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4)（构建号 6）。[v0.1.0 初版](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0)只提供 Mac 版和 Windows 便携版，没有 Linux、Windows 安装程序、多音源面板或 TSX 主题。
 
 在首页点「立即播放」或《潮汐来信》的封面，就能听到随应用提供的原创器乐。播放页会随音乐显示中英配文。想听自己的音乐，点「打开本机音乐」，也可以直接把文件拖进主窗口。
 
-Mac 版解压后打开 `Toneply.app`。Windows 安装版运行 `Toneply-0.1.3-windows-x64-setup.exe`，按当前用户安装。便携版完整解压后打开 `Toneply\Toneply.exe`。Linux 解压 `.tar.gz` 后运行 `./Toneply/Toneply`，依赖见[平台说明](PLATFORMS.md#linux-运行条件)。Windows 便携版和 Linux 版都要保留可执行文件旁的 `nsh` 目录。
+Mac 版解压后打开 `Toneply.app`。Windows 安装版运行 `Toneply-0.1.4-windows-x64-setup.exe`，按当前用户安装。便携版完整解压后打开 `Toneply\Toneply.exe`。Linux 解压 `.tar.gz` 后运行 `./Toneply/Toneply`，依赖见[平台说明](PLATFORMS.md#linux-运行条件)。Windows 便携版和 Linux 版都要保留可执行文件旁的 `nsh` 目录。
 
 ## 导入本机音乐
 

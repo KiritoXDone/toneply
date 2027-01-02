@@ -4,7 +4,7 @@ import { mainToolbarHeight, singleWindow } from "../desktopPlatform";
 import { clock } from "../media";
 import { confirm, useApp } from "../store";
 import { CatalogAction } from "./controls";
-import { c, center, Cover, ellipsis, Empty, focusRing, Icon, IconButton, nums, Pill, row, Spacer, spread, uiFont, width } from "./kit";
+import { c, center, Cover, ellipsis, Empty, focusRing, Icon, IconButton, nums, Pill, row, Spacer, spread, textSize, uiFont, width } from "./kit";
 
 type DragData = { type: string; key: number };
 function keyOf(value: unknown) {
@@ -57,14 +57,14 @@ function QueueRow(props: { item: Entry; index: number }) {
         <Cover size={40} track={item()} radius={6} />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text style={{ ...uiFont, ...ellipsis, color: active() ? c().accent : c().ink, fontSize: 14, fontWeight: 600 }}>{item().title}</Text>
-          <Text style={{ ...uiFont, ...ellipsis, color: c().dim, fontSize: 12 }}>{item().artist}</Text>
+          <Text style={{ ...uiFont, ...ellipsis, color: c().dim, fontSize: textSize(12) }}>{item().artist}</Text>
         </View>
       </View>
       <If when={hover()} else={
         <If when={!catalog()}>
           <View style={{ ...row, gap: 12 }}>
             <If when={active()}><Icon name={p.playing() ? "volume" : "pause"} size={14} color={c().accent} /></If>
-            <Text style={{ ...uiFont, ...nums, color: c().dim, fontSize: 12 }}>{item().duration ? clock(item().duration) : ""}</Text>
+            <Text style={{ ...uiFont, ...nums, color: c().dim, fontSize: textSize(12) }}>{item().duration ? clock(item().duration) : ""}</Text>
           </View>
         </If>
       }>

@@ -1,7 +1,7 @@
 import { Input } from "nsh/base";
 import { signal, Text, View, type InputRef, type JSX } from "nsh";
 import { useApp } from "../store";
-import { c, ellipsis, Icon, Pill, row, uiFont } from "./kit";
+import { c, ellipsis, Icon, Pill, row, textLine, textSize, uiFont } from "./kit";
 import type { Glyph } from "./glyphs";
 
 export const inline = { ...row, gap: 8, flexWrap: "wrap", minWidth: 0 } as const;
@@ -14,7 +14,7 @@ export function Heading(p: { text: string; count?: number; children?: JSX.Elemen
   return <View style={{ ...row, gap: 8, paddingTop: 9, paddingBottom: 4 }}>
     <Text role="header" style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 15, fontWeight: 600, color: c().ink }}>{p.text}</Text>
     <If when={p.count !== undefined}>
-      <Text style={{ ...uiFont, color: c().dim, fontSize: 12 }}>{String(p.count)}</Text>
+      <Text style={{ ...uiFont, color: c().dim, fontSize: textSize(12) }}>{String(p.count)}</Text>
     </If>
     <View style={{ flex: 1 }} />
     {p.children}
@@ -22,7 +22,7 @@ export function Heading(p: { text: string; count?: number; children?: JSX.Elemen
 }
 
 export function Hint(p: { text: string; accent?: boolean; lines?: number }) {
-  return <Text style={{ ...uiFont, color: p.accent ? c().accent : c().dim, fontSize: 13, lineHeight: 20,
+  return <Text style={{ ...uiFont, color: p.accent ? c().accent : c().dim, fontSize: textSize(13), lineHeight: textLine(13, 20),
     numberOfLines: p.lines, textOverflow: "ellipsis", minWidth: 0 }}>{p.text}</Text>;
 }
 

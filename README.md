@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3"><img alt="Release v0.1.3" src="https://img.shields.io/badge/release-v0.1.3-23665e" /></a>
+  <a href="https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4"><img alt="Release v0.1.4" src="https://img.shields.io/badge/release-v0.1.4-23665e" /></a>
   <a href="./LICENSE"><img alt="GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-34659c" /></a>
   <a href="https://github.com/longbridge/nsh"><img alt="Built with NSH" src="https://img.shields.io/badge/built%20with-NSH-594a93" /></a>
 </p>
@@ -40,20 +40,20 @@ Local playback works offline without an account. Toneply leaves your original fi
 
 <a name="正式版-v012"></a>
 
-### Toneply v0.1.3
+### Toneply v0.1.4
 
 This release opens host HTTPS network access for user-developed plugins (`.toneplysource` enforced per source with redirect-safe media loading, plus compatibility with signed `.nshpkg` sources including build 3) and fixes stale account profile handling on switch.
 
 | Platform | Download | Getting started |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon | [Mac ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-macos-arm64.zip) | Extract the ZIP and open `Toneply.app`. |
-| Windows · x64 | [Installer](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-windows-x64-setup.exe) | Run the installer for your user account. |
-| Windows · x64 | [Portable ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-windows-x64.zip) | Extract the folder and run `Toneply\Toneply.exe`. |
-| Linux · x64 | [Linux tar.gz](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/Toneply-0.1.3-linux-x64.tar.gz) | Extract the archive and run `./Toneply/Toneply`. [GTK and GStreamer requirements](docs/LINUX.md#解压运行) |
+| macOS 14+ · Apple Silicon | [Mac ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-macos-arm64.zip) | Extract the ZIP and open `Toneply.app`. |
+| Windows · x64 | [Installer](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-windows-x64-setup.exe) | Run the installer for your user account. |
+| Windows · x64 | [Portable ZIP](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-windows-x64.zip) | Extract the folder and run `Toneply\Toneply.exe`. |
+| Linux · x64 | [Linux tar.gz](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/Toneply-0.1.4-linux-x64.tar.gz) | Extract the archive and run `./Toneply/Toneply`. [GTK and GStreamer requirements](docs/LINUX.md#解压运行) |
 
 The Mac app is ad hoc signed and has not been notarized. The Windows packages are unsigned. Your system may ask you to verify the publisher. Keep the `nsh` directory beside the executable on Windows and Linux.
 
-[Release notes](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3) · [SHA256SUMS](https://github.com/KiritoXDone/toneply/releases/download/v0.1.3/SHA256SUMS) · [Verification guide](docs/RELEASING.md#下载后检查) · [Source ZIP](https://github.com/KiritoXDone/toneply/archive/refs/tags/v0.1.3.zip) · [Previous releases](https://github.com/KiritoXDone/toneply/releases)
+[Release notes](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4) · [SHA256SUMS](https://github.com/KiritoXDone/toneply/releases/download/v0.1.4/SHA256SUMS) · [Verification guide](docs/RELEASING.md#下载后检查) · [Source ZIP](https://github.com/KiritoXDone/toneply/archive/refs/tags/v0.1.4.zip) · [Previous releases](https://github.com/KiritoXDone/toneply/releases)
 
 ## Listening
 

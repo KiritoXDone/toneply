@@ -4,7 +4,7 @@ import { clock } from "../media";
 import { useApp } from "../store";
 import { windowKeys } from "../system";
 import { linux, singleWindow } from "../desktopPlatform";
-import { Cover, c, center, ellipsis, focusRing, IconButton, nums, row, uiFont } from "./kit";
+import { Cover, c, center, ellipsis, focusRing, IconButton, nums, row, textSize, uiFont } from "./kit";
 import { Heart, SeekBar, Transport } from "./controls";
 import { desktopSize, place } from "../placement";
 import { SettingsWindow } from "./settings";
@@ -14,7 +14,7 @@ function FloatingLyrics(props: { children: JSX.Element }) {
   const app = useApp();
   const hover = signal(false);
   return (
-    <View testID="floating-lyrics" onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)} desktop={{ windowDrag: true }} style={{ ...center, flex: 1, paddingHorizontal: 26,
+    <View testID="floating-lyrics" onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)} desktop={{ windowDrag: true }} style={{ ...uiFont, ...center, flex: 1, paddingHorizontal: 26,
       paddingTop: app.locked() ? 0 : 7, borderRadius: 18, backgroundColor: app.locked() ? "transparent" : "#171917CC",
       borderWidth: app.locked() ? 0 : 1, borderColor: "#FFFFFF1E", gap: 6 }}>
       <If when={!app.locked() && hover()}>
@@ -64,7 +64,7 @@ export function Compact(props: { onClose: () => void }) {
             onPress={() => app.openMain()}><Cover track={p.track()} size={49} radius={9} /></View>
           <View style={{ flex: 1, minWidth: 0, gap: 4, pointerEvents: "none" }}>
             <Text style={{ ...uiFont, ...ellipsis, color: c().ink, fontSize: 14, fontWeight: 600 }}>{p.track()?.title ?? "Toneply"}</Text>
-            <Text style={{ ...uiFont, ...ellipsis, color: c().dim, fontSize: 12 }}>{p.problem() ? p.problem() : (p.excerpt() ? "试听片段  ·  " : "") + (p.track()?.artist ?? "队列为空")}</Text>
+            <Text style={{ ...uiFont, ...ellipsis, color: c().dim, fontSize: textSize(12) }}>{p.problem() ? p.problem() : (p.excerpt() ? "试听片段  ·  " : "") + (p.track()?.artist ?? "队列为空")}</Text>
           </View>
         </View>
         <If when={p.track()}>{track => <Heart track={track()} compact />}</If>
@@ -86,7 +86,7 @@ export function Compact(props: { onClose: () => void }) {
 function MiniFrame(props: { children: JSX.Element }) {
   const app = useApp(), keyUp = windowKeys(app, true);
   return <View testID="mini-player" captureKeys={shortcutFor(app.prefs().shortcuts, "playPause") === "space" ? ["space"] : "none"} onKeyUp={keyUp}
-    style={{ flex:1, overflow:"hidden", borderRadius:16 }}>{props.children}</View>;
+    style={{ ...uiFont, flex:1, overflow:"hidden", borderRadius:16 }}>{props.children}</View>;
 }
 
 export function OtherWindows(props: { onCloseMini: () => void; mini: JSX.Element; floating: JSX.Element }) {

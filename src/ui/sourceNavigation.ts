@@ -14,7 +14,7 @@ export function sourceLinks(app: Toneply) {
   if (source.actions?.home) {
     for (const page of source.pages ?? []) {
       items.push({ id: "nav-source-" + page.id, text: page.title, icon: "compass",
-        action: () => app.sources.open(source.key, "home", page.id) });
+        target: { page: "discover", source: source.key, section: page.id } });
     }
   }
   if (source.catalog?.charts) items.push({ text: "官方榜单", icon: "list", target: { page: "charts" } });

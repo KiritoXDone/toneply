@@ -9,14 +9,18 @@ import { LocalSleeve, localPalette } from "./localCover";
 import { glyphs, type Glyph } from "./glyphs";
 
 const light = {
-  paper: "#FCFCFA", side: "#F4F4F1", surface: "#FFFFFF", ink: "#201F1D", text: "#484944",
-  dim: "#73746E", hint: "#888982", accent: "#DE482A", hot: "#DB4427", glow: "#FBEBE5",
+  paper: "#FCFCFA", side: "#F4F4F1", surface: "#FFFFFF",
+  ink: windows ? "#161614" : "#201F1D", text: windows ? "#343531" : "#484944",
+  dim: windows ? "#595A55" : "#73746E", hint: windows ? "#6B6C66" : "#888982",
+  accent: "#DE482A", hot: "#DB4427", glow: "#FBEBE5",
   card: "#F2F2EF", hover: "#24231F0C", rule: "#E9E9E5", line: "#DADBD5", track: "#DDDED9",
   tint: "#ECEDE9", bubble: "#292B29", bubbleText: "#FFFFFF",
 };
 const dark = {
-  paper: "#191A19", side: "#151615", surface: "#232423", ink: "#F6F5F0", text: "#D6D7D3",
-  dim: "#A4A5A0", hint: "#979993", accent: "#FF7559", hot: "#E54C2C", glow: "#4C2B24",
+  paper: "#191A19", side: "#151615", surface: "#232423",
+  ink: windows ? "#FAF9F5" : "#F6F5F0", text: windows ? "#E4E5E1" : "#D6D7D3",
+  dim: windows ? "#B8B9B4" : "#A4A5A0", hint: windows ? "#A8AAA4" : "#979993",
+  accent: "#FF7559", hot: "#E54C2C", glow: "#4C2B24",
   card: "#282927", hover: "#FFFFFF0F", rule: "#30312F", line: "#424341", track: "#454744",
   tint: "#30322F", bubble: "#F0F1EE", bubbleText: "#191A19",
 };
@@ -37,9 +41,15 @@ export function accentPalette(value: string) {
   };
 }
 export const c = () => isDark() ? colors()().dark : colors()().light;
+// Prefer static hinted Segoe UI paired with Microsoft YaHei UI on Windows:
+// under NSH's grayscale DirectWrite rendering, variable UI fonts render softer
+// at small sizes and diverge from YaHei UI's 400/700 weight steps.
 export const uiFont = windows
-  ? { fontFamily: "Segoe UI Variable Text, Segoe UI Variable, Segoe UI, Microsoft YaHei UI, system-ui" }
+  ? { fontFamily: "Segoe UI, Microsoft YaHei UI, system-ui" }
   : linux ? { fontFamily: "system-ui, Noto Sans CJK SC, Noto Sans, sans-serif" } : {};
+export const textSize = (size: number) => windows && size <= 13 ? size + 1 : size;
+export const textLine = (size: number, lineHeight: number) => windows && size <= 13 ? lineHeight + 2 : lineHeight;
+export const textTracking = (value: number) => windows ? 0 : value;
 export const onAccent = () => "#FFFFFF";
 export const width = mainWidth;
 export const height = mainHeight;
@@ -88,7 +98,7 @@ export function IconButton(props: IconAction) {
     <View testID={props.id} accessible role="button" accessibilityLabel={props.label}
       accessibilityState={{ disabled: !!props.disabled, selected: !!props.selected }}
       tooltip={<Tooltip style={{ backgroundColor: c().bubble, paddingVertical: 5, paddingHorizontal: 9,
-        borderRadius: 6 }}><Text style={{ ...uiFont, color: c().bubbleText, fontSize: 12 }}>{props.label}</Text></Tooltip>} focusable={!props.disabled} disabled={props.disabled}
+        borderRadius: 6 }}><Text style={{ ...uiFont, color: c().bubbleText, fontSize: textSize(12) }}>{props.label}</Text></Tooltip>} focusable={!props.disabled} disabled={props.disabled}
       onPress={() => { if (!props.disabled) props.onPress(); }} onContextMenu={props.onContextMenu}
       delayLongPress={350} onLongPress={props.hold} onPressUp={props.release}
       style={[{ ...center, width: d(), height: d(), flexShrink: 0, borderRadius: d() / 2,
@@ -117,7 +127,7 @@ export function Pill(props: {
         flexShrink: 0, cursor: props.disabled ? "default" : "pointer", opacity: props.disabled ? 0.4 : 1 }}
       class={props.disabled ? "" : focusRing() + " hover:!opacity-84 active:!opacity-62"}>
       <If when={props.icon}><Icon name={props.icon!} size={props.font ?? 15} color={color()} /></If>
-      <Text style={{ ...uiFont, fontSize: props.font ?? 13, fontWeight: 600, color: color() }}>{props.text}</Text>
+      <Text style={{ ...uiFont, fontSize: textSize(props.font ?? 13), fontWeight: 600, color: color() }}>{props.text}</Text>
     </View>
   );
 }
@@ -128,12 +138,12 @@ export function Heading(props: { text: string; large?: boolean; link?: string; o
   return (
     <View style={{ ...row, justifyContent: "space-between", minHeight: props.large ? 38 : 29, gap: 12 }}>
       <Text role="header" style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: props.large ? 27 : 20,
-        fontWeight: 700, letterSpacing: props.large ? -0.65 : -0.3, color: c().ink }}>{props.text}</Text>
+        fontWeight: 700, letterSpacing: textTracking(props.large ? -0.65 : -0.3), color: c().ink }}>{props.text}</Text>
       <If when={props.link}>
         <View role="button" accessible accessibilityLabel={props.link} focusable testID={props.id}
           onPress={() => props.onPress?.()} style={{ ...row, gap: 2, cursor: "pointer", paddingVertical: 5, borderRadius: 6 }}
           class={focusRing() + " hover:opacity-65"}>
-          <Text style={{ fontSize: 13, color: c().dim }}>{props.link}</Text>
+          <Text style={{ ...uiFont, fontSize: textSize(13), color: c().dim }}>{props.link}</Text>
           <Icon name="right" color={c().dim} size={14} />
         </View>
       </If>
@@ -218,8 +228,8 @@ export function Empty(props: { icon: Glyph; title: string; text?: string; action
   return (
     <View style={{ ...center, gap: 12, minHeight: 220, paddingVertical: 35, paddingHorizontal: 28 }}>
       <Icon name={props.icon} size={33} color={c().hint} weight={1.45} />
-      <Text style={{ fontSize: 17, fontWeight: 600, color: c().ink, textAlign: "center" }}>{props.title}</Text>
-      <If when={props.text}><Text style={{ color: c().dim, textAlign: "center", fontSize: 13, maxWidth: 440, lineHeight: 20 }}>{props.text}</Text></If>
+      <Text style={{ ...uiFont, fontSize: 17, fontWeight: 600, color: c().ink, textAlign: "center" }}>{props.title}</Text>
+      <If when={props.text}><Text style={{ ...uiFont, color: c().dim, textAlign: "center", fontSize: textSize(13), maxWidth: 440, lineHeight: textLine(13, 20) }}>{props.text}</Text></If>
       <If when={props.action}><Pill id={props.actionID} text={props.action!} onPress={() => props.onPress?.()} /></If>
     </View>
   );

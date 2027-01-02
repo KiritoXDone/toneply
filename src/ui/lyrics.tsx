@@ -3,7 +3,7 @@ import { clamp, clock, trackSource } from "../media";
 import type { LyricLine } from "../lyrics";
 import { useApp } from "../store";
 import { singleWindow } from "../desktopPlatform";
-import { center, ellipsis, Icon, nums, row, uiFont, width } from "./kit";
+import { center, ellipsis, Icon, nums, row, textSize, textTracking, uiFont, width } from "./kit";
 import { stageFocus } from "./controls";
 
 const ink = "#FFFFFF";
@@ -58,10 +58,10 @@ function Group(props: {
         class="hover:bg-[#FFFFFF0D] focus-visible:bg-[#FFFFFF18]"
         style={{ gap: 5, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 13, cursor: "pointer" }}>
         <If when={detailed()} else={
-          <Text style={{ ...uiFont, fontSize: size(), fontWeight: 600, letterSpacing: -0.48, lineHeight: Math.ceil(size() * 1.36),
+          <Text style={{ ...uiFont, fontSize: size(), fontWeight: 600, letterSpacing: textTracking(-0.48), lineHeight: Math.ceil(size() * 1.36),
             textAlign: alignment(), color: textColor(), pointerEvents: "none" }}>{props.item.text}</Text>
         }>
-          <Text style={{ ...uiFont, fontSize: size(), fontWeight: 600, letterSpacing: -0.48, lineHeight: Math.ceil(size() * 1.36),
+          <Text style={{ ...uiFont, fontSize: size(), fontWeight: 600, letterSpacing: textTracking(-0.48), lineHeight: Math.ceil(size() * 1.36),
             textAlign: alignment(), color: textColor() }}>
             <Each of={props.item.words} key="index">
               {(word, i) => <Text onPress={() => jump(word().start)} style={wordStyle(i())}>{word().text}</Text>}
@@ -77,7 +77,7 @@ function Group(props: {
           <View style={{ ...row, gap: 4, position: "absolute", top: -5, right: 8, paddingHorizontal: 8,
             paddingVertical: 3, backgroundColor: "#0C18177A", borderRadius: 7, pointerEvents: "none" }}>
             <Icon name="play" size={9} color={ink} />
-            <Text style={{ ...uiFont, ...nums, fontSize: 11, color: ink }}>{clock(props.item.start)}</Text>
+            <Text style={{ ...uiFont, ...nums, fontSize: textSize(11), color: ink }}>{clock(props.item.start)}</Text>
           </View>
         </If>
       </View>

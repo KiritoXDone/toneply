@@ -7,9 +7,9 @@ import { empty, isShare, searchError, SourceSearch, suggestSources, supportsSear
   type Results, type SearchAction, type SearchOptions, type SearchSource, type SearchStats } from "./sourceSearch";
 
 export type Place = "home" | "library" | "likes" | "history" | "saved" | "local" |
-  "playlist" | "collection" | "search" | "charts" | "featured" | "settings";
+  "playlist" | "collection" | "search" | "charts" | "featured" | "discover" | "settings";
 export type Tab = Link["kind"];
-export type Route = { page: Place; query?: string; source?: string; category?: string; tab?: Tab; list?: CollectionRef; playlistID?: string };
+export type Route = { page: Place; query?: string; source?: string; category?: string; section?: string; tab?: Tab; list?: CollectionRef; playlistID?: string };
 type Page = { route: Route; y: number; data?: Results; search?: SourceSearch; shareKey?: string };
 function discard(page: Page) { page.data = undefined; page.search = undefined; }
 const fresh = 5 * 60 * 1000;
@@ -39,7 +39,7 @@ export class Browse {
   readonly audition = signal("");
   private prior: Page[] = [];
   private after: Page[] = [];
-  private readonly sourceEpoch = signal(0);
+  readonly sourceEpoch = signal(0);
   private request?: AbortController;
   private suggestion?: AbortController;
   private debounce?: number;
@@ -89,7 +89,7 @@ export class Browse {
   // own sources when only the discovery provider changes.
   switchSource(category = "全部") {
     this.sourceEpoch.update(value => value + 1);
-    const keep = (p: Page) => !["charts", "featured", "collection", "saved"].includes(p.route.page)
+    const keep = (p: Page) => !["charts", "featured", "collection", "saved", "discover"].includes(p.route.page)
       && (p.route.page !== "search" || !!this.options);
     this.prior = this.prior.filter(keep);
     this.after = this.after.filter(keep);

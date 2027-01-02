@@ -1,7 +1,7 @@
 import { computed, signal, Text, View } from "nsh";
 import { trackSource } from "../media";
 import { useApp } from "../store";
-import { c, center, Icon, IconButton, Pill, row, spread } from "./kit";
+import { c, center, Icon, IconButton, Pill, row, spread, textSize } from "./kit";
 
 export function Feedback() {
   const app = useApp(), p = app.player;
@@ -85,7 +85,7 @@ export function Feedback() {
           boxShadow: "0 12px 50px #18181720" }}>
           <Icon name="folder" size={38} color={c().accent} />
           <Text style={{ fontSize: 18, fontWeight: 600, color: c().ink }}>松开以打开文件</Text>
-          <Text style={{ fontSize: 13, color: c().dim }}>音频可搭配歌词和封面，插件请单独拖入</Text>
+          <Text style={{ fontSize: textSize(13), color: c().dim }}>音频可搭配歌词和封面，插件请单独拖入</Text>
         </View>
       </View>
     </If>

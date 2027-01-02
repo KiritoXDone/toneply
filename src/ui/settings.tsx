@@ -4,14 +4,14 @@ import { Window } from "nsh/desktop";
 import { Dialog } from "nsh/base";
 import { onDevice, linux, singleWindow } from "../desktopPlatform";
 import { useApp } from "../store";
-import { c, ellipsis, focusRing, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, uiFont } from "./kit";
+import { c, ellipsis, focusRing, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, textLine, textSize, uiFont } from "./kit";
 import { IconChoices, iconSetting } from "./brand";
 import { PluginRepository } from "./repository";
 import { ShortcutsSection } from "./shortcutsSettings";
 import { resetDesktopPosition } from "../placement";
 
 function Label(props: { text: string }) {
-  return <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: 12, fontWeight: 600,
+  return <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: textSize(12), fontWeight: 600,
     paddingLeft: 3, paddingTop: 12, paddingBottom: 8 }}>{props.text}</Text>;
 }
 
@@ -20,7 +20,7 @@ function Option(props: { text: string; children: JSX.Element; last?: boolean; de
     borderBottomWidth: props.last ? 0 : 1, borderBottomColor: c().rule }}>
     <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
       <Text style={{ ...uiFont, color: c().ink, fontSize: 14, fontWeight: 500 }}>{props.text}</Text>
-      <If when={props.detail}><Text style={{ ...uiFont, color: c().dim, fontSize: 12, lineHeight: 17 }}>{props.detail}</Text></If>
+      <If when={props.detail}><Text style={{ ...uiFont, color: c().dim, fontSize: textSize(12), lineHeight: textLine(12, 17) }}>{props.detail}</Text></If>
     </View>
     {props.children}
   </View>;
@@ -78,7 +78,7 @@ function Sources(props: { open: () => void }) {
   const empty = () => plugins.unavailable().length || plugins.damaged().length ? "无可用来源" : "未安装";
   return <>
     <View style={{ ...row, gap: 10, paddingVertical: 7 }}>
-      <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: 12, fontWeight: 600, paddingLeft: 3 }}>音乐来源</Text>
+      <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: textSize(12), fontWeight: 600, paddingLeft: 3 }}>音乐来源</Text>
       <Spacer />
       <If when={plugins.list().length}>
         <Pill id="manage-sources" text="管理来源" font={12} height={29}
@@ -93,7 +93,7 @@ function Sources(props: { open: () => void }) {
       <If when={plugins.list().length} else={
         <View style={{ marginHorizontal: 15, paddingVertical: 13, gap: 5, borderBottomWidth: 1, borderBottomColor: c().rule }}>
           <Text style={{ ...uiFont, fontSize: 14, fontWeight: 500, color: c().ink }}>{empty()}</Text>
-          <Text style={{ ...uiFont, fontSize: 12, lineHeight: 18, color: c().dim }}>{trust}</Text>
+          <Text style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().dim }}>{trust}</Text>
         </View>
       }>
         <Each of={plugins.list()} key={source => source.key}>{item =>
@@ -104,11 +104,11 @@ function Sources(props: { open: () => void }) {
                 <Text style={{ ...uiFont, ...ellipsis, fontSize: 14, fontWeight: 600, color: c().ink, flexShrink: 1 }}>
                   {item().name}
                 </Text>
-                <Text style={{ ...uiFont, ...nums, ...ellipsis, maxWidth: 65, fontSize: 11, color: c().dim }}>
+                <Text style={{ ...uiFont, ...nums, ...ellipsis, maxWidth: 65, fontSize: textSize(11), color: c().dim }}>
                   {plugins.version(item().key)}
                 </Text>
               </View>
-              <Text style={{ ...uiFont, ...ellipsis, fontSize: 12, color: c().dim }}>
+              <Text style={{ ...uiFont, ...ellipsis, fontSize: textSize(12), color: c().dim }}>
                 {plugins.isEnabled(item().key) ? "已启用" : "已停用"}
               </Text>
             </View>
@@ -119,7 +119,7 @@ function Sources(props: { open: () => void }) {
             }>
               <View style={{ backgroundColor: c().glow, paddingHorizontal: 12, borderRadius: 15,
                 height: 29, justifyContent: "center" }}>
-                <Text style={{ ...uiFont, fontSize: 12, fontWeight: 600, color: c().accent }}>当前浏览</Text>
+                <Text style={{ ...uiFont, fontSize: textSize(12), fontWeight: 600, color: c().accent }}>当前浏览</Text>
               </View>
             </If>
             <Switch id={"enable-source-" + item().key} text={"启用" + item().name}
@@ -166,7 +166,7 @@ function Sources(props: { open: () => void }) {
     </If>
     <If when={plugins.notice()}>
       <Text testID="source-notice" role="status" accessibilityLiveRegion="polite"
-        style={{ ...uiFont, fontSize: 12, lineHeight: 18, color: c().dim, paddingHorizontal: 3, marginTop: 7 }}>
+        style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().dim, paddingHorizontal: 3, marginTop: 7 }}>
         {plugins.notice()}
       </Text>
     </If>
@@ -185,7 +185,7 @@ function Options(props: { open: () => void }) {
       style={{ height: 26, paddingHorizontal: 12, justifyContent: "center", alignItems: "center",
         borderRadius: 6, cursor: "pointer", backgroundColor: pref().theme === value ? c().surface : "transparent",
         boxShadow: pref().theme === value ? "0 1px 3px #0000001C" : undefined }}>
-      <Text style={{ ...uiFont, color: pref().theme === value ? c().ink : c().dim, fontSize: 13, fontWeight: 500 }}>{name}</Text>
+      <Text style={{ ...uiFont, color: pref().theme === value ? c().ink : c().dim, fontSize: textSize(13), fontWeight: 500 }}>{name}</Text>
     </View>
   );
   return <Scroll testID="options" style={{ flex: 1, minHeight: 0, backgroundColor: c().side }}
@@ -252,13 +252,13 @@ function Options(props: { open: () => void }) {
           }} />
       </Option>
     </Group>
-    <Text style={{ ...uiFont, fontSize: 12, lineHeight: 19, color: c().dim, paddingHorizontal: 3, marginTop: 9 }}>
+    <Text style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 19), color: c().dim, paddingHorizontal: 3, marginTop: 9 }}>
       {(app.diskError() ? "" : "喜欢、歌单和播放记录保存在" + onDevice + "。") +
         "本机文件只在本次运行中可用。播放时会创建临时副本，" +
         (singleWindow ? "播放器关闭后清理。" : "加载后释放。")}
     </Text>
     <ShortcutsSection />
-    <Text style={{ ...uiFont, marginTop: 20, textAlign: "center", color: c().hint, fontSize: 12 }}>Toneply   叠音    ·    {appInfo().version ?? "开发版"}</Text>
+    <Text style={{ ...uiFont, marginTop: 20, textAlign: "center", color: c().hint, fontSize: textSize(12) }}>Toneply   叠音    ·    {appInfo().version ?? "开发版"}</Text>
   </Scroll>;
 }
 
@@ -270,7 +270,7 @@ export function PluginConfirmation() {
     backdropTestID="plugin-confirmation-backdrop" backdropStyle={{ backgroundColor: "#12141266" }}
     style={{ width: "100%", height: "100%", padding: 24, alignItems: "center", justifyContent: "center",
       pointerEvents: "box-none" }}>
-    <View testID="plugin-confirmation-card" style={{ width: "100%", maxWidth: 448, maxHeight: "100%", flexShrink: 1,
+    <View testID="plugin-confirmation-card" style={{ ...uiFont, width: "100%", maxWidth: 448, maxHeight: "100%", flexShrink: 1,
         borderRadius: 20, borderWidth: 1, borderColor: c().rule, overflow: "hidden",
         backgroundColor: c().surface, boxShadow: "0 12px 50px #18181720" }}>
       <Scroll style={{ maxHeight: 280, flexShrink: 1 }} contentStyle={{ padding: 24, gap: 12 }}>

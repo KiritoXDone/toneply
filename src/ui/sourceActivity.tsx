@@ -2,7 +2,7 @@ import { computed, Text, View } from "nsh";
 import { clock, clamp, type Track, type CollectionRef } from "../media";
 import type { CloudList, Show, SourceComment, SourceSection } from "../source";
 import { useApp } from "../store";
-import { c, Cover, IconButton, row, uiFont } from "./kit";
+import { c, Artwork, Cover, IconButton, row, uiFont } from "./kit";
 import { Action, Card, Draft, Heading, Hint, inline, Item, Pager, pageSize, pageWindow, short } from "./sourceKit";
 import { Target } from "./sourceDetails";
 
@@ -52,7 +52,9 @@ function Collections(p: { lists: CollectionRef[] }) {
   return <If when={p.lists.length}>
     <Card>
       <Each of={p.lists} key={list => list.kind + "/" + list.id}>{(list, i) =>
-        <Item label={list().title} icon={list().kind === "album" ? "album" : "playlist"}
+        <Item label={list().title}
+          lead={<Artwork src={list().artwork} source={s.key()} size={40}
+            radius={list().kind === "artist" ? 20 : 7} fallback={list().kind === "album" ? "album" : "playlist"} />}
           detail={list().subtitle || (list().count ? list().count + " 首" : "")} last={i() === p.lists.length - 1}>
           <If when={s.has(list().kind === "album" ? "saveAlbum" : list().kind === "artist" ? "followArtist" : "savePlaylist")}>
             <Action text={s.page().tab === "savedAlbums" ? "取消收藏" : list().kind === "artist" ? "关注" : "云端收藏"}

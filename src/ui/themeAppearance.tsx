@@ -4,11 +4,11 @@ import { useApp } from "../store";
 import type { ThemeManifest } from "../themes/catalog";
 import { areas, choicesFor, isHex, mountable, names, supplier, used, type Area } from "../themes/mix";
 import { Slot } from "../themes/render";
-import { c, center, ellipsis, focusRing, height, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, uiFont } from "./kit";
+import { c, center, ellipsis, focusRing, height, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, textLine, textSize, uiFont } from "./kit";
 import { ThemeArt } from "./themeArt";
 
 const heading = () => ({ ...uiFont, fontSize: 15, fontWeight: 600, color: c().ink } as const);
-const hint = () => ({ ...uiFont, fontSize: 12, lineHeight: 18, color: c().dim });
+const hint = () => ({ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().dim });
 const divider = () => ({ borderTopWidth: 1, borderTopColor: c().rule });
 const builtin = (id: string) => id === "needle" || id === "tape";
 const compact = () => height() < 675;
@@ -20,7 +20,7 @@ function Choice(p: { id: string; label: string; checked: boolean; select: () => 
     accessibilityLabel={p.label} style={{ ...center, height: 29, borderRadius: 8, paddingHorizontal: 12,
       maxWidth: 158, backgroundColor: p.checked ? c().glow : c().card, cursor: p.disabled ? "default" : "pointer" }}>
     <Text style={{ ...uiFont, ...ellipsis, maxWidth: "100%", color: p.checked ? c().accent : c().text,
-      fontWeight: p.checked ? 600 : 500, fontSize: 13 }}>{p.label}</Text>
+      fontWeight: p.checked ? 600 : 500, fontSize: textSize(13) }}>{p.label}</Text>
   </Radio>;
 }
 
@@ -193,7 +193,7 @@ function ThemeSettings(p: { theme: ThemeManifest }) {
     </View>
     <Each of={p.theme.options ?? []} key={option => option.key}>{option =>
       <View style={{ ...row, gap: 13 }}>
-        <Text style={{ ...uiFont, ...ellipsis, fontSize: 13, color: c().text, width: 102 }}>{option().label}</Text>
+        <Text style={{ ...uiFont, ...ellipsis, fontSize: textSize(13), color: c().text, width: 102 }}>{option().label}</Text>
         <RadioGroup accessibilityLabel={option().label} style={{ ...row, flex: 1, gap: 7, flexWrap: "wrap" }}>
           <Each of={option().choices} key={item => item.value}>{(item, index) =>
             <Choice id={"theme-option-" + p.theme.id + "-" + option().key + "-" + index()}

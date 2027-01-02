@@ -6,7 +6,7 @@ import { useApp } from "../store";
 import { themeUpdate, type ThemeListing } from "../themes/catalog";
 import { available, names, type SavedMix } from "../themes/mix";
 import {
-  c, center, ellipsis, focusRing, height, Icon, IconButton, isDark, nums, Pill, row, Spacer, uiFont,
+  c, center, ellipsis, focusRing, height, Icon, IconButton, isDark, nums, Pill, row, Spacer, textLine, textSize, uiFont,
 } from "./kit";
 import { Appearance, Regions } from "./themeAppearance";
 import { ThemeArt } from "./themeArt";
@@ -15,7 +15,7 @@ const pages = [
   ["appearance", "主题外观"], ["regions", "区域搭配"], ["mixes", "我的搭配"], ["store", "在线主题"],
 ] as const;
 const label = () => ({ ...uiFont, fontSize: 14, fontWeight: 600, color: c().ink } as const);
-const note = () => ({ ...uiFont, color: c().dim, fontSize: 12, lineHeight: 18 });
+const note = () => ({ ...uiFont, color: c().dim, fontSize: textSize(12), lineHeight: textLine(12, 18) });
 const rule = () => ({ borderTopWidth: 1, borderTopColor: c().rule });
 
 function SavedRow(p: { entry: SavedMix; index: number; editing: boolean; toggle: (edit: boolean) => void }) {
@@ -256,7 +256,7 @@ function Panel() {
     style={{ ...center, width: "100%", height: "100%", paddingHorizontal: 18, paddingTop: Math.max(mainCaptionHeight, 16),
       paddingBottom: 16, pointerEvents: "box-none" }}>
     <View testID="theme-panel" desktop={{ windowDrag: false }}
-      style={{ width: "100%", maxWidth: t.prompt() ? 470 : 760, minHeight: 0, flexShrink: 1,
+      style={{ ...uiFont, width: "100%", maxWidth: t.prompt() ? 470 : 760, minHeight: 0, flexShrink: 1,
         height: t.prompt() ? undefined : "100%", maxHeight: 650, backgroundColor: c().paper, borderWidth: 1,
         borderColor: c().rule, borderRadius: 21, overflow: "hidden", boxShadow: "0 16px 56px #10120E40" }}>
       <If when={t.prompt()} else={<Workspace />}>{prompt =>

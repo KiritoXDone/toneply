@@ -6,7 +6,7 @@ import {
   reservedShortcutReason, resetShortcut, resolveShortcuts, shortcutDefs, shortcutGroups,
   shortcutLabel, shortcutTitle, updateShortcut, type ShortcutId,
 } from "../shortcuts";
-import { c, ellipsis, focusRing, IconButton, Pill, row, Spacer, uiFont } from "./kit";
+import { c, ellipsis, focusRing, IconButton, Pill, row, Spacer, textLine, textSize, uiFont } from "./kit";
 
 type PendingConflict = { id: ShortcutId; stroke: string; conflict: ShortcutId };
 
@@ -76,7 +76,7 @@ export function ShortcutsSection() {
 
   return <>
     <View style={{ ...row, gap: 10, paddingTop: 12, paddingBottom: 8 }}>
-      <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: 12, fontWeight: 600, paddingLeft: 3 }}>
+      <Text role="header" style={{ ...uiFont, color: c().dim, fontSize: textSize(12), fontWeight: 600, paddingLeft: 3 }}>
         键盘快捷键
       </Text>
       <Spacer />
@@ -84,14 +84,14 @@ export function ShortcutsSection() {
         <Pill id="shortcuts-reset-all" text="恢复全部默认" height={26} font={12} onPress={resetAll} />
       </If>
     </View>
-    <Text style={{ ...uiFont, fontSize: 12, lineHeight: 18, color: c().dim, paddingHorizontal: 3, marginBottom: 8 }}>
+    <Text style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().dim, paddingHorizontal: 3, marginBottom: 8 }}>
       点按右侧键位框后直接按下组合键即可修改，Backspace 清除，Esc 取消录制。Esc 固定用于关闭浮层。
     </Text>
     <If when={pending()}>{item =>
       <View testID="shortcut-conflict" role="status" accessibilityLiveRegion="polite"
         style={{ ...row, flexWrap: "wrap", gap: 8, marginBottom: 8, paddingHorizontal: 13, paddingVertical: 10,
           borderRadius: 10, backgroundColor: c().glow, borderWidth: 1, borderColor: c().rule }}>
-        <Text style={{ ...uiFont, flex: 1, minWidth: 180, fontSize: 12, lineHeight: 18, color: c().ink }}>
+        <Text style={{ ...uiFont, flex: 1, minWidth: 180, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().ink }}>
           {"「" + shortcutLabel(item().stroke) + "」已被「" + shortcutTitle(item().conflict, hasSource()) + "」占用。"}
         </Text>
         <View style={{ ...row, gap: 6 }}>
@@ -102,7 +102,7 @@ export function ShortcutsSection() {
     }</If>
     <If when={notice()}>
       <Text testID="shortcut-notice" role="status" accessibilityLiveRegion="polite"
-        style={{ ...uiFont, fontSize: 12, lineHeight: 18, color: c().accent, paddingHorizontal: 3, marginBottom: 8 }}>
+        style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 18), color: c().accent, paddingHorizontal: 3, marginBottom: 8 }}>
         {notice()}
       </Text>
     </If>
@@ -111,7 +111,7 @@ export function ShortcutsSection() {
         const items = shortcutDefs.filter(def => def.group === group().id);
         return <View style={{ backgroundColor: c().surface, borderWidth: 1, borderRadius: 12, borderColor: c().rule }}>
           <View style={{ paddingHorizontal: 15, paddingTop: 10, paddingBottom: 4 }}>
-            <Text style={{ ...uiFont, fontSize: 11, fontWeight: 600, color: c().hint }}>{group().title}</Text>
+            <Text style={{ ...uiFont, fontSize: textSize(11), fontWeight: 600, color: c().hint }}>{group().title}</Text>
           </View>
           <Each of={items} key={item => item.id}>{(item, index) => {
             const id = item().id;

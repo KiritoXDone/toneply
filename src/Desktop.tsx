@@ -6,7 +6,7 @@ import { linux, mainCaptionHeight, singleWindow, windows } from "./desktopPlatfo
 import { OtherWindows } from "./ui/windows";
 import { services, Toneply, useApp } from "./store";
 import { Sidebar, TopBar } from "./ui/navigation";
-import { accentPalette, colors, c, isDark } from "./ui/kit";
+import { accentPalette, colors, c, isDark, uiFont } from "./ui/kit";
 import { GtkControlBackground, ThemeCaption } from "./ui/stageCaption";
 import { compactPane, measureFrame } from "./ui/frame";
 import { CompactSidebar } from "./ui/windowsNavigation";
@@ -50,7 +50,7 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
   return (
     <View testID="main-content" captureKeys={shortcutFor(app.prefs().shortcuts, "playPause") === "space" ? ["space"] : "none"} onKeyUp={keyUp}
       onLayout={singleWindow ? ({ bounds }) => measureFrame(bounds.size) : undefined}
-      style={{ flex: 1, backgroundColor: c().paper }}
+      style={{ ...uiFont, flex: 1, backgroundColor: c().paper }}
       onFileDragEnter={() => app.dragOver.set(true)}
       onFileDragLeave={() => app.dragOver.set(false)}
       onFileDrop={e => void app.openSelection(e.uris, e.links, "drop")}>

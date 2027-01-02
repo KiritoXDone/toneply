@@ -5,7 +5,7 @@ import vermilion from "../../assets/toneply-vermilion.svg";
 import { linux, windows } from "../desktopPlatform";
 import type { AppIcon } from "../library";
 import { useApp } from "../store";
-import { c, focusRing, hoverFill, Icon, isDark, row } from "./kit";
+import { c, focusRing, hoverFill, Icon, isDark, row, textSize } from "./kit";
 
 export const iconSetting = linux ? "侧栏徽标" : windows ? "侧栏图标" : "应用图标";
 const appMarks = { ink, ivory, vermilion };
@@ -46,7 +46,7 @@ export function IconChoices() {
         backgroundColor: selected() ? c().glow : c().card, borderWidth: 1,
         borderColor: selected() ? c().accent : c().rule }}>
       <AppMark value={value} />
-      <Text style={{ fontSize: 12, fontWeight: selected() ? 600 : 500, color: selected() ? c().accent : c().text }}>
+      <Text style={{ fontSize: textSize(12), fontWeight: selected() ? 600 : 500, color: selected() ? c().accent : c().text }}>
         {names[value]}
       </Text>
       <If when={selected()}>

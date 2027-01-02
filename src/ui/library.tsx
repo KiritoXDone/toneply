@@ -8,9 +8,10 @@ import { useApp } from "../store";
 import { onDevice } from "../desktopPlatform";
 import { shortcutHint } from "../shortcuts";
 import { Cards, CompactSong, Home } from "./home";
+import { DiscoverPage } from "./discover";
 import { CatalogAction, CollectionLink, Heart, playableRows } from "./controls";
 import { Artwork, c, center, Cover, ellipsis, Empty, focusRing, hoverFill, gutter, Heading, Icon, IconButton, nums,
-  pageWidth, Pill, row, Spacer, uiFont } from "./kit";
+  pageWidth, Pill, row, Spacer, textLine, textSize, textTracking, uiFont } from "./kit";
 import type { Glyph } from "./glyphs";
 
 const songHeight = 61;
@@ -18,7 +19,7 @@ const songHeight = 61;
 function CatalogHint(props: { source?: string }) {
   const app = useApp();
   return <If when={app.plugins.catalogOnly(props.source)}>
-    <Text style={{ ...ellipsis, color: c().hint, fontSize: 12, lineHeight: 17 }}>
+    <Text style={{ ...ellipsis, color: c().hint, fontSize: textSize(12), lineHeight: textLine(12, 17) }}>
       {"仅浏览公开曲库 · 播放请前往 " + app.plugins.name(props.source)}
     </Text>
   </If>;
@@ -35,7 +36,7 @@ function SourceFilter(props: { name: string; source?: string }) {
     class={focusRing() + (chosen() ? "" : " " + hoverFill())}
     style={{ ...row, height: 27, maxWidth: 155, gap: 4, paddingHorizontal: 9, cursor: "pointer",
       borderRadius: 7, backgroundColor: chosen() ? c().tint : "transparent" }}>
-    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 12, fontWeight: chosen() ? 600 : 500,
+    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: textSize(12), fontWeight: chosen() ? 600 : 500,
       color: chosen() ? c().ink : c().dim }}>{text()}</Text>
     <If when={stat()?.error}><Icon name="warn" color={c().accent} size={13} /></If>
   </View>;
@@ -63,7 +64,7 @@ function SourceFilters() {
       <View role="button" accessible focusable testID="search-source-menu" accessibilityLabel="选择搜索来源"
         class={focusRing() + " " + hoverFill()} onPress={show}
         style={{ ...row, gap: 5, height: 27, maxWidth: 230, paddingHorizontal: 9, cursor: "pointer", borderRadius: 7 }}>
-        <Text style={{ ...ellipsis, flexShrink: 1, fontSize: 12, color: c().text }}>
+        <Text style={{ ...ellipsis, flexShrink: 1, fontSize: textSize(12), color: c().text }}>
           {selected()?.name ?? b.searchSources().length + " 个来源"}
         </Text>
         <Icon name="down" color={c().hint} size={13} />
@@ -98,7 +99,7 @@ function SearchHeader() {
         <Each of={failures()} key={item => item.key}>{failure =>
           <View style={{ ...row, gap: 7 }}>
             <Icon name="warn" size={14} color={c().accent} />
-            <Text role="status" style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 12, color: c().dim }}>
+            <Text role="status" style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: textSize(12), color: c().dim }}>
               {failure().name + " · " + failure().error}
             </Text>
             <Pill text="重试" id={"retry-source-" + failure().key} height={26} font={12}
@@ -124,7 +125,7 @@ function MoreResults() {
           accessibilityLabel={"加载更多" + item().name} class={focusRing() + " " + hoverFill()}
           onPress={() => void b.moreFrom(item().key)}
           style={{ ...row, cursor: "pointer", height: 32, borderRadius: 8, gap: 4, paddingHorizontal: 9, maxWidth: 180 }}>
-          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 13, color: c().text }}>{item().name}</Text>
+          <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: textSize(13), color: c().text }}>{item().name}</Text>
           <Icon name="down" size={14} color={c().dim} />
         </View>
       }</Each>
@@ -355,7 +356,7 @@ function TableRow(props: { track: Track; index: number; play: () => void; menu: 
         onPress={() => { if (!catalog()) props.play(); }}>
         <View style={{ ...center, width: 31, height: 34 }}>
           <If when={!catalog() && (hover() || current())} else={
-            <Text style={{ ...nums, fontSize: 13, color: c().hint }}>{String(props.index + 1).padStart(2, "0")}</Text>
+            <Text style={{ ...nums, fontSize: textSize(13), color: c().hint }}>{String(props.index + 1).padStart(2, "0")}</Text>
           }>
             <Icon name={current() && p.playing() && !hover() ? "volume" : "play"} size={15} color={current() ? c().accent : c().dim} />
           </If>
@@ -365,21 +366,21 @@ function TableRow(props: { track: Track; index: number; play: () => void; menu: 
           <Text style={{ ...uiFont, ...ellipsis, fontSize: 14, color: current() ? c().accent : c().ink, fontWeight: 500 }}>{props.track.title}</Text>
           <View style={{ ...row, gap: 5 }}>
             <If when={source()}>
-              <Text style={{ ...ellipsis, maxWidth: "44%", fontSize: 12, color: c().dim }}>{source()}</Text>
-              <Text style={{ fontSize: 12, color: c().hint }}>·</Text>
+              <Text style={{ ...ellipsis, maxWidth: "44%", fontSize: textSize(12), color: c().dim }}>{source()}</Text>
+              <Text style={{ fontSize: textSize(12), color: c().hint }}>·</Text>
             </If>
-            <Text style={{ ...ellipsis, flex: 1, fontSize: 12, color: c().dim }}>{props.track.artist}</Text>
+            <Text style={{ ...ellipsis, flex: 1, fontSize: textSize(12), color: c().dim }}>{props.track.artist}</Text>
           </View>
         </View>
       </View>
       <View style={{ ...row, flex: 0.87, minWidth: 0, gap: 7 }}>
-        <Text style={{ ...ellipsis, flex: 1, fontSize: 13, color: c().dim }}>{props.track.album || "—"}</Text>
+        <Text style={{ ...ellipsis, flex: 1, fontSize: textSize(13), color: c().dim }}>{props.track.album || "—"}</Text>
         <If when={catalog()}>
           <CatalogAction track={props.track} id={"track-" + props.index} />
         </If>
       </View>
       <View style={{ width: 28 }}><Heart compact track={props.track} id={"like-" + props.index} /></View>
-      <Text style={{ ...nums, fontSize: 12, minWidth: 57, textAlign: "right", color: c().dim }}>{time() ? clock(time()) : "—"}</Text>
+      <Text style={{ ...nums, fontSize: textSize(12), minWidth: 57, textAlign: "right", color: c().dim }}>{time() ? clock(time()) : "—"}</Text>
       <IconButton name="more" label="更多操作" size={17} id={"row-more-" + props.index} onPress={() => props.menu()} />
     </View>
   );
@@ -412,9 +413,9 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
         </If>
         <View style={{ flex: 1, minWidth: 0, gap: search() ? 0 : 8 }}>
           <If when={!search()}>
-            <Text role="header" style={{ ...uiFont, fontSize: 24, fontWeight: 700, color: c().ink, letterSpacing: -0.4,
+            <Text role="header" style={{ ...uiFont, fontSize: 24, fontWeight: 700, color: c().ink, letterSpacing: textTracking(-0.4),
               numberOfLines: 2, textOverflow: "ellipsis" }}>{props.name}</Text>
-            <Text style={{ ...ellipsis, fontSize: 13, color: c().dim }}>{props.detail}</Text>
+            <Text style={{ ...ellipsis, fontSize: textSize(13), color: c().dim }}>{props.detail}</Text>
             <If when={props.list}><CatalogHint source={source()} /></If>
           </If>
           <View style={{ ...row, gap: 10, marginTop: 5 }}>
@@ -453,7 +454,7 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
             </If>
             <Spacer />
             <If when={search() && props.tracks.length}>
-              <Text style={{ ...nums, fontSize: 12, color: c().dim }}>{props.tracks.length + " 首"}</Text>
+              <Text style={{ ...nums, fontSize: textSize(12), color: c().dim }}>{props.tracks.length + " 首"}</Text>
             </If>
             <If when={props.tracks.length > 1}>
               <IconButton name="sort" label="排序" id="sort" size={18} onPress={() => props.sort()} />
@@ -462,19 +463,19 @@ function Detail(props: { list?: CollectionRef; created?: Playlist; tracks: Track
         </View>
       </View>
       <If when={local()}>
-        <Text style={{ color: c().dim, fontSize: 13, lineHeight: 20 }}>
+        <Text style={{ color: c().dim, fontSize: textSize(13), lineHeight: textLine(13, 20) }}>
           拖入音频、同名封面和 UTF-8 歌词，译文请用「歌名.zh.lrc」。单首最多 1 GiB，退出后清空本次导入。
         </Text>
       </If>
       <If when={props.tracks.length}>
         <View style={{ ...row, marginTop: 6, paddingHorizontal: 7, gap: 11, height: 36, borderBottomWidth: 1, borderBottomColor: c().rule }}>
           <View style={{ ...row, gap: 11, flex: 1.25 }}>
-            <Text style={{ fontSize: 12, color: c().hint, width: 31, textAlign: "center" }}>#</Text>
-            <Text style={{ fontSize: 12, color: c().dim }}>歌曲</Text>
+            <Text style={{ fontSize: textSize(12), color: c().hint, width: 31, textAlign: "center" }}>#</Text>
+            <Text style={{ fontSize: textSize(12), color: c().dim }}>歌曲</Text>
           </View>
-          <Text style={{ flex: 0.87, fontSize: 12, color: c().dim }}>专辑</Text>
+          <Text style={{ flex: 0.87, fontSize: textSize(12), color: c().dim }}>专辑</Text>
           <View style={{ width: 28 }} />
-          <Text style={{ fontSize: 12, minWidth: 57, textAlign: "right", color: c().dim }}>时长</Text>
+          <Text style={{ fontSize: textSize(12), minWidth: 57, textAlign: "right", color: c().dim }}>时长</Text>
           <View style={{ width: 32 }} />
         </View>
       </If>
@@ -613,6 +614,7 @@ function RoutePage() {
   const route = app.browse.route();
   if (route.page === "home") return <Home />;
   if (route.page === "library") return <Library />;
+  if (route.page === "discover") return <If when={app.plugins.installed()} else={<Home />}><DiscoverPage /></If>;
   if (!["charts", "featured", "saved", "collection", "search"].includes(route.page)) return <TrackTable />;
   const grid = ["charts", "featured", "saved"].includes(route.page) ||
     (route.page === "search" && route.tab && route.tab !== "song");

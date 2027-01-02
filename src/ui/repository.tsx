@@ -8,7 +8,7 @@ import {
   RepositoryNetworkError, type Listing,
 } from "../pluginRepository";
 import { readArtifact } from "../plugins";
-import { c, center, ellipsis, height, Icon, IconButton, isDark, Pill, row, Spacer, uiFont } from "./kit";
+import { c, center, ellipsis, height, Icon, IconButton, isDark, Pill, row, Spacer, textLine, textSize, uiFont } from "./kit";
 
 const contributeURL = "https://github.com/Kindness-Net/toneply-plugins#提交插件";
 const invalidLocal = "无法验证仓库。请选择完整、受信任的 .toneplyrepo 文件。";
@@ -229,14 +229,14 @@ export function PluginRepository(props: { back: () => void }) {
       <View style={{ flex: 1, minWidth: 0, gap: short() ? 2 : 5 }}>
         <View style={{ ...row, gap: 8, flexWrap: "wrap" }}>
           <Text style={{ ...uiFont, ...ellipsis, color: c().ink, fontSize: 15, fontWeight: 600, flexShrink: 1 }}>{item.name}</Text>
-          <Text style={{ ...uiFont, fontSize: 12, color: c().dim }}>{item.version}</Text>
-          <Text style={{ ...uiFont, fontSize: 12, color: c().dim }}>{sizeLabel(item.size)}</Text>
-          <Text style={{ ...uiFont, fontSize: 11, color: item.playback === "native" ? c().accent : c().dim }}>{capability}</Text>
+          <Text style={{ ...uiFont, fontSize: textSize(12), color: c().dim }}>{item.version}</Text>
+          <Text style={{ ...uiFont, fontSize: textSize(12), color: c().dim }}>{sizeLabel(item.size)}</Text>
+          <Text style={{ ...uiFont, fontSize: textSize(11), color: item.playback === "native" ? c().accent : c().dim }}>{capability}</Text>
         </View>
-        <Text style={{ ...uiFont, fontSize: 13, lineHeight: 18, color: c().text }}>{item.summary}</Text>
-        <Text style={{ ...uiFont, fontSize: 12, lineHeight: 16, color: c().dim }}>{item.grants}</Text>
+        <Text style={{ ...uiFont, fontSize: textSize(13), lineHeight: textLine(13, 18), color: c().text }}>{item.summary}</Text>
+        <Text style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 16), color: c().dim }}>{item.grants}</Text>
         <If when={state() === "repair"}>
-          <Text style={{ ...uiFont, fontSize: 12, lineHeight: 17, color: c().ink }}>
+          <Text style={{ ...uiFont, fontSize: textSize(12), lineHeight: textLine(12, 17), color: c().ink }}>
             {singleWindow ? "请先在设置中移除未能加载的插件。" : "请先在偏好设置移除未能加载的插件。"}
           </Text>
         </If>
@@ -254,8 +254,8 @@ export function PluginRepository(props: { back: () => void }) {
     const green = () => isDark() ? "#78C5A1" : "#247358";
     return <>
       <Icon name="check" color={green()} size={15} />
-      <Text style={{ ...uiFont, fontSize: 12, color: green() }}>目录签名已验证</Text>
-      <Text style={{ ...uiFont, fontSize: 12, color: c().dim }}>{rows().length + " 个音乐来源"}</Text>
+      <Text style={{ ...uiFont, fontSize: textSize(12), color: green() }}>目录签名已验证</Text>
+      <Text style={{ ...uiFont, fontSize: textSize(12), color: c().dim }}>{rows().length + " 个音乐来源"}</Text>
     </>;
   }
 
@@ -270,7 +270,7 @@ export function PluginRepository(props: { back: () => void }) {
       <Icon name={local() ? "folder" : "cloud"} color={c().accent} size={32} />
       <View style={{ ...center, gap: 5 }}>
         <Text style={{ ...uiFont, color: c().ink, fontSize: 17, fontWeight: 600 }}>{title()}</Text>
-        <Text style={{ ...uiFont, color: c().dim, fontSize: 13, lineHeight: 20, textAlign: "center" }}>{detail()}</Text>
+        <Text style={{ ...uiFont, color: c().dim, fontSize: textSize(13), lineHeight: textLine(13, 20), textAlign: "center" }}>{detail()}</Text>
       </View>
       <If when={reading()} else={
         <If when={!local()}>
@@ -301,7 +301,7 @@ export function PluginRepository(props: { back: () => void }) {
       </View>
     </If>
     <View style={{ ...row, paddingHorizontal: 24, minHeight: 37, gap: 6 }}>
-      <Text style={{ ...uiFont, color: c().ink, fontSize: 13, fontWeight: 600 }}>
+      <Text style={{ ...uiFont, color: c().ink, fontSize: textSize(13), fontWeight: 600 }}>
         {local() ? "本地仓库" : "Kindness-Net 官方仓库"}
       </Text>
       <If when={rows().length}><Signature /></If>
@@ -318,7 +318,7 @@ export function PluginRepository(props: { back: () => void }) {
     <If when={!!status()}>
       <View style={{ ...row, paddingHorizontal: 24, paddingBottom: 9, gap: 8 }}>
         <Text role="status" testID="repository-status" accessibilityLiveRegion="polite"
-          style={{ ...uiFont, flex: 1, color: c().ink, lineHeight: 18, fontSize: 13 }}>{status()}</Text>
+          style={{ ...uiFont, flex: 1, color: c().ink, lineHeight: textLine(13, 18), fontSize: textSize(13) }}>{status()}</Text>
         <If when={!!downloading()}>
           <Pill id="cancel-download" text="取消下载" height={28} font={12} onPress={cancel} />
         </If>
@@ -341,7 +341,7 @@ export function PluginRepository(props: { back: () => void }) {
         <Pill id="contribute-plugin" text="提交插件" height={29} font={12} icon="external"
           onPress={() => void contribute()} />
       </View>
-      <Text testID="repository-trust" style={{ ...uiFont, color: c().dim, fontSize: 12, lineHeight: 18 }}>
+      <Text testID="repository-trust" style={{ ...uiFont, color: c().dim, fontSize: textSize(12), lineHeight: textLine(12, 18) }}>
         NSH 插件与应用共享运行权限。请仅安装可信插件，启用前核对所需权限。
       </Text>
     </Scroll>

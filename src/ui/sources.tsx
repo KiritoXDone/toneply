@@ -4,7 +4,7 @@ import { mainCaptionHeight } from "../desktopPlatform";
 import { useApp } from "../store";
 import { tabs, type SourceTab } from "../sourceCenter";
 import { translated } from "../sourceData";
-import { c, center, ellipsis, focusRing, hoverFill, Icon, IconButton, isDark, Pill, row, Spacer, uiFont, width } from "./kit";
+import { c, center, ellipsis, focusRing, hoverFill, Icon, IconButton, isDark, Pill, row, Spacer, textSize, uiFont, width } from "./kit";
 import type { Glyph } from "./glyphs";
 import { Action, Hint, short } from "./sourceKit";
 import { Overview, Match, Quality, SourceSettings } from "./sourceDetails";
@@ -72,9 +72,9 @@ function Rail() {
     borderRightWidth: 1, borderRightColor: c().rule }}>
     <View style={{ gap: compact() ? 8 : 11, padding: compact() ? 12 : 15, paddingBottom: 12 }}>
       <View style={{ ...row, gap: 7 }}>
-        <Text style={{ ...uiFont, fontSize: 13, color: c().dim, fontWeight: 500 }}>音乐来源</Text>
+        <Text style={{ ...uiFont, fontSize: textSize(13), color: c().dim, fontWeight: 500 }}>音乐来源</Text>
         <Spacer />
-        <Text style={{ ...uiFont, fontSize: 12, color: c().dim }}>{app.plugins.enabled().length + " 个已启用"}</Text>
+        <Text style={{ ...uiFont, fontSize: textSize(12), color: c().dim }}>{app.plugins.enabled().length + " 个已启用"}</Text>
       </View>
       <View testID="source-picker" role="button" accessible accessibilityLabel="切换管理的来源" focusable
         onPress={menu} disabled={s.writing()} class={focusRing() + " " + hoverFill()}
@@ -119,7 +119,7 @@ function Body() {
       </Text>
       <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>
         <If when={note() && !s.problem()}>
-          <Text role="status" accessibilityLiveRegion="polite" style={{ ...uiFont, ...ellipsis, fontSize: 12,
+          <Text role="status" accessibilityLiveRegion="polite" style={{ ...uiFont, ...ellipsis, fontSize: textSize(12),
             color: c().dim, maxWidth: "100%" }}>{note()}</Text>
         </If>
       </View>
@@ -181,7 +181,7 @@ export function SourcePromptDialog() {
       paddingHorizontal: compact() ? 10 : 22, paddingBottom: 15, pointerEvents: "box-none" }}>
     <If when={s.prompt()}>{prompt =>
       <View testID="sources-panel" desktop={{ windowDrag: false }}
-        style={{ width: "100%", minHeight: 0, flexShrink: 1, maxWidth: 452, maxHeight: 714,
+        style={{ ...uiFont, width: "100%", minHeight: 0, flexShrink: 1, maxWidth: 452, maxHeight: 714,
           backgroundColor: c().paper, borderWidth: 1, borderColor: c().rule, borderRadius: 19,
           overflow: "hidden", boxShadow: "0 16px 60px #10120E42" }}>
         <View style={{ padding: 25, gap: 16, flexShrink: 1 }}>

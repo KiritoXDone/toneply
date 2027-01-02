@@ -13,7 +13,7 @@ const fonts = {
   },
   editorial: { fontFamily: linux ? "Noto Serif CJK SC, serif" : windows ? "Georgia, SimSun, serif" : "New York, Songti SC, Georgia, serif" },
   display: {
-    fontFamily: linux ? "system-ui, Noto Sans CJK SC, sans-serif" : windows ? "Segoe UI Variable Display, Microsoft YaHei UI" : "Avenir Next, PingFang SC",
+    fontFamily: linux ? "system-ui, Noto Sans CJK SC, sans-serif" : windows ? "Segoe UI, Microsoft YaHei UI" : "Avenir Next, PingFang SC",
   },
 };
 const materials = {

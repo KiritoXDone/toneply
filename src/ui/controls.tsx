@@ -5,7 +5,7 @@ import { withShortcut } from "../shortcuts";
 import { clamp, clock, collectionSource, sourceLabel, trackSource, type CollectionRef, type Track } from "../media";
 import { persistent } from "../library";
 import { useApp } from "../store";
-import { c, center, Cover, ellipsis, focusRing, IconButton, nums, Pill, row, uiFont, width } from "./kit";
+import { c, center, Cover, ellipsis, focusRing, IconButton, nums, Pill, row, textSize, uiFont, width } from "./kit";
 
 export const footerHeight = 90;
 const white = "#FCFCFA";
@@ -298,7 +298,7 @@ export function CloudBadge(props: { stage?: boolean }) {
       maxWidth: 156,
       paddingVertical: 3, paddingHorizontal: 7, borderRadius: 5, cursor: "pointer" }}
     onPress={() => app.sources.open(key(), current() && quality() ? "quality" : "overview")}>
-    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: 11, color: props.stage ? white : c().accent }}>
+    <Text style={{ ...uiFont, ...ellipsis, flexShrink: 1, fontSize: textSize(11), color: props.stage ? white : c().accent }}>
       {!current() ? "管理来源" : app.plugins.catalogOnly(key()) ? "仅浏览公开曲库" :
         label() || (!provider()?.account || app.music.connected(key()) ? app.plugins.name(key()) : "连接" + app.plugins.name(key()))}
     </Text>
@@ -346,7 +346,7 @@ export function PlayerBar() {
               <View style={{ minWidth: 0, flexShrink: 1, gap: 5, alignItems: "flex-start" }}>
                 <Text style={{ ...uiFont, ...ellipsis, fontSize: 15, lineHeight: 20, fontWeight: 600, color: c().ink }}>{track().title}</Text>
                 <If when={p.isCloud() && !!p.excerpt()} else={
-                  <Text style={{ ...uiFont, ...ellipsis, fontSize: 12, color: c().dim }}>{track().artist + "  ·  " + sourceLabel(track(), app.plugins.label(track()))}</Text>
+                  <Text style={{ ...uiFont, ...ellipsis, fontSize: textSize(12), color: c().dim }}>{track().artist + "  ·  " + sourceLabel(track(), app.plugins.label(track()))}</Text>
                 }><CloudBadge /></If>
               </View>
             </View>
