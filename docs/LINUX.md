@@ -4,12 +4,12 @@ Linux 版使用 NSH 0.12.0 的 GTK 4 原生窗口和项目的 `toneply-native` �
 
 ## 解压运行
 
-从[官方发布页](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.2)取得 `Toneply-0.1.2-linux-x64.tar.gz` 和同名的 `.sha256` 文件。在两者所在目录校验，成功后解压到空目录并运行。
+从[官方发布页](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3)取得 `Toneply-0.1.3-linux-x64.tar.gz` 和同名的 `.sha256` 文件。在两者所在目录校验，成功后解压到空目录并运行。
 
 ```sh
-sha256sum --check --strict Toneply-0.1.2-linux-x64.tar.gz.sha256 &&
+sha256sum --check --strict Toneply-0.1.3-linux-x64.tar.gz.sha256 &&
 mkdir toneply-linux &&
-tar -xzf Toneply-0.1.2-linux-x64.tar.gz -C toneply-linux &&
+tar -xzf Toneply-0.1.3-linux-x64.tar.gz -C toneply-linux &&
 ./toneply-linux/Toneply/Toneply
 ```
 
@@ -35,7 +35,7 @@ GTK 的最小化、最大化和关闭按钮与导航共用一行。按钮靠左�
 gh workflow run release.yml --ref main -f platform=linux -f create_release=false
 ```
 
-下载 `Toneply-0.1.2-linux-x64`，核对其中的 `SHA256SUMS`。窗口截图与音频状态见同次运行的 `linux-evidence`。单端预览不会创建发行草稿。
+下载 `Toneply-0.1.3-linux-x64`，核对其中的 `SHA256SUMS`。窗口截图与音频状态见同次运行的 `linux-evidence`。单端预览不会创建发行草稿。
 
 ## 原生构建
 
@@ -61,13 +61,13 @@ python3 -B scripts/desktop/lock.py --check
 
 [打包脚本](../scripts/linux/package-linux.sh)调用 `nsh package --target linux`，使用项目的 `nsh.lock` 和[桌面工作区依赖快照](../scripts/desktop/Cargo.lock)。构建限时 60 分钟。脚本检查 ELF 架构、GTK 依赖、原生扩展、应用身份和权限、扩展信任信息、QuickJS 字节码、桌面项、图标及资源。只归档允许的路径，拒绝链接、特殊文件、重复项和目录穿越。重新解包后逐文件比较摘要。
 
-`dist/Toneply-0.1.2-linux-x64.tar.gz` 和 `.tar.gz.sha256` 是工作流中间产物。包中只有 `Toneply/Toneply` 和目录使用 `0755`，其余文件使用 `0644`。[汇总脚本](../scripts/release-assets.py)在 `Toneply/` 补入并核验 `LICENSE`、`SOURCE.txt` 和 `THIRD_PARTY_NOTICES.txt`，再生成最终摘要。分发时使用汇总后的版本，两个阶段的压缩包摘要不同。
+`dist/Toneply-0.1.3-linux-x64.tar.gz` 和 `.tar.gz.sha256` 是工作流中间产物。包中只有 `Toneply/Toneply` 和目录使用 `0755`，其余文件使用 `0644`。[汇总脚本](../scripts/release-assets.py)在 `Toneply/` 补入并核验 `LICENSE`、`SOURCE.txt` 和 `THIRD_PARTY_NOTICES.txt`，再生成最终摘要。分发时使用汇总后的版本，两个阶段的压缩包摘要不同。
 
 ## 正式包短测
 
-[短测脚本](../scripts/linux/smoke-linux.sh)默认校验并解开 `dist/` 的压缩包。也可以传入同一源码版本的最终包，例如 `bash scripts/linux/smoke-linux.sh release/Toneply-0.1.2-linux-x64.tar.gz`。两者都需要旁边的校验文件。复验最终包时还会逐字节核对三份声明。只运行自己构建或从可信发布渠道取得的文件，配套摘要只能验证文件一致性。
+[短测脚本](../scripts/linux/smoke-linux.sh)默认校验并解开 `dist/` 的压缩包。也可以传入同一源码版本的最终包，例如 `bash scripts/linux/smoke-linux.sh release/Toneply-0.1.3-linux-x64.tar.gz`。两者都需要旁边的校验文件。复验最终包时还会逐字节核对三份声明。只运行自己构建或从可信发布渠道取得的文件，配套摘要只能验证文件一致性。
 
-分支预览包的 `SOURCE.txt` 指向构建时的确切提交。在对应提交的检出目录运行 `TONEPLY_SOURCE_COMMIT="$(git rev-parse HEAD)" bash scripts/linux/smoke-linux.sh release/Toneply-0.1.2-linux-x64.tar.gz`。标签发布包无需设置这个变量。
+分支预览包的 `SOURCE.txt` 指向构建时的确切提交。在对应提交的检出目录运行 `TONEPLY_SOURCE_COMMIT="$(git rev-parse HEAD)" bash scripts/linux/smoke-linux.sh release/Toneply-0.1.3-linux-x64.tar.gz`。标签发布包无需设置这个变量。
 
 短测在独立 Xvfb、D-Bus、临时 HOME、XDG 目录和 PulseAudio 空接收器中启动解包后的程序，限时 75 秒。无需传入显示或音频环境变量。它只操作所启动进程的窗口，只采集虚拟输出的监听通道，不使用麦克风，不调整系统音量。
 

@@ -5,7 +5,8 @@ import { isShare } from "../sourceSearch";
 import { collectionKey, type Playlist } from "../library";
 import { clock, collectionSource, firstPlay, trackSource, type CollectionRef, type Track } from "../media";
 import { useApp } from "../store";
-import { shortcut, onDevice } from "../desktopPlatform";
+import { onDevice } from "../desktopPlatform";
+import { shortcutHint } from "../shortcuts";
 import { Cards, CompactSong, Home } from "./home";
 import { CatalogAction, CollectionLink, Heart, playableRows } from "./controls";
 import { Artwork, c, center, Cover, ellipsis, Empty, focusRing, hoverFill, gutter, Heading, Icon, IconButton, nums,
@@ -590,7 +591,10 @@ function TrackTable() {
           list={created()} />
       }>
         <If when={app.local().length && filter()} else={
-          <Empty title="拖入音乐，开始播放" icon="folder" text={shortcut("也可以用 ⌘O 选择一个或多个文件。")}
+          <Empty title="拖入音乐，开始播放" icon="folder" text={(() => {
+            const key = shortcutHint(app.prefs().shortcuts, "openLocal");
+            return key ? "也可以用 " + key + " 选择一个或多个文件。" : "也可以点击下方按钮选择一个或多个文件。";
+          })()}
             action="打开文件" onPress={() => void app.importFiles()} />
         }>
           <Empty title="没有匹配的音乐" icon="search" text="试试其他歌名、歌手或专辑。" action="清空筛选"

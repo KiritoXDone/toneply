@@ -3,7 +3,8 @@ import { Input } from "nsh/base";
 import { titleBar } from "nsh/desktop";
 import { gtkToolbar } from "./linuxHeader";
 import { PaneToggle } from "./windowsNavigation";
-import { linux, mainToolbarHeight, shortcut, singleWindow, windows } from "../desktopPlatform";
+import { linux, mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
+import { shortcutHint, withShortcut } from "../shortcuts";
 import { AppMark } from "./brand";
 import { useApp } from "../store";
 import { sourceCommands, sourceLinks, type NavigationLink } from "./sourceNavigation";
@@ -113,7 +114,7 @@ export function Sidebar() {
         </View>
         <Text style={{ color: c().text, fontWeight: 600, fontSize: 14 }}>叠音</Text>
         <Spacer />
-        <IconButton name="prefs" label={singleWindow ? "设置  Ctrl+," : "偏好设置  ⌘,"} selected={singleWindow && app.settings()} id="settings" size={18} onPress={() => app.go({ page: "settings" })} />
+        <IconButton name="prefs" label={withShortcut(singleWindow ? "设置" : "偏好设置", app.prefs().shortcuts, "settings")} selected={singleWindow && app.settings()} id="settings" size={18} onPress={() => app.go({ page: "settings" })} />
       </View>
     </View>
   );
@@ -184,8 +185,8 @@ export function SearchBox(props: { local?: boolean }) {
         style={{ ...uiFont, flex: 1, minWidth: 0, height: 34, padding: 0, fontSize: singleWindow ? 14 : 13, color: c().ink,
           caretColor: c().accent, placeholderColor: c().hint, backgroundColor: "transparent" }} />
       <If when={query()} else={
-        <If when={!singleWindow || width() >= 1120}><View style={{ borderWidth: 1, borderColor: c().line, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
-          <Text style={{ color: c().dim, fontSize: 11, fontWeight: 500 }}>{shortcut("⌘ K")}</Text>
+        <If when={(!singleWindow || width() >= 1120) && !!shortcutHint(app.prefs().shortcuts, "search")}><View style={{ borderWidth: 1, borderColor: c().line, borderRadius: 5, paddingVertical: 2, paddingHorizontal: 5 }}>
+          <Text style={{ color: c().dim, fontSize: 11, fontWeight: 500 }}>{shortcutHint(app.prefs().shortcuts, "search")}</Text>
         </View></If>
       }>
         <IconButton name="close" label={local ? "清空筛选" : "清空搜索"}
@@ -228,7 +229,7 @@ export function TopBar() {
       backgroundColor: singleWindow && app.settings() ? c().side : c().paper }}>
       <View style={{ ...row, marginLeft: -8, marginRight: singleWindow ? 5 : 12 }}>
         <If when={singleWindow}><PaneToggle /></If>
-        <IconButton name="left" label={singleWindow ? "返回  Alt+←" : "返回"}
+        <IconButton name="left" label={withShortcut("返回", app.prefs().shortcuts, "back", singleWindow)}
           id={singleWindow && app.repository() ? "back-settings" : "back"} size={18}
           disabled={!(app.sources.visible() || (singleWindow && (app.settings() || app.queueOpen()))) && !b.canBack()}
           onPress={() => app.sources.visible() ? app.sources.back() : singleWindow ? app.back() : b.back()} />
@@ -256,7 +257,7 @@ export function TopBar() {
         <IconButton name={isDark() ? "sun" : "moon"} label={isDark() ? "切换到暖白" : "切换到深炭"}
           id="theme" size={singleWindow ? isDark() ? 14 : 15 : 18} color={singleWindow ? c().dim : undefined}
           weight={singleWindow ? 1.5 : undefined} onPress={() => app.change({ theme: isDark() ? "light" : "dark" })} />
-        <IconButton name="small" label={singleWindow ? "迷你播放器  Ctrl+Shift+M" : "迷你播放器"} id="mini"
+        <IconButton name="small" label={withShortcut("迷你播放器", app.prefs().shortcuts, "miniPlayer", singleWindow)} id="mini"
           size={singleWindow ? 15 : 19} color={singleWindow ? c().dim : undefined} weight={singleWindow ? 1.5 : undefined}
           onPress={() => app.openMini()} />
       </View>

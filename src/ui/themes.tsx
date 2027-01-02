@@ -1,6 +1,7 @@
 import { computed, Scroll, signal, Text, View, type InputRef } from "nsh";
 import { Dialog, Input, Tab, Tabs } from "nsh/base";
-import { mainCaptionHeight, mainToolbarHeight, shortcut } from "../desktopPlatform";
+import { mainCaptionHeight, mainToolbarHeight } from "../desktopPlatform";
+import { shortcutHint } from "../shortcuts";
 import { useApp } from "../store";
 import { themeUpdate, type ThemeListing } from "../themes/catalog";
 import { available, names, type SavedMix } from "../themes/mix";
@@ -236,7 +237,9 @@ function Workspace() {
       backgroundColor: c().side }}>
       <Pill id="theme-restore" text="恢复落针" icon="refresh" height={31} font={12} bg="transparent"
         onPress={() => t.reset()} />
-      <Text style={{ ...note(), ...nums }}>{shortcut("⇧ ⌘ 0")}</Text>
+      <If when={shortcutHint(useApp().prefs().shortcuts, "resetTheme")}>
+        <Text style={{ ...note(), ...nums }}>{shortcutHint(useApp().prefs().shortcuts, "resetTheme")}</Text>
+      </If>
       <Spacer />
       <Pill id="theme-preview" text="预览" width={86} disabled={disabled()} bg={c().surface} onPress={() => t.tryOn()} />
       <Pill id="theme-apply" text="应用" width={91} disabled={disabled()} primary onPress={() => t.apply()} />

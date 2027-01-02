@@ -16,6 +16,7 @@ import { Slot } from "./themes/render";
 import { observeMeters } from "./themes/screen";
 import { ThemeStudio, PreviewRail } from "./ui/themes";
 import { SourcePromptDialog, SourcesPanel } from "./ui/sources";
+import { shortcutFor } from "./shortcuts";
 
 function TrustedSettings() {
   return <>
@@ -47,7 +48,7 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
   const app = useApp();
   const keyUp = windowKeys(app);
   return (
-    <View testID="main-content" captureKeys={["space"]} onKeyUp={keyUp}
+    <View testID="main-content" captureKeys={shortcutFor(app.prefs().shortcuts, "playPause") === "space" ? ["space"] : "none"} onKeyUp={keyUp}
       onLayout={singleWindow ? ({ bounds }) => measureFrame(bounds.size) : undefined}
       style={{ flex: 1, backgroundColor: c().paper }}
       onFileDragEnter={() => app.dragOver.set(true)}

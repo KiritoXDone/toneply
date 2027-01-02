@@ -2,11 +2,12 @@ import { appInfo, cleanup, keymap, Scroll, signal, Text, View, type JSX } from "
 import { ArtworkCache } from "toneply-native";
 import { Window } from "nsh/desktop";
 import { Dialog } from "nsh/base";
-import { shortcut, onDevice, linux, singleWindow } from "../desktopPlatform";
+import { onDevice, linux, singleWindow } from "../desktopPlatform";
 import { useApp } from "../store";
 import { c, ellipsis, focusRing, hoverFill, Icon, IconButton, nums, Pill, row, Spacer, uiFont } from "./kit";
 import { IconChoices, iconSetting } from "./brand";
 import { PluginRepository } from "./repository";
+import { ShortcutsSection } from "./shortcutsSettings";
 import { resetDesktopPosition } from "../placement";
 
 function Label(props: { text: string }) {
@@ -62,15 +63,6 @@ function Stepper(props: { id: string; text: string; lower: string; higher: strin
       box={28} size={15} disabled={props.max} />
   </View>;
 }
-
-const keys = (hasSource: boolean) => [
-  ["播放或暂停 · 长按轻声", "空格"], ["快退或快进 5 秒", "←  /  →"],
-  ["上一首或下一首", "⌘ ←  /  ⌘ →"], ["调节音量 · 静音", "⌘ ↑ ↓  /  M"],
-  ["打开本机音乐 · 新建歌单", "⌘ O  /  ⌘ N"],
-  [hasSource ? "搜索音乐 · 播放队列" : "筛选本机音乐 · 播放队列", "⌘ K  /  ⌘ J"],
-  ["播放页 · 迷你播放器", "⌘ L  /  ⇧ ⌘ M"], ["桌面歌词 · 译文", "D  /  T"],
-  ["下一句 · 上一句 · 重听本句", "J  /  K  /  L"], ["单句循环 · 退出当前层", "R  /  Esc"],
-];
 
 // Mount in the selected item's scope. Removing that item or disabling its
 // network access must dispose the extension's controls and subscriptions.
@@ -265,16 +257,7 @@ function Options(props: { open: () => void }) {
         "本机文件只在本次运行中可用。播放时会创建临时副本，" +
         (singleWindow ? "播放器关闭后清理。" : "加载后释放。")}
     </Text>
-    <Label text="键盘快捷键" />
-    <Group>
-      <Each of={keys(app.plugins.installed())} key="index">{item =>
-        <View style={{ ...row, height: 33, paddingHorizontal: 15 }}>
-          <Text style={{ ...uiFont, ...ellipsis, fontSize: 13, color: c().text }}>{item()[0]}</Text>
-          <Spacer />
-          <Text style={{ ...uiFont, ...nums, color: c().dim, fontSize: 13 }}>{shortcut(item()[1])}</Text>
-        </View>
-      }</Each>
-    </Group>
+    <ShortcutsSection />
     <Text style={{ ...uiFont, marginTop: 20, textAlign: "center", color: c().hint, fontSize: 12 }}>Toneply   叠音    ·    {appInfo().version ?? "开发版"}</Text>
   </Scroll>;
 }

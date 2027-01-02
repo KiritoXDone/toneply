@@ -1,6 +1,7 @@
 import { computed, Image, reduceMotion, Text, View, type JSX } from "nsh";
 import { currentWindow, Menu, titleBar, Window, type MenuItem } from "nsh/desktop";
 import { linux, mainToolbarHeight, singleWindow, windows } from "../desktopPlatform";
+import { menuShortcut } from "../shortcuts";
 import { clamp, clock, cloudID, firstPlay, sourceLabel, trackSource, type Track } from "../media";
 import { useApp } from "../store";
 import { gtkStage } from "./linuxHeader";
@@ -100,13 +101,13 @@ function Extras() {
       { type: "separator" },
       !!id && app.plugins.openable("song", id, key) &&
         { label: "在" + app.plugins.name(key) + "打开", onSelect: () => void app.external("song", id, key) },
-      { label: "迷你播放器", shortcut: singleWindow ? "mod+shift+m" : undefined, onSelect: () => app.openMini() },
+      { label: "迷你播放器", shortcut: singleWindow ? menuShortcut(app.prefs().shortcuts, "miniPlayer") : undefined, onSelect: () => app.openMini() },
       { label: "切换全屏", shortcut: singleWindow ? "f11" : undefined, onSelect: () => {
         if (!singleWindow) return Menu.perform("toggleFullScreen");
         const main = Window.get("main");
         main?.setMode(main.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
       } },
-      { label: singleWindow ? "设置" : "偏好设置…", shortcut: singleWindow ? "mod+," : undefined, onSelect: () => app.go({ page: "settings" }) },
+      { label: singleWindow ? "设置" : "偏好设置…", shortcut: singleWindow ? menuShortcut(app.prefs().shortcuts, "settings") : undefined, onSelect: () => app.go({ page: "settings" }) },
     ]);
   }
   return <IconButton id="options" label="播放与歌词设置" name="more" color={bright}

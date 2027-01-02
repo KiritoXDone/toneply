@@ -2,7 +2,7 @@
 
 [桌面交互](DESIGN.md) · [原生桌面架构](ARCHITECTURE.md) · [实现与边界](IMPLEMENTATION.md) · [实测记录](RESULTS.md)
 
-[正式版 v0.1.2](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.2)（构建号 4）提供下表中的四个包。[v0.1.0](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0) 仅提供 Mac 与 Windows 两个 ZIP。[Desktop release](../.github/workflows/release.yml)用 `native-shell/setup-nsh` 安装 NSH 0.12.0，分平台构建并校验四个文件。Windows 另用 NSH Setup 0.1.2 编译安装程序。
+[正式版 v0.1.3](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.3)（构建号 5）提供下表中的四个包。[v0.1.0](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.0) 仅提供 Mac 与 Windows 两个 ZIP。[Desktop release](../.github/workflows/release.yml)用 `native-shell/setup-nsh` 安装 NSH 0.12.0，分平台构建并校验四个文件。Windows 另用 NSH Setup 0.1.2 编译安装程序。
 
 | 平台 | 文件名后缀 | 首次运行 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Linux 包面向 `x86_64-unknown-linux-gnu`，使用 GTK 4.14 或更新版本，�
 
 ```sh
 sudo apt-get install libgtk-4-media-gstreamer gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
-tar -xzf Toneply-0.1.2-linux-x64.tar.gz
+tar -xzf Toneply-0.1.3-linux-x64.tar.gz
 ./Toneply/Toneply
 ```
 

@@ -8,6 +8,7 @@ import { Cover, c, center, ellipsis, focusRing, IconButton, nums, row, uiFont } 
 import { Heart, SeekBar, Transport } from "./controls";
 import { desktopSize, place } from "../placement";
 import { SettingsWindow } from "./settings";
+import { shortcutFor } from "../shortcuts";
 
 function FloatingLyrics(props: { children: JSX.Element }) {
   const app = useApp();
@@ -84,7 +85,7 @@ export function Compact(props: { onClose: () => void }) {
 
 function MiniFrame(props: { children: JSX.Element }) {
   const app = useApp(), keyUp = windowKeys(app, true);
-  return <View testID="mini-player" captureKeys={["space"]} onKeyUp={keyUp}
+  return <View testID="mini-player" captureKeys={shortcutFor(app.prefs().shortcuts, "playPause") === "space" ? ["space"] : "none"} onKeyUp={keyUp}
     style={{ flex:1, overflow:"hidden", borderRadius:16 }}>{props.children}</View>;
 }
 

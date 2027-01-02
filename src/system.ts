@@ -6,6 +6,10 @@ import type { Toneply } from "./store";
 import type { KeyEvent } from "nsh";
 import { resetDesktopPosition } from "./placement";
 import { linux, singleWindow } from "./desktopPlatform";
+import {
+  allowsAlwaysWhen, defaultShortcut, menuShortcut, normalizeShortcut, resolveShortcuts,
+  shortcutFor, shortcutList, type ShortcutId,
+} from "./shortcuts";
 
 export function applicationServices(app: Toneply) {
   const p = app.player;
@@ -104,25 +108,30 @@ export function applicationServices(app: Toneply) {
     // A Win32 application menu leaks a second command bar into auxiliary
     // windows. Single-window shells use window-scoped accelerators below.
     if (singleWindow) return;
+    const shortcuts = app.prefs().shortcuts;
+    const macMenuKey = (id: ShortcutId) => {
+      const stroke = menuShortcut(shortcuts, id);
+      return stroke && allowsAlwaysWhen(stroke) ? stroke : undefined;
+    };
     Menu.setApplicationMenu([
       { label: "Toneply", submenu: [
-        { role: "about" }, sep, { label: "偏好设置…", shortcut: "mod+,", onSelect: settings }, sep,
+        { role: "about" }, sep, { label: "偏好设置…", shortcut: macMenuKey("settings"), onSelect: settings }, sep,
         { role: "hide" }, { role: "hideOthers" }, { role: "showAll" }, sep, { role: "quit" },
       ] },
       { label: "文件", submenu: [
-        { label: "打开本机音乐…", shortcut: "mod+o", onSelect: () => void app.importFiles() },
+        { label: "打开本机音乐…", shortcut: macMenuKey("openLocal"), onSelect: () => void app.importFiles() },
         { label: "导入歌词…", disabled: !t, onSelect: () => void app.importLyrics() },
-        { label: "新建歌单…", shortcut: "mod+n", onSelect: () => { open(); void app.playlist(); } },
+        { label: "新建歌单…", shortcut: macMenuKey("newPlaylist"), onSelect: () => { open(); void app.playlist(); } },
         sep, { role: "close" },
       ] },
       { label: "编辑", submenu: [
         { role: "undo" }, { role: "redo" }, sep, { role: "cut" }, { role: "copy" }, { role: "paste" },
-        { role: "selectAll" }, sep, { label: "搜索音乐", shortcut: "mod+k", onSelect: () => app.focusSearch() },
+        { role: "selectAll" }, sep, { label: "搜索音乐", shortcut: macMenuKey("search"), onSelect: () => app.focusSearch() },
       ] },
       { label: "播放", submenu: [
         ...transport(), sep, { label: "随机播放", checked: shuffle(), onSelect: () => app.shuffle() },
         { label: "切换循环模式", onSelect: () => app.cycle() },
-        { label: "播放队列", shortcut: "mod+j", onSelect: () => { open(); app.queueOpen.update(v => !v); } },
+        { label: "播放队列", shortcut: macMenuKey("queue"), onSelect: () => { open(); app.queueOpen.update(v => !v); } },
       ] },
       { label: "窗口", submenu: [{ role: "minimize" }, { role: "zoom" }, { role: "toggleFullScreen" }, sep, ...secondary] },
     ]);
@@ -149,51 +158,110 @@ export function windowKeys(app: Toneply, mini = false) {
     const w = Window.get("main");
     w?.setMode(w.state()?.mode === "fullScreen" ? "normal" : "fullScreen");
   };
-  const bindings: Record<string, () => void> = {
-    space: () => { if (!app.themes.panel() && !app.sources.prompt() && (!singleWindow || !app.pluginPrompt())) app.pressSpace(); },
-    left: wrap(() => p.seek(p.position() - 5)), right: wrap(() => p.seek(p.position() + 5)),
-    "mod+left": wrap(() => p.previous()), "mod+right": wrap(() => p.next()),
-    "mod+up": wrap(() => app.volume(app.prefs().volume + 0.05)),
-    "mod+down": wrap(() => app.volume(app.prefs().volume - 0.05)),
-    d: wrap(() => app.toggleDesktop()), m: wrap(() => app.mute()),
-    escape: () => { app.wake(); if (mini && !app.themes.preview()) app.openMain(); else app.escape(); },
-  };
-  if (!mini) Object.assign(bindings, {
-    "mod+[": wrap(() => { if (singleWindow || app.themes.page() || app.sources.visible()) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
-    "mod+]": wrap(() => { if (!app.sources.visible() && (!singleWindow || !app.settings())) b.forward(); }),
-    "mod+l": wrap(() => app.toggleStage(app.themes.page() || app.sources.visible() ? true : !app.immersive())), "mod+shift+m": wrap(() => app.openMini()),
-    t: wrap(() => app.change({ translation: !app.prefs().translation })),
-    r: wrap(() => { if (!app.sources.visible() && app.immersive()) p.toggleLoop(); }),
-    j: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(1); }),
-    k: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(-1); }),
-    l: wrap(() => {
+  const macMenuIds = new Set<ShortcutId>(["settings", "openLocal", "newPlaylist", "search", "queue"]);
+  const actions: Record<ShortcutId, () => void> = {
+    playPause: () => {
+      if (app.themes.panel() || app.sources.prompt() || (singleWindow && app.pluginPrompt())) return;
+      if (shortcutFor(app.prefs().shortcuts, "playPause") === "space") app.pressSpace();
+      else { app.wake(); p.toggle(); }
+    },
+    seekBack: wrap(() => p.seek(p.position() - 5)),
+    seekForward: wrap(() => p.seek(p.position() + 5)),
+    previous: wrap(() => p.previous()),
+    next: wrap(() => p.next()),
+    volumeUp: wrap(() => app.volume(app.prefs().volume + 0.05)),
+    volumeDown: wrap(() => app.volume(app.prefs().volume - 0.05)),
+    mute: wrap(() => app.mute()),
+    search: wrap(() => app.focusSearch()),
+    queue: wrap(() => app.queueOpen.update(visible => !visible)),
+    toggleStage: wrap(() => app.toggleStage(app.themes.page() || app.sources.visible() ? true : !app.immersive())),
+    miniPlayer: wrap(() => app.openMini()),
+    openLocal: wrap(() => void app.importFiles()),
+    newPlaylist: wrap(() => void app.playlist()),
+    settings: wrap(() => app.go({ page: "settings" })),
+    back: wrap(() => {
+      if (singleWindow || app.themes.page() || app.sources.visible()) app.back();
+      else if (app.immersive()) app.toggleStage(false);
+      else b.back();
+    }),
+    forward: wrap(() => {
+      if (!app.sources.visible() && (!singleWindow || !app.settings()) && (!singleWindow || !app.immersive())) b.forward();
+    }),
+    fullScreen: wrap(fullScreen),
+    openSources: () => { if (!app.sources.visible()) app.sources.open(); },
+    openThemes: () => { if (!app.sources.prompt()) app.themes.show(); },
+    resetTheme: () => { if (!app.sources.prompt()) app.themes.reset(); },
+    desktopLyrics: wrap(() => app.toggleDesktop()),
+    translation: wrap(() => app.change({ translation: !app.prefs().translation })),
+    nextLine: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(1); }),
+    prevLine: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(-1); }),
+    replayLine: wrap(() => {
       if (app.sources.visible() || !app.immersive()) return;
       const line = p.doc()?.lines[p.line()];
       if (line) p.seekLine(line);
     }),
-    f: wrap(fullScreen),
+    loopLine: wrap(() => { if (!app.sources.visible() && app.immersive()) p.toggleLoop(); }),
+  };
+
+  effect(() => {
+    const resolved = resolveShortcuts(app.prefs().shortcuts);
+    const notEditing: Record<string, () => void> = {
+      escape: () => { app.wake(); if (mini && !app.themes.preview()) app.openMain(); else app.escape(); },
+    };
+    const always: Record<string, () => void> = {};
+    const bound = new Set<string>(["escape"]);
+
+    for (const def of shortcutList) {
+      if (mini && !def.mini) continue;
+      const stroke = resolved[def.id];
+      if (!stroke) continue;
+      // On macOS, ApplicationMenu owns standard modified menu shortcuts so they
+      // flash in the menu bar and work consistently across windows.
+      if (!singleWindow && !mini && macMenuIds.has(def.id) && allowsAlwaysWhen(stroke)) {
+        bound.add(stroke);
+        continue;
+      }
+      if (def.alwaysWhenMod && allowsAlwaysWhen(stroke)) {
+        always[stroke] = actions[def.id];
+      } else {
+        notEditing[stroke] = actions[def.id];
+      }
+      bound.add(stroke);
+    }
+
+    // Preserve secondary convenience aliases unless claimed by another command.
+    if (!mini) {
+      const modF = normalizeShortcut("mod+f")!;
+      if (resolved.search === defaultShortcut("search") && !bound.has(modF)) {
+        if (singleWindow) always[modF] = actions.search;
+        else notEditing[modF] = actions.search;
+        bound.add(modF);
+      }
+      if (singleWindow) {
+        const modLeftBracket = normalizeShortcut("mod+[")!;
+        if (resolved.back === defaultShortcut("back") && !bound.has(modLeftBracket)) {
+          notEditing[modLeftBracket] = actions.back;
+          bound.add(modLeftBracket);
+        }
+        const modRightBracket = normalizeShortcut("mod+]")!;
+        if (resolved.forward === defaultShortcut("forward") && !bound.has(modRightBracket)) {
+          notEditing[modRightBracket] = actions.forward;
+          bound.add(modRightBracket);
+        }
+      }
+    }
+
+    const stops: (() => void)[] = [];
+    if (Object.keys(always).length) stops.push(keymap.bind(always, { scope: "window", when: "always" }));
+    if (Object.keys(notEditing).length) stops.push(keymap.bind(notEditing, { scope: "window", when: "notEditing", overFocused: "pointer" }));
+    return () => { for (const stop of stops) stop(); };
   });
-  if (!singleWindow && !mini) bindings["mod+f"] = wrap(() => app.focusSearch());
-  if (singleWindow && !mini) {
-    cleanup(keymap.bind({
-      "mod+,": wrap(() => app.go({ page: "settings" })),
-      "mod+o": wrap(() => void app.importFiles()),
-      "mod+n": wrap(() => void app.playlist()),
-      "mod+k": wrap(() => app.focusSearch()),
-      "mod+f": wrap(() => app.focusSearch()),
-      "mod+j": wrap(() => app.queueOpen.update(visible => !visible)),
-      "alt+left": wrap(() => app.back()),
-      "alt+right": wrap(() => { if (!app.sources.visible() && !app.settings() && !app.immersive()) b.forward(); }),
-      // NSH owns F11 on Windows and Linux, and Alt+F4 on Windows.
-    }, { scope: "window", when: "always" }));
-  }
-  cleanup(keymap.bind({
-    "mod+shift+0": () => { if (!app.sources.prompt()) app.themes.reset(); },
-    "mod+shift+t": () => { if (!app.sources.prompt()) app.themes.show(); },
-    "mod+shift+s": () => { if (!app.sources.visible()) app.sources.open(); },
-  }, { scope: "window", when: "always" }));
+
   if (!mini) {
     effect(() => {
+      const resolved = resolveShortcuts(app.prefs().shortcuts);
+      const occupied = new Set<string>(Object.values(resolved).filter(Boolean));
+      occupied.add("escape");
       const mix = app.themes.active();
       const external: Record<string, () => void> = {};
       const ids = new Set([mix.base, ...Object.values(mix.regions)]);
@@ -201,7 +269,7 @@ export function windowKeys(app: Toneply, mini = false) {
         const manifest = app.themes.installed().find(m => m.id === id);
         for (const item of manifest?.shortcuts ?? []) {
           const key = item.key.toLowerCase();
-          if (bindings[key] || external[key]) continue;
+          if (occupied.has(key) || external[key]) continue;
           external[key] = wrap(() => {
             if (app.sources.visible()) return;
             app.themes.shortcuts.get(id)?.values().next().value?.({
@@ -210,12 +278,12 @@ export function windowKeys(app: Toneply, mini = false) {
           });
         }
       }
-      if (Object.keys(external).length) return keymap.bind(external, {scope:"window", when:"notEditing"});
+      if (Object.keys(external).length) return keymap.bind(external, { scope: "window", when: "notEditing" });
     });
   }
-  cleanup(keymap.bind(bindings, { scope: "window", when: "notEditing", overFocused: "pointer" }));
   cleanup(() => app.cancelSpace());
   return (event: KeyEvent) => {
+    if (shortcutFor(app.prefs().shortcuts, "playPause") !== "space") return;
     if (event.code === "Space" || event.key === " ") {
       if (event.cancelled) app.cancelSpace();
       else app.releaseSpace();

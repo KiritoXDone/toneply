@@ -1,6 +1,6 @@
 # 音乐来源插件仓库
 
-Toneply 0.1.2 使用 `sources/` 目录，要求音源 API 1.0，音源包构建号至少为 2。0.1.0 旧客户端继续使用原 `v1/` 目录。主程序不预装来源。安装后的插件可独立运行，无需保留仓库文件或登录 GitHub。
+Toneply 0.1.3 使用 `sources/` 目录，要求音源 API 1.0，音源包构建号至少为 2。0.1.0 旧客户端继续使用原 `v1/` 目录。主程序不预装来源。安装后的插件可独立运行，无需保留仓库文件或登录 GitHub。
 
 ## 从应用里安装
 
@@ -21,7 +21,7 @@ Toneply 0.1.2 使用 `sources/` 目录，要求音源 API 1.0，音源包构建�
 
 `make smoke-repository` 用临时密钥测试签名、下载、取消及损坏输入。`make smoke-repository-ui` 使用本机发行仓库，在无网络权限的测试宿主内重放真实字节，验证 Mac 和 Windows 的确认与取消流程。
 
-上述界面测试和下一项集成测试需要先将[独立分发仓库提供的离线包](https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/Toneply-Plugins.toneplyrepo)放到 `dist/sources/Toneply-Plugins-0.1.2.toneplyrepo`。主程序构建和普通测试均不依赖这个文件。
+上述界面测试和下一项集成测试需要先将[独立分发仓库提供的离线包](https://raw.githubusercontent.com/Kindness-Net/toneply-plugins/main/sources/Toneply-Plugins.toneplyrepo)放到 `dist/sources/Toneply-Plugins-0.1.3.toneplyrepo`。主程序构建和普通测试均不依赖这个文件。
 
 Mac 上的 `make smoke-repository-release` 使用正式信任公钥和原始发行包，在独立临时数据目录里实际安装目录中的插件，重启后分别选用、卸载，再次启动确认没有残留注册。无需任何发布私钥。
 

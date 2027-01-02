@@ -1,4 +1,5 @@
 import { sourcePrefs, type SourcePrefs } from "./sourcePrefs";
+import { sanitizeShortcuts, type ShortcutOverrides } from "./shortcuts";
 import { validSourceHost } from "./sourceRuntime";
 import { Storage } from "nsh";
 import { mkdir, readFile, rename, writeFile } from "fs/promises";
@@ -20,6 +21,7 @@ export type AppIcon = "ink" | "ivory" | "vermilion";
 export type Preferences = {
   source?: string;
   sources?: SourcePrefs;
+  shortcuts?: ShortcutOverrides;
   appIcon: AppIcon;
   theme: "system" | "light" | "dark";
   translation: boolean;
@@ -113,9 +115,11 @@ function savedCollection(row: CollectionRef): CollectionRef {
 }
 
 function savedPreferences(p: Preferences): Preferences {
+  const shortcuts = sanitizeShortcuts(p.shortcuts);
   return {
     source: validSourceKey(p.source) ? p.source : undefined,
     sources: sourcePrefs(p.sources),
+    ...(shortcuts ? { shortcuts } : {}),
     appIcon: p.appIcon === "ivory" || p.appIcon === "vermilion" ? p.appIcon : "ink",
     theme: p.theme === "light" || p.theme === "dark" ? p.theme : "system",
     translation: p.translation !== false, autoHide: p.autoHide !== false,

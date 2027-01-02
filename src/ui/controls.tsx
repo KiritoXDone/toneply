@@ -1,6 +1,7 @@
 import { cleanup, computed, signal, Text, untracked, View, type GestureResponderEvent } from "nsh";
 import { Slider } from "nsh/base";
 import { linux, singleWindow } from "../desktopPlatform";
+import { withShortcut } from "../shortcuts";
 import { clamp, clock, collectionSource, sourceLabel, trackSource, type CollectionRef, type Track } from "../media";
 import { persistent } from "../library";
 import { useApp } from "../store";
@@ -207,7 +208,7 @@ export function PlayButton(props: { stage?: boolean; mini?: boolean }) {
   const catalog = computed(() => !!p.track() && app.plugins.browseOnly(p.track()!));
   let held = false;
   return <IconButton name={catalog() ? "warn" : p.intended() ? "pause" : "play"} id="play"
-    label={catalog() ? "查看歌曲来源说明" : p.intended() ? "暂停  空格" : "播放  空格"}
+    label={catalog() ? "查看歌曲来源说明" : withShortcut(p.intended() ? "暂停" : "播放", app.prefs().shortcuts, "playPause")}
     box={size()} size={props.stage ? 23 : props.mini ? 15 : 17}
     background={props.stage ? white : c().ink}
     hover={props.stage ? "#E7EFEB" : c().text}
@@ -236,10 +237,10 @@ export function Transport(props: { stage?: boolean; mini?: boolean }) {
           color={p.queue().shuffle ? (props.stage ? "#FF987E" : c().accent) : secondary()}
           size={props.stage ? 20 : 17} hover={bg()} onPress={() => app.shuffle()} />
       </If>
-      <IconButton name="prev" id="prev" label={singleWindow ? "上一首  Ctrl+←" : "上一首"} color={color()} hover={bg()} size={size()} box={box()}
+      <IconButton name="prev" id="prev" label={withShortcut("上一首", app.prefs().shortcuts, "previous", singleWindow)} color={color()} hover={bg()} size={size()} box={box()}
         disabled={!p.track()} onPress={() => p.previous()} />
       <PlayButton stage={props.stage} mini={props.mini} />
-      <IconButton name="next" id="next" label={singleWindow ? "下一首  Ctrl+→" : "下一首"} color={color()} hover={bg()} size={size()} box={box()}
+      <IconButton name="next" id="next" label={withShortcut("下一首", app.prefs().shortcuts, "next", singleWindow)} color={color()} hover={bg()} size={size()} box={box()}
         disabled={!p.track()} onPress={() => p.next()} />
       <If when={!props.mini}>
         <View style={{ ...center }}>
@@ -306,7 +307,7 @@ export function CloudBadge(props: { stage?: boolean }) {
 
 export function QueueButton(props: { stage?: boolean }) {
   const app = useApp();
-  return <IconButton id="queue" name="queue" label={"播放队列  " + app.player.queue().entries.length + (singleWindow ? "   Ctrl+J" : "")}
+  return <IconButton id="queue" name="queue" label={withShortcut("播放队列  " + app.player.queue().entries.length, app.prefs().shortcuts, "queue", singleWindow, "   ")}
     color={app.queueOpen() ? c().accent : props.stage ? white : c().text} size={20}
     hover={props.stage ? darkHover : undefined} onPress={() => app.queueOpen.update(v => !v)} />;
 }
@@ -369,7 +370,7 @@ export function PlayerBar() {
         <DesktopButton />
         <QueueButton />
         <If when={singleWindow}>
-          <IconButton id="expand-stage" name="expand" label="展开播放页  Ctrl+L" size={17}
+          <IconButton id="expand-stage" name="expand" label={withShortcut("展开播放页", app.prefs().shortcuts, "toggleStage")} size={17}
             disabled={!p.track()} onPress={() => app.toggleStage(true)} />
         </If>
       </View>
