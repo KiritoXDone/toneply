@@ -66,7 +66,7 @@ function Item(props: { id: string; icon: Glyph; title: string; selected?: boolea
 export function CompactSidebar() {
   const app = useApp(), plugins = app.plugins;
   const inset = () => linux && titleBar().left > 0 ? titleBar().height : 0;
-  const page = computed(() => app.settings() ? "settings" : app.browse.route().page);
+  const page = computed(() => app.settings() ? "settings" : app.sources.visible() ? "sources" : app.browse.route().page);
   const go = (route: Route) => app.go(route);
   const playlists = playlistCommands();
   return <View testID="win-nav" style={{ width: side(), alignItems: "center", paddingBottom: 8, flexShrink: 0,
@@ -86,7 +86,7 @@ export function CompactSidebar() {
         action={() => void app.menu(playlists())} />
     </Scroll>
     <If when={plugins.list().length}>
-      <Item id="source-menu" icon="layers"
+      <Item id="source-menu" icon="layers" selected={page() === "sources"}
         title={"切换音乐来源，浏览 · " + (plugins.active()?.name ?? "未选择") + (app.online() ? "" : " · 离线")}
         action={() => void app.menu(sourceCommands(app))} />
     </If>

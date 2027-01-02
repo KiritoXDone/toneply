@@ -141,7 +141,7 @@ export function applicationServices(app: Toneply) {
 export function windowKeys(app: Toneply, mini = false) {
   const p = app.player, b = app.browse;
   const wrap = (fn: () => void) => () => {
-    if ((singleWindow && app.pluginPrompt()) || app.themes.panel() || app.sources.visible()) return;
+    if ((singleWindow && app.pluginPrompt()) || app.themes.panel() || app.sources.prompt()) return;
     app.wake();
     fn();
   };
@@ -159,15 +159,15 @@ export function windowKeys(app: Toneply, mini = false) {
     escape: () => { app.wake(); if (mini && !app.themes.preview()) app.openMain(); else app.escape(); },
   };
   if (!mini) Object.assign(bindings, {
-    "mod+[": wrap(() => { if (singleWindow || app.themes.page()) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
-    "mod+]": wrap(() => { if (!singleWindow || !app.settings()) b.forward(); }),
-    "mod+l": wrap(() => app.toggleStage(app.themes.page() ? true : !app.immersive())), "mod+shift+m": wrap(() => app.openMini()),
+    "mod+[": wrap(() => { if (singleWindow || app.themes.page() || app.sources.visible()) app.back(); else if (app.immersive()) app.toggleStage(false); else b.back(); }),
+    "mod+]": wrap(() => { if (!app.sources.visible() && (!singleWindow || !app.settings())) b.forward(); }),
+    "mod+l": wrap(() => app.toggleStage(app.themes.page() || app.sources.visible() ? true : !app.immersive())), "mod+shift+m": wrap(() => app.openMini()),
     t: wrap(() => app.change({ translation: !app.prefs().translation })),
-    r: wrap(() => { if (app.immersive()) p.toggleLoop(); }),
-    j: wrap(() => { if (app.immersive()) p.jumpLine(1); }),
-    k: wrap(() => { if (app.immersive()) p.jumpLine(-1); }),
+    r: wrap(() => { if (!app.sources.visible() && app.immersive()) p.toggleLoop(); }),
+    j: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(1); }),
+    k: wrap(() => { if (!app.sources.visible() && app.immersive()) p.jumpLine(-1); }),
     l: wrap(() => {
-      if (!app.immersive()) return;
+      if (app.sources.visible() || !app.immersive()) return;
       const line = p.doc()?.lines[p.line()];
       if (line) p.seekLine(line);
     }),
@@ -182,14 +182,14 @@ export function windowKeys(app: Toneply, mini = false) {
       "mod+k": wrap(() => app.focusSearch()),
       "mod+f": wrap(() => app.focusSearch()),
       "mod+j": wrap(() => app.queueOpen.update(visible => !visible)),
-      "alt+left": () => app.sources.visible() ? app.sources.back() : wrap(() => app.back())(),
-      "alt+right": wrap(() => { if (!app.settings() && !app.immersive()) b.forward(); }),
+      "alt+left": wrap(() => app.back()),
+      "alt+right": wrap(() => { if (!app.sources.visible() && !app.settings() && !app.immersive()) b.forward(); }),
       // NSH owns F11 on Windows and Linux, and Alt+F4 on Windows.
     }, { scope: "window", when: "always" }));
   }
   cleanup(keymap.bind({
-    "mod+shift+0": () => { if (!app.sources.visible()) app.themes.reset(); },
-    "mod+shift+t": () => { if (!app.sources.visible()) app.themes.show(); },
+    "mod+shift+0": () => { if (!app.sources.prompt()) app.themes.reset(); },
+    "mod+shift+t": () => { if (!app.sources.prompt()) app.themes.show(); },
     "mod+shift+s": () => { if (!app.sources.visible()) app.sources.open(); },
   }, { scope: "window", when: "always" }));
   if (!mini) {
@@ -202,9 +202,12 @@ export function windowKeys(app: Toneply, mini = false) {
         for (const item of manifest?.shortcuts ?? []) {
           const key = item.key.toLowerCase();
           if (bindings[key] || external[key]) continue;
-          external[key] = wrap(() => app.themes.shortcuts.get(id)?.values().next().value?.({
-            kind: "shortcut", name: key, x: 0, y: 0, dx: 0, dy: 0,
-          }));
+          external[key] = wrap(() => {
+            if (app.sources.visible()) return;
+            app.themes.shortcuts.get(id)?.values().next().value?.({
+              kind: "shortcut", name: key, x: 0, y: 0, dx: 0, dy: 0,
+            });
+          });
         }
       }
       if (Object.keys(external).length) return keymap.bind(external, {scope:"window", when:"notEditing"});

@@ -104,8 +104,8 @@ export async function verify(options: { target: string; images?: string }) {
   await app.waitUntil(() => !!(app.storage().sample || app.storage()["playback-error"]));
   expect(app.storage()["playback-error"]).toBe(undefined);
   expect(app.storage().sample).toBe("island:1");
-  await press("source-panel-play");
-  await app.waitUntil(() => label("source-panel-play") === "播放");
+  await press("play");
+  await app.waitUntil(() => (label("play") ?? "").startsWith("播放"));
   await press("source-more-0");
   await visible("source-like");
   await app.waitUntil(() => label("source-track-play") === "播放");

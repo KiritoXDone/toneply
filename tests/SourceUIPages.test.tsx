@@ -65,3 +65,30 @@ test("minimum Linux window can reach the last collection and select the right sa
   expect(app.requests()).toEqual([]);
   expect(app.audio()).toEqual([]);
 });
+
+test("sidebar source tabs render inline inside the main window without a modal dialog", async () => {
+  const state = initialState();
+  Object.assign(state.preferences, { source: "shelf", online: true, muted: true, volume: 0 });
+  state.preferences.sources = { enabled: ["shelf"], isolated: [], access: {} };
+  const app = await open("./SourceUISection.tsx", {
+    platform: "windows", width: 1230, height: 798, network: {}, clock: {}, reducedMotion: true,
+    storage: { "toneply.v1": encodeState(state) },
+  });
+  await app.press("id:nav-sources");
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.layout("id:sources-dialog")).toBe(null);
+  const nav = app.layout("id:win-nav")!, panel = app.layout("id:sources-panel")!, footer = app.layout("id:footer")!;
+  expect(panel.x >= nav.x + nav.width && panel.y + panel.height <= footer.y).toBe(true);
+  expect(app.accessibility("id:nav-sources")?.selected).toBe(true);
+  expect(app.accessibility("id:nav-home")?.selected).toBe(false);
+  await app.press("id:nav-source-page");
+  expect(app.layout("id:sources-dialog")).toBe(null);
+  expect(app.accessibility("id:nav-source-page")?.selected).toBe(true);
+  expect(app.accessibility("id:nav-sources")?.selected).toBe(false);
+  expect(app.texts("id:sources-panel").join("")).toContain("版本 1");
+  await app.press("id:nav-library");
+  expect(app.layout("id:sources-panel")).toBe(null);
+  expect(app.accessibility("id:nav-library")?.selected).toBe(true);
+  expect(app.requests()).toEqual([]);
+  expect(app.audio()).toEqual([]);
+});

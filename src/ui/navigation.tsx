@@ -13,8 +13,18 @@ const compact = () => height() < 730;
 function Link(props: NavigationLink) {
   const app = useApp();
   const active = () => {
+    if (singleWindow && app.settings()) return false;
+    if (app.sources.visible()) {
+      const page = app.sources.page();
+      const sameSource = app.sources.key() === app.plugins.active()?.key;
+      const onSourceHome = sameSource && page.tab === "home" && !!page.id &&
+        app.plugins.active()?.pages?.some(item => item.id === page.id);
+      if (props.id === "nav-sources") return !onSourceHome;
+      if (props.id?.startsWith("nav-source-")) return onSourceHome && page.id === props.id.slice("nav-source-".length);
+      return false;
+    }
     const route = app.browse.route();
-    return !!props.target && !(singleWindow && app.settings()) && route.page === props.target.page && route.playlistID === props.target.playlistID;
+    return !!props.target && route.page === props.target.page && route.playlistID === props.target.playlistID;
   };
   return (
     <View testID={props.id ?? "nav-" + props.target?.page} role="button" accessible focusable accessibilityLabel={props.text}
@@ -124,7 +134,10 @@ export function SearchBox(props: { local?: boolean }) {
     if (!local) b.cancelSuggestions();
   }
   function submit(text: string) {
-    if (!local && b.route().page !== "local" && !composing()) b.search(text);
+    if (!local && (app.sources.visible() || b.route().page !== "local") && !composing()) {
+      app.sources.close();
+      b.search(text);
+    }
     close();
     app.searchRef?.blur();
   }
@@ -217,13 +230,13 @@ export function TopBar() {
         <If when={singleWindow}><PaneToggle /></If>
         <IconButton name="left" label={singleWindow ? "返回  Alt+←" : "返回"}
           id={singleWindow && app.repository() ? "back-settings" : "back"} size={18}
-          disabled={!(singleWindow && (app.settings() || app.queueOpen())) && !b.canBack()}
-          onPress={() => singleWindow ? app.back() : b.back()} />
+          disabled={!(app.sources.visible() || (singleWindow && (app.settings() || app.queueOpen()))) && !b.canBack()}
+          onPress={() => app.sources.visible() ? app.sources.back() : singleWindow ? app.back() : b.back()} />
         <IconButton name="right" label="前进" id="forward" size={18}
-          disabled={(singleWindow && app.settings()) || !b.canForward()} onPress={() => b.forward()} />
+          disabled={app.sources.visible() || (singleWindow && app.settings()) || !b.canForward()} onPress={() => b.forward()} />
       </View>
       <If when={!singleWindow || !app.settings()}>
-        <If when={b.route().page === "local"} else={<If when={app.plugins.searchable()}><SearchBox /></If>}>
+        <If when={!app.sources.visible() && b.route().page === "local"} else={<If when={app.plugins.searchable()}><SearchBox /></If>}>
           <SearchBox local />
         </If>
       </If>

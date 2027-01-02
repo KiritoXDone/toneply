@@ -68,7 +68,7 @@ function Rail() {
     const group = groupOf(active);
     return active === tab || (active === "comments" && tab === "track") || (!!group && group === groupOf(tab));
   }
-  return <View style={{ width: compact() ? 178 : 213, backgroundColor: c().side, minHeight: 0,
+  return <View style={{ width: compact() ? 162 : 196, backgroundColor: c().side, minHeight: 0,
     borderRightWidth: 1, borderRightColor: c().rule }}>
     <View style={{ gap: compact() ? 8 : 11, padding: compact() ? 12 : 15, paddingBottom: 12 }}>
       <View style={{ ...row, gap: 7 }}>
@@ -101,12 +101,6 @@ function Rail() {
         </View>
       }</Each>
     </Scroll>
-    <View style={{ ...row, gap: 9, borderTopWidth: 1, borderTopColor: c().rule, height: compact() ? 51 : 57, paddingHorizontal: 16 }}>
-      <IconButton id="source-panel-play" name={app.player.intended() ? "pause" : "play"} box={29} size={15}
-        label={app.player.intended() ? "暂停" : "播放"} background={c().surface} disabled={!app.player.track()}
-        onPress={() => app.player.toggle()} />
-      <Text style={{ ...uiFont, ...ellipsis, flex: 1, color: c().dim, fontSize: 12 }}>{app.player.track()?.title || "等待播放"}</Text>
-    </View>
   </View>;
 }
 
@@ -169,17 +163,27 @@ function Body() {
 
 export function SourcesPanel() {
   const s = useApp().sources;
-  return <Dialog testID="sources-dialog" accessibilityLabel={s.prompt()?.title ?? "音乐来源"}
-    role={s.prompt() ? "alertdialog" : "dialog"} accessibilityDescription={s.prompt()?.detail}
+  return <View testID={s.prompt() ? undefined : "sources-panel"} desktop={{ windowDrag: false }}
+    style={{ flex: 1, minHeight: 0, flexDirection: "row", backgroundColor: c().paper,
+      borderTopWidth: 1, borderTopColor: c().rule }}>
+    <Rail />
+    <Body />
+  </View>;
+}
+
+export function SourcePromptDialog() {
+  const s = useApp().sources;
+  return <Dialog testID="sources-dialog" accessibilityLabel={s.prompt()?.title ?? "确认操作"}
+    role="alertdialog" accessibilityDescription={s.prompt()?.detail}
     animation="none" autoFocus={false} closeOnBackdropPress={false} closeOnEscape={false} onCancel={() => s.back()}
     backdropStyle={{ backgroundColor: isDark() ? "#070908AF" : "#10171466" }}
     style={{ ...center, width: "100%", height: "100%", paddingTop: Math.max(mainCaptionHeight, 16),
       paddingHorizontal: compact() ? 10 : 22, paddingBottom: 15, pointerEvents: "box-none" }}>
-    <View testID="sources-panel" desktop={{ windowDrag: false }}
-      style={{ width: "100%", height: s.prompt() ? undefined : "100%", minHeight: 0, flexShrink: 1,
-        maxWidth: s.prompt() ? 452 : 950, maxHeight: 714, backgroundColor: c().paper, borderWidth: 1,
-        borderColor: c().rule, borderRadius: 19, overflow: "hidden", boxShadow: "0 16px 60px #10120E42" }}>
-      <If when={s.prompt()} else={<View style={{ flex: 1, flexDirection: "row", minHeight: 0 }}><Rail /><Body /></View>}>{prompt =>
+    <If when={s.prompt()}>{prompt =>
+      <View testID="sources-panel" desktop={{ windowDrag: false }}
+        style={{ width: "100%", minHeight: 0, flexShrink: 1, maxWidth: 452, maxHeight: 714,
+          backgroundColor: c().paper, borderWidth: 1, borderColor: c().rule, borderRadius: 19,
+          overflow: "hidden", boxShadow: "0 16px 60px #10120E42" }}>
         <View style={{ padding: 25, gap: 16, flexShrink: 1 }}>
           <Scroll style={{ maxHeight: 265, flexShrink: 1 }} contentStyle={{ gap: 11 }}>
             <Hint text={[s.tr(s.source()?.name ?? s.key(), "name"), s.session()?.profile()?.name].filter(Boolean).join("  ·  ")} lines={2} />
@@ -192,7 +196,7 @@ export function SourcesPanel() {
             <Pill text={prompt().label} id="source-confirm" primary onPress={() => s.accept()} />
           </View>
         </View>
-      }</If>
-    </View>
+      </View>
+    }</If>
   </Dialog>;
 }

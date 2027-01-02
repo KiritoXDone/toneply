@@ -462,7 +462,9 @@ export class Toneply {
   }
   back() {
     if (this.pluginPrompt()) return;
-    if (this.queueOpen()) this.queueOpen.set(false);
+    if (this.sources.prompt()) this.sources.back();
+    else if (this.queueOpen()) this.queueOpen.set(false);
+    else if (this.sources.visible()) this.sources.back();
     else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.immersive()) this.toggleStage(false);
     else if (singleWindow && this.repository()) this.repository.set(undefined);
@@ -634,9 +636,10 @@ export class Toneply {
   }
   toggleStage(show = !this.immersive()) {
     if (singleWindow && this.pluginPrompt()) return;
+    if (show && !this.player.track()) return this.notify("先选一首歌吧");
+    if (show) this.sources.close();
     this.leaveSettings();
     this.themes.page.set(undefined);
-    if (show && !this.player.track()) return this.notify("先选一首歌吧");
     this.cancelDrag?.();
     this.queueOpen.set(false);
     this.immersive.set(show);
@@ -645,11 +648,12 @@ export class Toneply {
   }
   escape() {
     if (singleWindow && this.pluginPrompt()) this.pluginPrompt()?.finish(false);
-    else if (this.sources.visible()) this.sources.back();
+    else if (this.sources.prompt()) this.sources.back();
     else if (this.themes.panel()) this.themes.close();
     else if (this.themes.preview()) this.themes.cancel();
     else if (this.scrubbing()) this.cancelDrag?.();
     else if (this.queueOpen()) this.queueOpen.set(false);
+    else if (this.sources.visible()) this.sources.back();
     else if (this.themes.page() && !this.settings()) this.themes.page.set(undefined);
     else if (this.scrolling()) this.returnToLine?.();
     else if (this.immersive()) this.toggleStage(false);

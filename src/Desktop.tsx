@@ -15,7 +15,7 @@ import { Feedback } from "./ui/feedback";
 import { Slot } from "./themes/render";
 import { observeMeters } from "./themes/screen";
 import { ThemeStudio, PreviewRail } from "./ui/themes";
-import { SourcesPanel } from "./ui/sources";
+import { SourcePromptDialog, SourcesPanel } from "./ui/sources";
 
 function TrustedSettings() {
   return <>
@@ -24,6 +24,19 @@ function TrustedSettings() {
       <View testID={singleWindow ? "win-page" : undefined} style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
         <TopBar />
         <WindowsSettings />
+      </View>
+    </View>
+    <PlayerBar />
+  </>;
+}
+
+function TrustedSources() {
+  return <>
+    <View style={{ flex: 1, flexDirection: "row", minHeight: 0 }}>
+      <If when={compactPane()} else={<Sidebar />}><CompactSidebar /></If>
+      <View testID={singleWindow ? "win-page" : undefined} style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+        <TopBar />
+        <SourcesPanel />
       </View>
     </View>
     <PlayerBar />
@@ -41,12 +54,14 @@ function Main(props: { themesReady: boolean; caption?: "light" | "dark" | "unkno
       onFileDragLeave={() => app.dragOver.set(false)}
       onFileDrop={e => void app.openSelection(e.uris, e.links, "drop")}>
       <If when={app.ready() && props.themesReady && !app.suspended()}>
-        <If when={singleWindow && app.settings()} else={<Slot name="shell" />}><TrustedSettings /></If>
+        <If when={singleWindow && app.settings()} else={
+          <If when={app.sources.visible()} else={<Slot name="shell" />}><TrustedSources /></If>
+        }><TrustedSettings /></If>
         <If when={app.queueOpen()}><Slot name="queue" /></If>
         <Feedback />
         <If when={app.themes.preview() && !app.themes.panel()}><PreviewRail /></If>
         <If when={app.themes.panel()}><ThemeStudio /></If>
-        <If when={app.sources.visible()}><SourcesPanel /></If>
+        <If when={app.sources.visible() && !!app.sources.prompt()}><SourcePromptDialog /></If>
         <If when={linux}><GtkControlBackground /></If>
         <If when={props.caption}><ThemeCaption tone={props.caption!} /></If>
       </If>
