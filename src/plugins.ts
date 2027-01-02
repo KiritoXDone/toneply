@@ -400,9 +400,11 @@ export class Plugins {
 
   artwork(src: string | undefined, points: number, key?: string): string {
     if (!src) return "";
-    if (src.startsWith("blob:")) return src;
-    const source = this.forKey(key);
-    if (!source || !this.online(source.key) || !cleanArt(src, source.key)) return "";
+    if (src.startsWith("blob:")) return key ? "" : src;
+    const entry = this.session(key);
+    const source = entry?.source;
+    if (!entry || !source || !this.online(source.key) || !cleanArt(src, source.key)) return "";
+    if (entry.portable) return entry.portableArtwork(src);
     if (!source.artwork) return src;
     const size = points <= 32 ? 64 : points <= 64 ? 120 : points <= 104 ? 200 : points <= 214 ? 400 : 768;
     try {
@@ -410,6 +412,17 @@ export class Plugins {
       return candidate === src || (candidate.startsWith(src + "?") && !candidate.includes("#")
         && candidate.length <= src.length + 128) ? candidate : src;
     } catch { return src; }
+  }
+  displayArtwork(sourceKey: string, url: string): string {
+    const entry = this.session(sourceKey);
+    if (!entry || !this.online(entry.key) || !cleanArt(url, entry.key)) return "";
+    return entry.portable ? entry.portableArtwork(url) : url;
+  }
+  stageRemote(track: Track, url: string, signal: AbortSignal) {
+    const key = trackSource(track);
+    const entry = key ? this.session(key) : undefined;
+    if (!entry || !entry.portable) return Promise.resolve(undefined);
+    return entry.stageRemote(url, signal);
   }
   catalogOnly(key?: string) {
     const item = this.session(key);

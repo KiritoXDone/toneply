@@ -18,28 +18,14 @@ REQUIRED = {
     "Contents/Resources/nsh/assets/nsh-updater.json",
     *("Contents/Resources/nsh/assets/" + name for name in ASSETS),
 }
-HOSTS = ["music.163.com", "163cn.tv", "p1.music.126.net", "p2.music.126.net"]
-GET_PREFIXES = {
-    "u.y.qq.com": ("/cgi-bin/musicu.fcg",),
-    "c.y.qq.com": ("/splcloud/fcgi-bin/smartbox_new.fcg",),
-    "qpic.y.qq.com": ("/music_cover/",),
-    "y.gtimg.cn": ("/music/",),
-    "mobiles.kugou.com": ("/api/v3/",),
-    "m.kugou.com": ("/plist/index",),
-    "imgessl.kugou.com": ("/",),
-    "api.github.com": ("/repos/Kindness-Net/toneply-plugins/contents/sources/",
-                       "/repos/Kindness-Net/toneply-themes/contents/v1/"),
-    "raw.githubusercontent.com": ("/Kindness-Net/toneply-plugins/main/sources/",
-                                  "/Kindness-Net/toneply-themes/main/v1/"),
-}
-HTTP = [
-    *json.loads((ROOT / "scripts/source-grants.json").read_text(encoding="utf-8")),
-    {"host": "openapi.music.163.com", "methods": ["POST"], "schemes": ["https"],
-     "port": 443, "pathPrefixes": ["/openapi/music/basic/"]},
-    {"host": "*.music.126.net", "methods": ["GET"], "schemes": ["https"], "port": 443},
-    *({"host": host, "methods": ["GET"], "schemes": ["https"], "port": 443, "pathPrefixes": [prefix]}
-      for host, prefixes in GET_PREFIXES.items() for prefix in prefixes),
-]
+# Public HTTPS 443 wildcard allows independent .toneplysource plugins (enforced
+# per source by SourceRuntime) and future signed extensions without host updates.
+# Frozen NSH 0.12 compat grants remain until NSH Capabilities::within() supports
+# rule subsumption for already-published build 2/3 official .nshpkg extensions.
+COMPAT = json.loads((ROOT / "scripts/compat-nsh012-grants.json").read_text(encoding="utf-8"))
+HOSTS = list(COMPAT["hosts"])
+WILDCARD_HTTPS = {"host": "*", "methods": ["GET", "HEAD", "POST"], "schemes": ["https"], "port": 443}
+HTTP = [WILDCARD_HTTPS, *COMPAT["http"]]
 
 
 def require(condition, message):

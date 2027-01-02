@@ -146,7 +146,12 @@ export function Artwork(props: {
   hero?: boolean;
 }) {
   const app = useApp();
-  const override = computed(() => props.track && app.sources.artwork(props.track));
+  const override = computed(() => {
+    const url = props.track && app.sources.artwork(props.track);
+    if (!url) return;
+    const cover = app.sources.cover();
+    return cover ? app.plugins.displayArtwork(cover.source, url) || undefined : url;
+  });
   const src = computed(() => override() ?? app.plugins.artwork(props.src, props.size, props.source));
   const radius = () => props.radius ?? Math.min(12, Math.round(props.size / 6));
   return (

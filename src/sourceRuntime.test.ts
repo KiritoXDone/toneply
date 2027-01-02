@@ -186,3 +186,46 @@ test("revocation and uninstall invalidate queued storage writes before a late re
   await Promise.resolve();
   expect(storage.records.size).toBe(0);
 });
+
+test("fetchMedia blocks redirects, playlist/non-media types, spoofed payloads, empty bodies and notifies invalidation", async () => {
+  let reply: () => Response;
+  let invalidations = 0;
+  const runtime = new SourceRuntime("demo", grants, { fetch: async () => reply() });
+  runtime.onInvalidate(() => { invalidations++; });
+  const mediaURL = "https://api.demo.test/v1/cover.png";
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+  const mp3Bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x00]);
+  reply = () => new Response(pngBytes, { status: 200, headers: { "content-type": "image/png; charset=binary" } });
+  expect(await runtime.fetchMedia(mediaURL, "image")).toEqual({ bytes: pngBytes, type: "image/png" });
+  reply = () => new Response(mp3Bytes, { status: 200, headers: { "content-type": "audio/mpeg" } });
+  expect(await runtime.fetchMedia(mediaURL, "audio")).toEqual({ bytes: mp3Bytes, type: "audio/mpeg" });
+  for (const status of [301, 302, 307, 308]) {
+    reply = () => new Response("redirect", { status, headers: { location: mediaURL } });
+    await expect(runtime.fetchMedia(mediaURL, "audio")).rejects.toThrow();
+    await expect(runtime.fetchMedia(mediaURL, "image")).rejects.toThrow();
+  }
+  for (const badType of ["text/html", "application/json", "image/svg+xml", "audio/mpeg"]) {
+    reply = () => new Response(pngBytes, { status: 200, headers: { "content-type": badType } });
+    await expect(runtime.fetchMedia(mediaURL, "image")).rejects.toThrow();
+  }
+  for (const badAudio of ["text/html", "audio/mpegurl", "audio/x-mpegurl", "audio/vnd.apple.mpegurl", "audio/x-m3u", "audio/scpls", "application/vnd.apple.mpegurl"]) {
+    reply = () => new Response(mp3Bytes, { status: 200, headers: { "content-type": badAudio } });
+    await expect(runtime.fetchMedia(mediaURL, "audio")).rejects.toThrow();
+  }
+  // Playlist text masquerading as octet-stream or audio/mpeg must fail magic-byte check.
+  for (const spoof of ["#EXTM3U\nhttps://evil.example/a.ts\n", "[playlist]\nFile1=https://evil.example/a.mp3\n", "<html>nope</html>"]) {
+    reply = () => new Response(spoof, { status: 200, headers: { "content-type": "application/octet-stream" } });
+    await expect(runtime.fetchMedia(mediaURL, "audio")).rejects.toThrow();
+    reply = () => new Response(spoof, { status: 200, headers: { "content-type": "audio/mpeg" } });
+    await expect(runtime.fetchMedia(mediaURL, "audio")).rejects.toThrow();
+    reply = () => new Response(spoof, { status: 200, headers: { "content-type": "image/png" } });
+    await expect(runtime.fetchMedia(mediaURL, "image")).rejects.toThrow();
+  }
+  reply = () => new Response(new Uint8Array([]), { status: 200, headers: { "content-type": "image/png" } });
+  await expect(runtime.fetchMedia(mediaURL, "image")).rejects.toThrow();
+  await expect(runtime.fetchMedia("https://other.demo.test/v1/cover.png", "image")).rejects.toThrow();
+  runtime.update({});
+  runtime.pause();
+  runtime.dispose();
+  expect(invalidations).toBeGreaterThanOrEqual(2);
+});

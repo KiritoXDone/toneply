@@ -56,7 +56,12 @@ function synthetic() {
       picker: true, openUrl: { schemes: ["https"] },
     },
   });
-  const valid = sealed([first, fixture("second", { version: "0.1.0", build: 2 }), fixture("third")]);
+  const wildcard = fixture("third", {
+    capabilities: {
+      network: { hosts: [], http: [{ host: "*", methods: ["GET", "HEAD", "POST"], schemes: ["https"], port: 443 }] },
+    },
+  });
+  const valid = sealed([first, fixture("second", { version: "0.1.0", build: 2 }), wildcard]);
   const incompatible = {
     missingRuntime: base64(sealed([single], index => { delete index.runtime; })),
     wrongRuntime: base64(sealed([single], index => { index.runtime = "other"; })),
@@ -93,6 +98,12 @@ function synthetic() {
     hash: { sha256: "g".repeat(64) }, upperCaseHash: { sha256: "A".repeat(64) },
     hashPath: { sha256: "a".repeat(61) + "../" }, noNetwork: { capabilities: {} },
     hostURL: { capabilities: { network: { hosts: ["https://example.invalid"], http: [] } } },
+    wildcardHostList: { capabilities: { network: { hosts: ["*"], http: [] } } },
+    wildcardHTTP: { capabilities: { network: { hosts: [], http: [{ host: "*", methods: ["GET", "HEAD", "POST"], schemes: ["http"], port: 443 }] } } },
+    wildcardPort: { capabilities: { network: { hosts: [], http: [{ host: "*", methods: ["GET", "HEAD", "POST"], schemes: ["https"], port: 80 }] } } },
+    wildcardSubset: { capabilities: { network: { hosts: [], http: [{ host: "*", methods: ["GET"], schemes: ["https"], port: 443 }] } } },
+    wildcardOrder: { capabilities: { network: { hosts: [], http: [{ host: "*", methods: ["POST", "GET", "HEAD"], schemes: ["https"], port: 443 }] } } },
+    wildcardDelete: { capabilities: { network: { hosts: [], http: [{ host: "*", methods: ["DELETE"], schemes: ["https"], port: 443 }] } } },
     badGrant: { capabilities: { network: { hosts: [], http: [null] } } },
   })) entries[label] = base64(sealed([single], index => Object.assign(index.entries[0], change)));
 

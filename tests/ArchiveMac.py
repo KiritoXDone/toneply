@@ -21,7 +21,8 @@ class ManifestRegression(unittest.TestCase):
         self.caps = copy.deepcopy(SOURCE['capabilities'])
         self.caps.update(process={'execute':[], 'env':[], 'exit':False}, statusBar=False)
         for row in self.caps['network']['http']:
-            row['schemes'] = [row.pop('scheme')]
+            if 'scheme' in row:
+                row['schemes'] = [row.pop('scheme')]
             if 'pathPrefix' in row:
                 row['pathPrefixes'] = [row.pop('pathPrefix')]
     def test_real_policy(self):
@@ -30,7 +31,32 @@ class ManifestRegression(unittest.TestCase):
         self.caps['network']['hosts'].reverse()
         self.caps['network']['http'].reverse()
         r.check_grants(self.caps, True)
-    def test_source_and_repository_paths_and_methods_are_exact(self):
+    def test_wildcard_https_rule_is_strictly_bounded(self):
+        for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
+            rows = grants['network']['http']
+            wildcard_indices = [i for i, row in enumerate(rows) if row['host'] == '*']
+            self.assertEqual(len(wildcard_indices), 1)
+            idx = wildcard_indices[0]
+            with self.subTest(packaged=packaged, missing='wildcard'), self.assertRaises(SystemExit):
+                bad = copy.deepcopy(grants)
+                del bad['network']['http'][idx]
+                r.check_grants(bad, packaged)
+            for change in [
+                {'methods': ['GET', 'HEAD', 'POST', 'DELETE']},
+                {'methods': ['GET']},
+                {'port': 80},
+                {'schemes': ['http', 'https']} if packaged else {'scheme': 'http'},
+                {'pathPrefixes': ['/']} if packaged else {'pathPrefix': '/'},
+            ]:
+                with self.subTest(packaged=packaged, change=change), self.assertRaises(SystemExit):
+                    bad = copy.deepcopy(grants)
+                    bad['network']['http'][idx].update(change)
+                    r.check_grants(bad, packaged)
+            with self.subTest(packaged=packaged, missing_port=True), self.assertRaises(SystemExit):
+                bad = copy.deepcopy(grants)
+                bad['network']['http'][idx].pop('port')
+                r.check_grants(bad, packaged)
+    def test_compat_rules_paths_and_methods_are_exact(self):
         for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
             rows = grants['network']['http']
             self.assertCountEqual((row["host"] for row in rows), (row["host"] for row in r.HTTP))
@@ -55,39 +81,6 @@ class ManifestRegression(unittest.TestCase):
                     bad = copy.deepcopy(grants)
                     bad['network']['http'][index].pop('pathPrefixes' if plural else 'pathPrefix')
                     r.check_grants(bad, packaged)
-    def test_repository_grants_are_separate_and_versioned(self):
-        repositories = {
-            "api.github.com": "/repos/Kindness-Net/toneply-{}/contents/{}/",
-            "raw.githubusercontent.com": "/Kindness-Net/toneply-{}/main/{}/",
-        }
-        for packaged, grants in [(False, self.src['capabilities']), (True, self.caps)]:
-            rows = grants['network']['http']
-            for host, template in repositories.items():
-                indices = [i for i, row in enumerate(rows) if row['host'] == host]
-                prefixes = [rows[i]['pathPrefixes'][0] if packaged else rows[i]['pathPrefix'] for i in indices]
-                self.assertCountEqual(prefixes, [template.format("plugins", "sources"), template.format("themes", "v1")])
-                for i, prefix in zip(indices, prefixes):
-                    other = next(p for p in prefixes if p != prefix)
-                    with self.subTest(packaged=packaged, missing=prefix), self.assertRaises(SystemExit):
-                        bad = copy.deepcopy(grants)
-                        del bad['network']['http'][i]
-                        r.check_grants(bad, packaged)
-                    wrong_channel = (prefix.replace('/sources/', '/v1/') if prefix.endswith('/sources/')
-                                     else prefix.replace('/v1/', '/v2/'))
-                    for wrong in [other, prefix[:-1], wrong_channel, prefix.lower()]:
-                        with self.subTest(packaged=packaged, prefix=prefix, wrong=wrong), self.assertRaises(SystemExit):
-                            bad = copy.deepcopy(grants)
-                            if packaged:
-                                bad['network']['http'][i]['pathPrefixes'] = [wrong]
-                            else:
-                                bad['network']['http'][i]['pathPrefix'] = wrong
-                            r.check_grants(bad, packaged)
-                    with self.subTest(packaged=packaged, merged=prefix), self.assertRaises(SystemExit):
-                        bad = copy.deepcopy(grants)
-                        row = bad['network']['http'][i]
-                        row.pop('pathPrefix', None)
-                        row['pathPrefixes'] = [prefix, other]
-                        r.check_grants(bad, packaged)
     def test_reject_unsafe_grants(self):
         for where in [False,True]:
             for change in [
@@ -100,19 +93,21 @@ class ManifestRegression(unittest.TestCase):
                 lambda c:c.update(process={'execute':['*'],'exit':False,'env':[]}),
                 lambda c:c['openUrl']['schemes'].append('http'),
                 lambda c:c['network'].update(sockets=['alias:8080']),
+                lambda c:c['network']['hosts'].append('*'),
                 lambda c:c['network']['hosts'].append('*.163.com'),
                 lambda c:c['network']['hosts'].__setitem__(1,'music.163.com'),
                 lambda c:c['network']['hosts'].__setitem__(1,'163cn.TV'),
-                lambda c:c['network']['http'][0].update(host='*'),
+                lambda c:c['network']['http'][0].update(host='*.*'),
                 lambda c:c['network']['http'][0].update(schemes=['http']),
                 lambda c:c['network']['http'][0].update(pathPrefixes=['/']),
                 lambda c:c['network']['http'][0].update(paths=['/']),
                 lambda c:c['network']['http'][0].update(methods=['GET', 'POST']),
                 lambda c:c['network']['http'][0].update(port=443.0),
-                lambda c:c['network']['http'][1].update(host='*.126.net'),
-                lambda c:c['network']['http'][1].pop('port'),
-                lambda c:c['network']['http'][1].update(scheme='http'),
-                lambda c:c['network']['http'][1].update(methods=[]),
+                lambda c:c['network']['http'][1].update(host='*'),
+                lambda c:c['network']['http'][2].update(host='*.126.net'),
+                lambda c:c['network']['http'][2].pop('port'),
+                lambda c:c['network']['http'][2].update(scheme='http'),
+                lambda c:c['network']['http'][2].update(methods=[]),
                 lambda c:c['network']['http'].pop(1),
                 lambda c:c['network']['http'].append(c['network']['http'][0]),
             ]:

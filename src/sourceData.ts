@@ -111,21 +111,24 @@ function comment(raw: unknown): SourceComment {
   return { id: identifier(p.id), text: displayText(p.text, 2000), author: displayText(p.author, 80),
     liked: p.liked === true, likes: index(p.likes) };
 }
-export function sourceTrack(key: string, raw: unknown): Track {
+export function sourceTrack(key: string, raw: unknown, allowArt?: (url: string) => boolean): Track {
   const t = record(raw);
   ensureSource(typeof t.id === "string" && trackSource(t as Track) === key);
+  const art = cleanArt(t.artwork, key);
   return { id: t.id, title: displayText(t.title, 500), artist: displayText(t.artist, 500, true),
     album: displayText(t.album, 500, true), duration: number(t.duration, 31_536_000),
-    artwork: cleanArt(t.artwork, key), artistID: t.artistID == null ? undefined : positive(t.artistID),
+    artwork: art && (!allowArt || allowArt(art)) ? art : undefined,
+    artistID: t.artistID == null ? undefined : positive(t.artistID),
     albumID: t.albumID == null ? undefined : positive(t.albumID) };
 }
-export function sourceList(key: string, raw: unknown): CollectionRef {
+export function sourceList(key: string, raw: unknown, allowArt?: (url: string) => boolean): CollectionRef {
   const p = record(raw);
   ensureSource(p.source === undefined || p.source === key);
   ensureSource(p.kind === "album" || p.kind === "artist" || p.kind === "playlist");
+  const art = cleanArt(p.artwork, key);
   return { id: positive(p.id), kind: p.kind, source: key, title: displayText(p.title, 500),
     count: index(p.count), subtitle: displayText(p.subtitle, 500, true), leader: displayText(p.leader, 240, true) || undefined,
-    artwork: cleanArt(p.artwork, key) };
+    artwork: art && (!allowArt || allowArt(art)) ? art : undefined };
 }
 export function pageRows<T>(raw: unknown, f: (value: unknown) => T): SourcePageRows<T> {
   const p = record(raw);
@@ -133,8 +136,8 @@ export function pageRows<T>(raw: unknown, f: (value: unknown) => T): SourcePageR
     nextOffset: p.nextOffset === undefined ? undefined : index(p.nextOffset) };
 }
 
-function result(key: string, op: SourceOperation, raw: unknown) {
-  const song = (t: unknown) => sourceTrack(key, t), list = (p: unknown) => sourceList(key, p);
+function result(key: string, op: SourceOperation, raw: unknown, allowArt?: (url: string) => boolean) {
+  const song = (t: unknown) => sourceTrack(key, t, allowArt), list = (p: unknown) => sourceList(key, p, allowArt);
   switch (op) {
     case "signIn": return profile(raw);
     case "profile": return raw == null ? null : profile(raw);
@@ -172,6 +175,6 @@ function result(key: string, op: SourceOperation, raw: unknown) {
     default: return undefined;
   }
 }
-export function sourceResult<K extends SourceOperation>(key: string, op: K, raw: unknown) {
-  return result(key, op, raw) as SourceIO[K][1];
+export function sourceResult<K extends SourceOperation>(key: string, op: K, raw: unknown, allowArt?: (url: string) => boolean) {
+  return result(key, op, raw, allowArt) as SourceIO[K][1];
 }

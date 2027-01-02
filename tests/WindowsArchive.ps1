@@ -85,8 +85,8 @@ try {
         [void][IO.Directory]::CreateDirectory((Join-Path $base $d))
     }
     Copy-Item -LiteralPath $Script -Destination $target
-    $sourceGrants = Join-Path (Split-Path (Split-Path $Script)) 'source-grants.json'
-    Copy-Item -LiteralPath $sourceGrants -Destination (Join-Path $base 'scripts')
+    $compatGrants = Join-Path (Split-Path (Split-Path $Script)) 'compat-nsh012-grants.json'
+    Copy-Item -LiteralPath $compatGrants -Destination (Join-Path $base 'scripts')
     foreach ($f in 'toneply.svg','toneply-template.svg','toneply-ivory.svg','toneply-vermilion.svg',
         'FirstPlay/tide.png','FirstPlay/tide.mp3','FirstPlay/tide.lrc') {
         [IO.File]::WriteAllBytes((Join-Path $base "assets/$f"), [byte[]]@(0))
@@ -96,48 +96,28 @@ try {
     Write-TestBundle
     $root = [Convert]::ToBase64String([byte[]](1..32))
     $other = [Convert]::ToBase64String([byte[]](32..1))
-    $domains = @('music.163.com','163cn.tv','p1.music.126.net','p2.music.126.net')
+    $compat = Get-Content -Raw -LiteralPath $compatGrants | ConvertFrom-Json -AsHashtable
+    $domains = @($compat['hosts'])
     $project = @{
         name = 'Toneply'; id = 'io.github.kiritoxdone.toneply'; version = '0.1.0'; application = @{quitMode = 'platform'}
         build = 1; extensions = @{api='1.0'; roots=@($root)}
         capabilities = @{
             audio = $true
             network = @{ hosts = $domains; http = @(
-                @{host='openapi.music.163.com'; methods=@('POST'); scheme='https'; port=443; pathPrefix='/openapi/music/basic/'}
-                @{host='*.music.126.net'; methods=@('GET'); scheme='https'; port=443}
+                @{host='*'; methods=@('GET','HEAD','POST'); scheme='https'; port=443}
             )}
         }
     }
     $caps = @{
         audio = $true; process = @{execute=@()}
         network = @{ hosts = $domains; http = @(
-            @{host='*.music.126.net'; methods=@('GET'); schemes=@('https'); port=443}
-            @{host='openapi.music.163.com'; methods=@('POST'); schemes=@('https'); port=443; pathPrefixes=@('/openapi/music/basic/')}
+            @{host='*'; methods=@('GET','HEAD','POST'); schemes=@('https'); port=443}
         )}
     }
-    $catalogGrants = @{
-        'u.y.qq.com' = '/cgi-bin/musicu.fcg'
-        'c.y.qq.com' = '/splcloud/fcgi-bin/smartbox_new.fcg'
-        'qpic.y.qq.com' = '/music_cover/'
-        'y.gtimg.cn' = '/music/'
-        'mobiles.kugou.com' = '/api/v3/'
-        'm.kugou.com' = '/plist/index'
-        'imgessl.kugou.com' = '/'
-        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/sources/',
-                             '/repos/Kindness-Net/toneply-themes/contents/v1/')
-        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/sources/',
-                                        '/Kindness-Net/toneply-themes/main/v1/')
+    foreach ($rule in $compat['http']) {
+        $project.capabilities.network.http += $rule.Clone()
+        $caps.network.http += $rule.Clone()
     }
-    foreach ($domain in $catalogGrants.Keys) {
-        foreach ($prefix in $catalogGrants[$domain]) {
-            $project.capabilities.network.http += @{host=$domain; methods=@('GET'); scheme='https'; port=443; pathPrefix=$prefix}
-            $caps.network.http += @{host=$domain; methods=@('GET'); schemes=@('https'); port=443; pathPrefixes=@($prefix)}
-        }
-    }
-    $catalogCount = $caps.network.http.Count
-    $sourceRules = Get-Content -Raw -LiteralPath $sourceGrants | ConvertFrom-Json -AsHashtable
-    $project.capabilities.network.http += $sourceRules
-    $caps.network.http += $sourceRules
     $manifest = @{id=$project.id; version=$project.version; name=$project.name; application=$project.application}
     $metadata = @{id=$project.id; name=$project.name; version=$project.version; build=$project.build
         extensions=@{api='1.0'; roots=@($root)}}
@@ -256,55 +236,31 @@ try {
     Write-JsonFile $rules $caps
     Test-ArchiveCase 'sockets' 'network hosts'
     $caps.network.Remove('sockets')
+    $caps.network.hosts = @($domains + '*')
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'wildcard-hosts' 'network hosts'
+    $caps.network.hosts = $domains
     $caps.network.http[0].schemes = @('http','https')
     Write-JsonFile $rules $caps
-    Test-ArchiveCase 'wider-audio-scheme' 'HTTP schemes'
+    Test-ArchiveCase 'wider-wildcard-scheme' 'HTTP schemes'
     $caps.network.http[0].schemes = @('https')
+    $caps.network.http[0].methods = @('GET','HEAD','POST','DELETE')
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'wider-wildcard-methods' 'HTTP methods'
+    $caps.network.http[0].methods = @('GET','HEAD','POST')
+    $caps.network.http[0].port = 80
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'wider-wildcard-port' 'HTTP port'
+    $caps.network.http[0].port = 443
+    $allRules = $caps.network.http
+    $caps.network.http = @($allRules | Where-Object { $_['host'] -cne '*' })
+    Write-JsonFile $rules $caps
+    Test-ArchiveCase 'missing-wildcard-rule' 'HTTP grant count'
+    $caps.network.http = $allRules
     $caps.network.http[1].pathPrefixes = @('/openapi/')
     Write-JsonFile $rules $caps
     Test-ArchiveCase 'wider-api-path' 'HTTP pathPrefixes'
     $caps.network.http[1].pathPrefixes = @('/openapi/music/basic/')
-    $allRules = $caps.network.http
-    $caps.network.http = @($allRules | Where-Object { !($_['pathPrefixes'] -like '*/toneply-themes/*') })
-    Write-JsonFile $rules $caps
-    Test-ArchiveCase 'missing-theme-repository' 'HTTP grant count'
-    $caps.network.http = $allRules
-    Write-JsonFile $rules $caps
-    for ($i = 2; $i -lt $catalogCount; $i++) {
-        $rule = $caps.network.http[$i]
-        $domain = $rule.host
-        $prefix = $rule.pathPrefixes[0]
-        $wider = $domain -eq 'imgessl.kugou.com' ? '/other/' : '/'
-        $editable = $project.capabilities.network.http[$i]
-        $wrongPaths = @($wider)
-        if ($catalogGrants[$domain] -is [array]) {
-            $peer = $catalogGrants[$domain] | Where-Object { $_ -cne $prefix }
-            $wrongChannel = $prefix.EndsWith('/sources/') ? $prefix.Replace('/sources/', '/v1/') : $prefix.Replace('/v1/', '/v2/')
-            $wrongPaths += @($peer, $prefix.TrimEnd('/'), $wrongChannel, $prefix.ToLowerInvariant())
-        }
-        foreach ($wrong in $wrongPaths) {
-            $editable.pathPrefix = $wrong
-            Write-JsonFile $sourceManifest $project
-            Test-ArchiveCase "source-path-$domain$prefix-to-$wrong" 'HTTP pathPrefixes'
-        }
-        $editable.pathPrefix = $prefix
-        Write-JsonFile $sourceManifest $project
-        foreach ($change in @(
-            @{key='host'; value="*.$domain"}, @{key='methods'; value=@('GET','POST')},
-            @{key='port'; value=80}, @{key='schemes'; value=@('https','http')},
-            @{key='pathPrefix'; value='/'}
-            foreach ($wrong in $wrongPaths) { @{key='pathPrefixes'; value=@($wrong)} }
-            if ($catalogGrants[$domain] -is [array]) { @{key='pathPrefixes'; value=@($prefix,$peer)} }
-        )) {
-            $bad = $rule.Clone()
-            $bad[$change.key] = $change.value
-            $caps.network.http[$i] = $bad
-            Write-JsonFile $rules $caps
-            Test-ArchiveCase ("$domain$prefix-" + $change.key + '-' + ($change.value -join ',')) 'HTTP grant|HTTP methods|HTTP port|HTTP schemes|HTTP pathPrefixes'
-        }
-        $caps.network.http[$i] = $rule
-        Write-JsonFile $rules $caps
-    }
     $post = @($caps.network.http | Where-Object {
         $_.host -eq 'gateway.kugou.com' -and $_.methods -contains 'POST'
     })[0]

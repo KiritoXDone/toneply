@@ -65,8 +65,9 @@ entries = []
 for item in json.loads(data[72:body])["entries"]:
     caps = item["capabilities"]
     network = caps["network"]
-    hosts = list(dict.fromkeys(network["hosts"] + [rule["host"] for rule in network["http"]]))
-    labels = [f"{len(hosts)} 个网络域名"] if hosts else []
+    any_https = any(rule["host"] == "*" for rule in network["http"])
+    hosts = [] if any_https else list(dict.fromkeys(network["hosts"] + [rule["host"] for rule in network["http"]]))
+    labels = ["可访问任意 HTTPS 域名"] if any_https else ([f"{len(hosts)} 个网络域名"] if hosts else [])
     if caps.get("picker"):
         labels.append("选择文件")
     if caps.get("openUrl"):

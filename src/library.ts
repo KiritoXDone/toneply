@@ -1,4 +1,5 @@
 import { sourcePrefs, type SourcePrefs } from "./sourcePrefs";
+import { validSourceHost } from "./sourceRuntime";
 import { Storage } from "nsh";
 import { mkdir, readFile, rename, writeFile } from "fs/promises";
 import {
@@ -169,7 +170,7 @@ export function encodeState(state: Snapshot): string {
   });
 }
 
-export function cleanArt(value: unknown, source: string | undefined): string | undefined {
+export function cleanArt(value: unknown, _source?: string): string | undefined {
   if (typeof value !== "string" || value.length > 1024) return;
   const match = /^https:\/\/([^/]+)\/([A-Za-z0-9._~%/=-]+)$/.exec(value);
   if (!match) return;
@@ -177,10 +178,8 @@ export function cleanArt(value: unknown, source: string | undefined): string | u
   // Escaped separators or dot segments must not escape a provider's path.
   if (path.startsWith("/") || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(path) ||
       /%(?![0-9a-f]{2})|%(?:[01][0-9a-f]|23|25|2f|3f|5c|7f)/i.test(path)) return;
-  if (source === legacySource && (host === "p1.music.126.net" || host === "p2.music.126.net")) return value;
-  if (source === "qqmusic" && host === "y.gtimg.cn" && /^music\/[^/]/.test(path)) return value;
-  if (source === "qqmusic" && host === "qpic.y.qq.com" && /^music_cover\/[^/]/.test(path)) return value;
-  if (source === "kugou" && host === "imgessl.kugou.com") return value;
+  if (!validSourceHost(host)) return;
+  return value;
 }
 function safeID(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value < Number.MAX_SAFE_INTEGER;

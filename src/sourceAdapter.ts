@@ -1,3 +1,4 @@
+import { cleanArt } from "./library";
 import { LyricDocument } from "./lyrics";
 import type { Stream } from "./audioSource";
 import { ensureSource, operations, remoteWrites, sourceList, sourceTrack, writes, pageRows } from "./sourceData";
@@ -26,8 +27,9 @@ export function isolatedSource(pkg: SourcePackage, runtime: SourceRuntime): Musi
   const supports = (op: string) => exported.has(op);
   const persistent = supports("profile") || supports("signIn") || supports("setSetting") ||
     operations.some(op => (writes.has(op) || remoteWrites.has(op)) && supports(op));
-  const readTrack = (raw: unknown) => sourceTrack(pkg.key, raw);
-  const readList = (raw: unknown) => sourceList(pkg.key, raw);
+  const allowArt = (url: string) => runtime.allows(url, "GET");
+  const readTrack = (raw: unknown) => sourceTrack(pkg.key, raw, allowArt);
+  const readList = (raw: unknown) => sourceList(pkg.key, raw, allowArt);
   let vm: SourceGuest | undefined;
   async function call(operation: string, input: Record<string, unknown>, signal: AbortSignal, allowPost = false) {
     ensureSource(supports(operation));
@@ -85,7 +87,7 @@ export function isolatedSource(pkg: SourcePackage, runtime: SourceRuntime): Musi
     findCover: supports("findCover") ? async (query, signal) => {
       const url = await call("findCover", query, signal);
       if (url == null) return;
-      ensureSource(typeof url === "string" && runtime.allows(url));
+      ensureSource(typeof url === "string" && !!cleanArt(url, pkg.key) && runtime.allows(url, "GET"));
       return url;
     } : undefined,
     deactivate() { vm?.dispose(); vm = undefined; },

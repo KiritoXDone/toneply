@@ -90,13 +90,14 @@ test("plugin fields cannot leak into saved collections, playlists, preferences o
   expect(decodeState(raw).library.collections[0].leader).toBe("主打歌");
 });
 
-test("both directions of persistence enforce artwork hosts and paths per source, including legacy rows", () => {
+test("both directions of persistence enforce canonical public HTTPS artwork URLs across any source", () => {
   const covers = [
     ["netease", "https://p1.music.126.net/cover%3D%3D/song.jpg"],
     ["netease", "https://p2.music.126.net/album/to=ne.jpg"],
     ["qqmusic", "https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg"],
     ["qqmusic", "https://qpic.y.qq.com/music_cover/demo/600"],
     ["kugou", "https://imgessl.kugou.com/stdmusic/2026/album.jpg"],
+    ["customradio", "https://cdn.custom-radio.example/art/album-1.webp"],
   ];
   const check = (source: string, artwork: string, allowed: boolean) => {
     const s = initialState();
@@ -115,20 +116,20 @@ test("both directions of persistence enforce artwork hosts and paths per source,
     expect(restored.library.collections[0].artwork).toBe(expected);
   };
   for (const [owner, cover] of covers) {
-    for (const key of ["netease", "qqmusic", "kugou", "other"]) check(key, cover, owner === key);
+    check(owner, cover, true);
     for (const modified of [cover + "?token", cover + "#x", cover.replace("https:", "http:"),
-      cover.replace("://", "://user@"), cover.replace(/(https:\/\/[^/]+)/, "$1.invalid"),
-      cover.replace(/(https:\/\/[^/]+)/, "$1:443"), cover + "/%0a", cover + "x".repeat(1024)]) {
+      cover.replace("://", "://user@"), cover.replace(/(https:\/\/[^/]+)/, "$1:443"),
+      cover + "/%0a", cover + "x".repeat(1024)]) {
       check(owner, modified, false);
     }
   }
-  for (const path of ["", "music/", "music2/c", "music//c", "music/../c", "music/%2E./c", "music/%252e%252e/c",
-    "music/%2f/c", "music/%5c/c", "music/a%3ftoken", "music/%23x", "music/bad%"]) {
-    check("qqmusic", "https://y.gtimg.cn/" + path, false);
-    check("qqmusic", "https://qpic.y.qq.com/" + path.replace("music", "music_cover"), false);
+  for (const badHost of ["localhost", "127.0.0.1", "music.local", "api.internal", "UPPER.example", "bad_host.example"]) {
+    check("customradio", "https://" + badHost + "/cover.jpg", false);
   }
-  check("qqmusic", "https://qpic.y.qq.com/music/demo.jpg", false);
-  check("qqmusic", "https://y.gtimg.cn/music_cover/demo.jpg", false);
+  for (const path of ["", "/leading", "art/../c", "art/%2E./c", "art/%252e%252e/c",
+    "art/%2f/c", "art/%5c/c", "art/a%3ftoken", "art/%23x", "art/bad%"]) {
+    check("customradio", "https://cdn.custom-radio.example/" + path, false);
+  }
 });
 
 test("a new playlist saves the first occurrence without changing the source queue", () => {

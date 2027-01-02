@@ -34,14 +34,19 @@ try {
   for (const file of ["pluginRepository", "sourceLimits", "media", "repositoryKey"])
     copyFileSync(join(root, "src", file + ".ts"), join(project, "src", file + ".ts"));
   for (const file of ["tsconfig.json", "tests/OfficialDownload.tsx"]) copyFileSync(join(root, file), join(project, file));
-  // Themes use both GitHub hosts too. Grant only the two exact source paths.
+  // Probe uses only the two exact source catalog paths. Verify the host grants HTTPS GET to them.
   const http = [
     ["api.github.com", "/repos/Kindness-Net/toneply-plugins/contents/sources/"],
     ["raw.githubusercontent.com", "/Kindness-Net/toneply-plugins/main/sources/"],
   ].map(([host, pathPrefix]) => ({ host, methods: ["GET"], scheme: "https", port: 443, pathPrefix }));
-  for (const rule of http) {
-    if (manifest.capabilities.network.http.filter(item => isDeepStrictEqual(item, rule)).length !== 1)
-      throw Error("Missing or duplicate official repository grant for " + rule.host);
+  const wildcard = manifest.capabilities.network.http.some(item =>
+    item.host === "*" && item.port === 443 && (item.scheme === "https" || isDeepStrictEqual(item.schemes, ["https"])) &&
+    Array.isArray(item.methods) && item.methods.includes("GET"));
+  if (!wildcard) {
+    for (const rule of http) {
+      if (manifest.capabilities.network.http.filter(item => isDeepStrictEqual(item, rule)).length !== 1)
+        throw Error("Missing or duplicate official repository grant for " + rule.host);
+    }
   }
   writeFileSync(join(project, "nsh.json"), JSON.stringify({
     id: manifest.id + ".distributionprobe", name: "Distribution Probe", version: manifest.version,

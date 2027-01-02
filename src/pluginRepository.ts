@@ -60,21 +60,50 @@ function version(text: unknown) {
   return text;
 }
 
+function wildcardHTTPSRule(rule: ObjectData) {
+  if (rule.host !== "*") return false;
+  if (rule.scheme !== undefined && rule.schemes !== undefined) return false;
+  if (rule.pathPrefix !== undefined || rule.pathPrefixes !== undefined) return false;
+  const keys = Object.keys(rule);
+  if (!keys.every(k => k === "host" || k === "methods" || k === "scheme" || k === "schemes" || k === "port")) return false;
+  // NSH 0.12 Capabilities::within() requires an exact normalized HTTP rule match
+  // with the host manifest, including method order.
+  const methods = rule.methods;
+  if (!Array.isArray(methods) || methods.length !== 3 ||
+      methods[0] !== "GET" || methods[1] !== "HEAD" || methods[2] !== "POST") return false;
+  const schemes = rule.schemes !== undefined ? rule.schemes : rule.scheme !== undefined ? [rule.scheme] : [];
+  if (!Array.isArray(schemes) || schemes.length !== 1 || schemes[0] !== "https") return false;
+  if (rule.port !== 443) return false;
+  return true;
+}
+
 function permissions(value: unknown) {
   const caps = object(value);
   const network = object(caps.network);
   ensure(Array.isArray(network.hosts) && Array.isArray(network.http));
   const hosts = new Set<string>();
-  for (const item of [...network.hosts, ...network.http.map(rule => object(rule).host)]) {
+  let anyHTTPS = false;
+  for (const item of network.hosts) {
     const name = field(item, 253);
     ensure(/^(?:\*\.)?[a-z0-9.-]+$/.test(name));
     hosts.add(name);
   }
+  for (const rawRule of network.http) {
+    const rule = object(rawRule);
+    if (rule.host === "*") {
+      ensure(wildcardHTTPSRule(rule));
+      anyHTTPS = true;
+      continue;
+    }
+    const name = field(rule.host, 253);
+    ensure(/^(?:\*\.)?[a-z0-9.-]+$/.test(name));
+    hosts.add(name);
+  }
   // Display the signed declarations and check them against the NSHP manifest before installation.
-  const grants = hosts.size ? [hosts.size + " 个网络域名"] : [];
+  const grants = anyHTTPS ? ["可访问任意 HTTPS 域名"] : hosts.size ? [hosts.size + " 个网络域名"] : [];
   if (caps.picker) grants.push("选择文件");
   if (caps.openUrl) grants.push("打开网页");
-  return { hosts: [...hosts], label: grants.join(" · ") || "无需额外权限" };
+  return { hosts: anyHTTPS ? [] : [...hosts], label: grants.join(" · ") || "无需额外权限" };
 }
 
 export type Listing = {

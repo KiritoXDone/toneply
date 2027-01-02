@@ -1,8 +1,8 @@
 {
   "name": "Toneply",
   "id": "io.github.kiritoxdone.toneply",
-  "version": "0.1.1",
-  "build": 3,
+  "version": "0.1.2",
+  "build": 4,
   "icon": "assets/toneply.svg",
   "application": { "quitMode": "platform" },
   "dependencies": { "toneply-native": { "path": "ext/toneply-native" } },
@@ -19,6 +19,7 @@
     "network": {
       "hosts": ["music.163.com", "163cn.tv", "p1.music.126.net", "p2.music.126.net"],
       "http": [
+        { "host": "*", "methods": ["GET", "HEAD", "POST"], "scheme": "https", "port": 443 },
         { "host": "openapi.music.163.com", "methods": ["POST"], "scheme": "https", "port": 443, "pathPrefix": "/openapi/music/basic/" },
         { "host": "*.music.126.net", "methods": ["GET"], "scheme": "https", "port": 443 },
         { "host": "u.y.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/cgi-bin/musicu.fcg" },
@@ -37,17 +38,10 @@
         { "host": "graph.qq.com", "methods": ["POST"], "scheme": "https", "port": 443, "pathPrefix": "/oauth2.0/authorize" },
         { "host": "open.weixin.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefixes": ["/connect/qrconnect", "/connect/qrcode/"] },
         { "host": "lp.open.weixin.qq.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/connect/l/qrconnect" },
-        { "host": "stream.qqmusic.qq.com", "methods": ["GET"], "scheme": "https", "port": 443 },
-        { "host": "*.stream.qqmusic.qq.com", "methods": ["GET"], "scheme": "https", "port": 443 },
         { "host": "login-user.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefixes": ["/v2/qrcode", "/v2/get_userinfo_qrcode"] },
         { "host": "lyrics.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefixes": ["/search", "/download"] },
         { "host": "gateway.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefixes": ["/v5/url", "/pubsongs/v2/get_other_list_file_nofilt"] },
-        { "host": "gateway.kugou.com", "methods": ["POST"], "scheme": "https", "port": 443, "pathPrefixes": ["/everyday_song_recommend", "/v2/personal_recommend", "/v7/get_all_list", "/v4/get_list_all_file_v3", "/v1/modify_song_sort", "/v3/get_list_info", "/cloudlist.service/v6/add_song", "/cloudlist.service/v5/add_list", "/v4/delete_songs", "/v2/delete_list", "/v1/modify_list", "/playhistory/v1/get_songs", "/playhistory/v1/upload_songs", "/followservice/v3/follow_singer", "/followservice/v3/unfollow_singer", "/mcomment/v1/cmtlist", "/index.php"] },
-        { "host": "*.yun.kugou.com", "methods": ["GET"], "scheme": "https", "port": 443 },
-        { "host": "api.github.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/repos/Kindness-Net/toneply-plugins/contents/sources/" },
-        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-plugins/main/sources/" },
-        { "host": "api.github.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/repos/Kindness-Net/toneply-themes/contents/v1/" },
-        { "host": "raw.githubusercontent.com", "methods": ["GET"], "scheme": "https", "port": 443, "pathPrefix": "/Kindness-Net/toneply-themes/main/v1/" }
+        { "host": "gateway.kugou.com", "methods": ["POST"], "scheme": "https", "port": 443, "pathPrefixes": ["/everyday_song_recommend", "/v2/personal_recommend", "/v7/get_all_list", "/v4/get_list_all_file_v3", "/v1/modify_song_sort", "/v3/get_list_info", "/cloudlist.service/v6/add_song", "/cloudlist.service/v5/add_list", "/v4/delete_songs", "/v2/delete_list", "/v1/modify_list", "/playhistory/v1/get_songs", "/playhistory/v1/upload_songs", "/followservice/v3/follow_singer", "/followservice/v3/unfollow_singer", "/mcomment/v1/cmtlist", "/index.php"] }
       ]
     }
   }

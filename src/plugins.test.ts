@@ -1009,3 +1009,15 @@ test("account changes clear the previous profile and prevent late reads from res
   expect(other.profile()?.name).toBe("other");
   plugins.dispose();
 });
+
+test("plugins artwork blocks plugin blob URLs and enforces portable network grants for third-party covers", async () => {
+  const a = provider("alpha");
+  const { plugins } = fixture(a.source);
+  await plugins.start("alpha");
+  expect(plugins.artwork("blob:local-only", 64)).toBe("blob:local-only");
+  expect(plugins.artwork("blob:forged", 64, "alpha")).toBe("");
+  expect(plugins.artwork("https://cdn.third-party.example/art/1.jpg", 64, "alpha"))
+    .toBe("https://cdn.third-party.example/art/1.jpg");
+  expect(plugins.artwork("https://127.0.0.1/art/1.jpg", 64, "alpha")).toBe("");
+  plugins.dispose();
+});

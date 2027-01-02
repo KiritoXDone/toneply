@@ -283,9 +283,12 @@ try {
   manifest.id += ".smoke-" + randomUUID();
   manifest.name = "Toneply Theme Smoke";
   if (online) {
-    const http = manifest.capabilities.network.http.filter(rule => rule.pathPrefix?.includes("/Kindness-Net/toneply-themes/"));
-    if (http.length !== 2) throw Error("Expected the two theme catalog permissions");
-    manifest.capabilities.network = { http };
+    manifest.capabilities.network = {
+      http: [
+        { host: "api.github.com", methods: ["GET"], scheme: "https", port: 443, pathPrefix: "/repos/Kindness-Net/toneply-themes/contents/v1/" },
+        { host: "raw.githubusercontent.com", methods: ["GET"], scheme: "https", port: 443, pathPrefix: "/Kindness-Net/toneply-themes/main/v1/" },
+      ],
+    };
   } else delete manifest.capabilities.network;
   writeFileSync(join(work, "nsh.json"), JSON.stringify(manifest));
   writeFileSync(join(work, "App.tsx"), entry(work));

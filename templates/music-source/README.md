@@ -20,7 +20,7 @@ nsh --offline test
 1. 更改 `nsh.json` 的 `name`、`id` 及入口中的 `name`、`key`，同时更新测试。包名为 `io.github.kiritoxdone.toneply.<key>`。标识用小写字母开头，限 32 位小写字母或数字。避开 `local`、`toneply`、`file`、`blob`、`data`、`http`、`https`、`nsh` 等保留名。升级时保持标识不变并递增 `build`。
 2. 用自己的合规目录替换示例。歌曲标识用 `<key>:<安全正整数>` 或 `<key>-open:<不透明编号>`。后一种保留原始大小写与前导零。歌单填写对应的 `source`。仅向宿主交付稳定元数据，禁止夹带凭据、签名地址或私人路径。
 3. 宿主通过函数判断能力。只实现能正常提供结果的方法。示例用 `pages` 和 `actions.home` 提供首页，用 `catalog.suggest` 返回搜索建议。分页结果可用 `{ rows, more, nextOffset }` 明确标记下一页的起点。仅提供曲库时省略 `resolve`，没有外链时省略 `url`。
-4. 每次请求前检查 `api.online(key)` 并传递宿主的 `AbortSignal`。通过 `permissions` 声明必要的 HTTPS 主机、方法、路径或存储权限，按需使用 `api.services(key)`。扩展的 NSH 权限受宿主授权范围限制。停用时用 `deactivate` 清理后台资源，卸载时注销来源。不要把密钥或账号资料编入插件。
+4. 每次请求前检查 `api.online(key)` 并传递宿主的 `AbortSignal`。在 NSH 0.12 下需要联网的签名扩展应在 `nsh.json` 的 `capabilities.network.http` 中声明与宿主一致的 HTTPS 443 通配规则（`{ "host": "*", "methods": ["GET", "HEAD", "POST"], "scheme": "https", "port": 443 }`），并在来源的 `permissions` 中按需声明受控服务所需的地址或存储权限。停用时用 `deactivate` 清理后台资源，卸载时注销来源。不要把密钥或账号资料编入插件。
 
 ## 接入授权播放
 

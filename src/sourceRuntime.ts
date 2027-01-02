@@ -18,6 +18,15 @@ type Services = {
 };
 const storageLimit = 64 * 1024;
 const responseLimit = 64 * 1024;
+const imageLimit = 8 * 1024 * 1024;
+const audioLimit = 64 * 1024 * 1024;
+const imageTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+const audioTypes = new Set([
+  "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/aac",
+  "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/wave",
+  "audio/ogg", "audio/opus", "audio/webm", "audio/aiff", "audio/x-aiff",
+  "audio/caf", "audio/x-caf", "application/octet-stream",
+]);
 const invalid = () => Error("音源请求无效或未获授权。");
 
 function check(value: unknown): asserts value {
@@ -134,10 +143,10 @@ export async function sourceTask<T>(signals: (AbortSignal | undefined)[], timeou
   }
 }
 
-async function readResponse(response: Response, type: SourceRequest["responseType"], signal: AbortSignal) {
+async function readBytes(response: Response, limit: number, signal: AbortSignal) {
   const size = response.headers.get("content-length");
-  check(size === null || (/^\d+$/.test(size) && Number(size) <= responseLimit));
-  const bytes = new Uint8Array(responseLimit);
+  check(size === null || (/^\d+$/.test(size) && Number(size) <= limit));
+  const chunks: Uint8Array[] = [];
   let used = 0;
   if (response.body) {
     const reader = response.body.getReader();
@@ -148,8 +157,8 @@ async function readResponse(response: Response, type: SourceRequest["responseTyp
         const part = await reader.read();
         sourceActive(signal);
         if (part.done) break;
-        check(part.value.length > 0 && used + part.value.length <= bytes.length);
-        bytes.set(part.value, used);
+        check(part.value.length > 0 && used + part.value.length <= limit);
+        chunks.push(part.value);
         used += part.value.length;
       }
     } finally {
@@ -157,13 +166,56 @@ async function readResponse(response: Response, type: SourceRequest["responseTyp
       reader.releaseLock();
     }
   }
+  const out = new Uint8Array(used);
+  let offset = 0;
+  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
+  return out;
+}
+
+function asciiAt(bytes: Uint8Array, offset: number, text: string) {
+  if (bytes.length < offset + text.length) return false;
+  for (let i = 0; i < text.length; i++) if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  return true;
+}
+
+function validMediaBytes(bytes: Uint8Array, kind: "image" | "audio") {
+  if (bytes.length < 4) return false;
+  if (kind === "image") {
+    return (bytes.length >= 8 && bytes[0] === 0x89 && asciiAt(bytes, 1, "PNG\r\n\x1a\n")) ||
+      (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+      (bytes.length >= 6 && (asciiAt(bytes, 0, "GIF87a") || asciiAt(bytes, 0, "GIF89a"))) ||
+      (bytes.length >= 12 && asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WEBP")) ||
+      (bytes.length >= 12 && asciiAt(bytes, 4, "ftyp"));
+  }
+  return asciiAt(bytes, 0, "ID3") || asciiAt(bytes, 0, "fLaC") || asciiAt(bytes, 0, "OggS") ||
+    asciiAt(bytes, 0, "caff") ||
+    (bytes.length >= 12 && asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WAVE")) ||
+    (bytes.length >= 12 && asciiAt(bytes, 0, "FORM") && (asciiAt(bytes, 8, "AIFF") || asciiAt(bytes, 8, "AIFC"))) ||
+    (bytes.length >= 12 && asciiAt(bytes, 4, "ftyp")) ||
+    (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) ||
+    (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && (bytes[1] & 0x18) !== 0x08 && bytes[1] !== 0xff);
+}
+
+function mediaType(response: Response, kind: "image" | "audio") {
+  const raw = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (kind === "image") {
+    check(imageTypes.has(raw));
+    return raw;
+  }
+  check(audioTypes.has(raw));
+  return raw;
+}
+
+async function readResponse(response: Response, type: SourceRequest["responseType"], signal: AbortSignal) {
+  const bytes = await readBytes(response, responseLimit, signal);
+  const used = bytes.length;
   if (type === "base64") {
     let binary = "";
     for (let i = 0; i < used; i += 1024)
       binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 1024, used)));
     return btoa(binary);
   }
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   if (type === "text") return text;
   if (!used && (response.status === 204 || response.status === 205)) return null;
   const data: unknown = JSON.parse(text);
@@ -182,8 +234,12 @@ export class SourceRuntime {
   private grants: SourceGrants;
   private epoch = new AbortController();
   private readonly resets = new Set<() => void>();
+  private readonly invalidations = new Set<() => void>();
+  private readonly imageSlotListeners = new Set<() => void>();
   private disposed = false;
   private requests = 0;
+  private imageRequests = 0;
+  private audioRequests = 0;
   private pending = Promise.resolve();
   private queued = 0;
   private removal?: Promise<void>;
@@ -202,6 +258,22 @@ export class SourceRuntime {
   onReset(listener: () => void) {
     if (!this.disposed) this.resets.add(listener);
     return () => { this.resets.delete(listener); };
+  }
+
+  onInvalidate(listener: () => void) {
+    if (!this.disposed) this.invalidations.add(listener);
+    return () => { this.invalidations.delete(listener); };
+  }
+
+  onImageSlotFree(listener: () => void) {
+    if (!this.disposed) this.imageSlotListeners.add(listener);
+    return () => { this.imageSlotListeners.delete(listener); };
+  }
+
+  private invalidate() {
+    for (const listener of [...this.invalidations]) {
+      try { listener(); } catch { /* Cleanup must survive a failed observer. */ }
+    }
   }
 
   // Called by SourceGuest only when it actually loses retained closure state.
@@ -247,6 +319,38 @@ export class SourceRuntime {
         return { status: response.status, data };
       } finally {
         this.requests--;
+        if (response?.body && !response.body.locked) void response.body.cancel().catch(() => {});
+      }
+    });
+  }
+
+  async fetchMedia(url: string, kind: "image" | "audio", signal?: AbortSignal) {
+    check(typeof url === "string" && this.allows(url, "GET"));
+    const busy = kind === "image" ? this.imageRequests >= 4 : this.audioRequests >= 2;
+    if (busy) throw Object.assign(invalid(), { code: "BUSY" });
+    const limit = kind === "image" ? imageLimit : audioLimit;
+    const timeout = kind === "image" ? 12_000 : 30_000;
+    return sourceTask([this.signal, signal], timeout, async task => {
+      if (kind === "image") this.imageRequests++;
+      else this.audioRequests++;
+      let response: Response | undefined;
+      try {
+        response = await (this.services.fetch ?? fetch)(url, {
+          method: "GET", signal: task, redirect: "manual", credentials: "omit", cache: "no-store",
+        });
+        sourceActive(task);
+        check(!response.redirected && (!response.url || response.url === url) && response.status === 200);
+        const type = mediaType(response, kind);
+        const bytes = await readBytes(response, limit, task);
+        check(validMediaBytes(bytes, kind));
+        return { bytes, type };
+      } finally {
+        if (kind === "image") {
+          this.imageRequests--;
+          for (const listener of [...this.imageSlotListeners]) {
+            try { listener(); } catch {}
+          }
+        } else this.audioRequests--;
         if (response?.body && !response.body.locked) void response.body.cancel().catch(() => {});
       }
     });
@@ -298,8 +402,12 @@ export class SourceRuntime {
       this.epoch = new AbortController();
       previous.abort();
     }
+    this.invalidate();
   }
-  pause() { this.epoch.abort(); }
+  pause() {
+    this.epoch.abort();
+    this.invalidate();
+  }
   resume() {
     if (!this.disposed && this.signal.aborted) this.epoch = new AbortController();
   }
@@ -307,6 +415,8 @@ export class SourceRuntime {
     this.disposed = true;
     this.pause();
     this.resets.clear();
+    this.invalidations.clear();
+    this.imageSlotListeners.clear();
   }
   uninstall() {
     this.dispose();

@@ -96,6 +96,7 @@ export class Toneply {
     lyrics: track => this.files.lyrics(track),
     quality: track => this.plugins.session(trackSource(track) ?? "")?.policy().quality,
     resolve: (track, signal, quality) => this.music.resolve(track, signal, quality),
+    stageRemote: (track, url, signal) => this.plugins.stageRemote(track, url, signal),
     loadCloudLyrics: (track, signal) => this.music.lyrics(track, signal),
     outsideExcerpt: () => this.notify("当前为试听片段，这一句超出可播放范围。"),
     online: this.online,

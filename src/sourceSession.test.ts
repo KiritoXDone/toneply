@@ -1,3 +1,4 @@
+import { computed, effect } from "nsh";
 import { expect, test } from "nsh/test";
 import { isolatedSource } from "./sourceAdapter";
 import { requested, type SourcePolicy } from "./sourceData";
@@ -182,6 +183,14 @@ test("stream URLs and quality are validated before returning a minimal copy to t
   await expect(portable.resolve(track, signal())).rejects.toMatchObject({ reason: "denied" });
   portable.grant("network", true);
   expect(await portable.resolve(track, signal(), "hq")).toEqual({ url, quality: "hq", bitrate: 320000 });
+  const liveSource: Partial<MusicSource> = {
+    permissions,
+    async resolve() { return { url, live: true }; },
+  };
+  const livePortable = session(liveSource, true);
+  livePortable.grant("network", true);
+  await expect(livePortable.resolve(track, signal())).rejects.toMatchObject({ reason: "denied" });
+  livePortable.dispose();
   address = "https://api.first.test/v10/ungranted";
   await expect(portable.resolve(track, signal())).rejects.toMatchObject({ reason: "denied" });
   portable.grant("network", false);
@@ -189,11 +198,141 @@ test("stream URLs and quality are validated before returning a minimal copy to t
   expect((await portable.resolve(track, signal())).url).toBe(address);
   const native = session(source);
   for (address of ["file:///PRIVATE", "toneply:other", "data:,PRIVATE", "blob:test", "http://api.first.test/",
+    "https://localhost/a.mp3", "https://127.0.0.1/a.mp3",
     "https://user@api.first.test/", "https://api.first.test:81/", "https://api.first.test/#PRIVATE"]) {
     await expect(native.resolve(track, signal())).rejects.toMatchObject({ reason: "format" });
   }
   portable.dispose();
   native.dispose();
+});
+
+test("portable media staging and artwork load through redirect-safe blobs, queue bursts without starving audio, and never leak on epoch races", async () => {
+  const created: string[] = [], revoked: string[] = [];
+  const origCreate = URL.createObjectURL, origRevoke = URL.revokeObjectURL;
+  let seq = 0;
+  URL.createObjectURL = () => { const id = "blob:test-" + ++seq; created.push(id); return id; };
+  URL.revokeObjectURL = value => { revoked.push(value); };
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+  const mp3Bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x00]);
+  let reply: (input: string) => Promise<Response> | Response = () => new Response(pngBytes, {
+    status: 200, headers: { "content-type": "image/png" },
+  });
+  const runtime = new SourceRuntime("first", {}, { fetch: async input => reply(String(input)) });
+  const portable = new SourceSession({ runtime: "sources", key: "first", name: "第一", permissions }, runtime, digest);
+  portable.restore(2);
+  portable.enabled.set(true);
+  portable.resume();
+  try {
+    expect(portable.portableArtwork(url)).toBe("");
+    await expect(portable.stageRemote(url, signal())).rejects.toMatchObject({ reason: "denied" });
+    portable.grant("network", true);
+    // Burst 10 covers while also staging audio: all 10 must eventually load and audio must not starve.
+    const covers = Array.from({ length: 10 }, (_, i) => "https://api.first.test/v1/cover-" + i + ".png");
+    const audioURL = "https://api.first.test/v1/track.mp3";
+    reply = input => input === audioURL
+      ? new Response(mp3Bytes, { status: 200, headers: { "content-type": "audio/mpeg" } })
+      : new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } });
+    for (const cover of covers) expect(portable.portableArtwork(cover)).toBe("");
+    const staged = await portable.stageRemote(audioURL, signal());
+    expect(staged?.url).toMatch(/^blob:test-/);
+    await new Promise(done => setTimeout(done, 40));
+    for (const cover of covers) expect(portable.portableArtwork(cover)).toMatch(/^blob:test-/);
+    // Redirect must be rejected for audio staging.
+    reply = () => new Response("redirect", { status: 302, headers: { location: "https://evil.example/a.mp3" } });
+    await expect(portable.stageRemote(audioURL, signal())).rejects.toMatchObject({ reason: "network" });
+    // Epoch race: revoke & re-grant while an older fetch is still pending must never leak a blob.
+    const slow = pending<Response>();
+    let firstFetch = true;
+    reply = () => {
+      if (firstFetch) { firstFetch = false; return slow.promise; }
+      return new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } });
+    };
+    const raceURL = "https://api.first.test/v1/race.png";
+    portable.portableArtwork(raceURL);
+    portable.grant("network", false);
+    portable.grant("network", true);
+    portable.portableArtwork(raceURL);
+    slow.finish(new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } }));
+    await new Promise(done => setTimeout(done, 30));
+    expect(portable.portableArtwork(raceURL)).toMatch(/^blob:test-/);
+    portable.grant("network", false);
+    expect(portable.portableArtwork(raceURL)).toBe("");
+    // Every single created blob must be revoked with zero leaks.
+    expect(new Set(revoked)).toEqual(new Set(created));
+  } finally {
+    portable.dispose();
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+  }
+});
+
+test("portable artwork wakes mounted observers on grant, never thrashes past cache capacity, and recovers from busy slots", async () => {
+  const created: string[] = [], revoked: string[] = [];
+  const origCreate = URL.createObjectURL, origRevoke = URL.revokeObjectURL;
+  let seq = 0;
+  URL.createObjectURL = () => { const id = "blob:grid-" + ++seq; created.push(id); return id; };
+  URL.revokeObjectURL = value => { revoked.push(value); };
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+  let fetchCount = 0;
+  let mode: "instant" | "hold" = "instant";
+  const held: Array<ReturnType<typeof pending<Response>>> = [];
+  const runtime = new SourceRuntime("first", {}, { fetch: () => {
+    fetchCount++;
+    if (mode === "hold") {
+      const gate = pending<Response>();
+      held.push(gate);
+      return gate.promise;
+    }
+    return Promise.resolve(new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } }));
+  } });
+  const portable = new SourceSession({ runtime: "sources", key: "first", name: "第一", permissions }, runtime, digest);
+  portable.restore(2);
+  portable.enabled.set(true);
+  portable.resume();
+  let alive = true;
+  try {
+    // 1) Mounted observer before initial grant must wake up when network grant is enabled.
+    const firstURL = "https://api.first.test/v1/first.png";
+    const firstView = computed(() => portable.portableArtwork(firstURL));
+    const seen: string[] = [];
+    effect(() => { if (alive) seen.push(firstView()); });
+    expect(seen).toEqual([""]);
+    portable.grant("network", true);
+    await new Promise(done => setTimeout(done, 20));
+    expect(firstView()).toMatch(/^blob:grid-/);
+
+    // 2) 3 stuck old fetches during revoke+re-grant must NOT mark 5 new covers failed.
+    mode = "hold";
+    for (let i = 0; i < 3; i++) portable.portableArtwork("https://api.first.test/v1/stuck-" + i + ".png");
+    expect(held).toHaveLength(3);
+    portable.grant("network", false);
+    portable.grant("network", true);
+    mode = "instant";
+    const fresh = Array.from({ length: 5 }, (_, i) => "https://api.first.test/v1/fresh-" + i + ".png");
+    for (const item of fresh) portable.portableArtwork(item);
+    for (const gate of held) gate.finish(new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } }));
+    await new Promise(done => setTimeout(done, 40));
+    for (const item of fresh) expect(portable.portableArtwork(item)).toMatch(/^blob:grid-/);
+
+    // 3) Mounting 140 reactive covers (> 128 cache capacity) must finish cleanly without infinite thrashing.
+    fetchCount = 0;
+    const grid = Array.from({ length: 140 }, (_, i) => "https://api.first.test/v1/grid-" + i + ".png");
+    for (const item of grid) {
+      const cell = computed(() => portable.portableArtwork(item));
+      effect(() => { if (alive) cell(); });
+    }
+    await new Promise(done => setTimeout(done, 120));
+    const afterSettle = fetchCount;
+    await new Promise(done => setTimeout(done, 40));
+    expect(fetchCount).toBe(afterSettle);
+    expect(fetchCount).toBeLessThanOrEqual(140);
+  } finally {
+    alive = false;
+    portable.dispose();
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+  }
+  expect(new Set(revoked)).toEqual(new Set(created));
 });
 
 test("source home and saved rows strip provider-private fields and reject tracks from another catalog", async () => {

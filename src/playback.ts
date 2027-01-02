@@ -16,6 +16,7 @@ type Dependencies = {
   lyrics: (track: Track) => Promise<LyricDocument | undefined>;
   loadCloudLyrics?: (track: Track, signal: AbortSignal) => Promise<LyricDocument | undefined>;
   resolve?: StreamResolver;
+  stageRemote?: (track: Track, url: string, signal: AbortSignal) => Promise<Attachment | undefined>;
   quality?: (track: Track) => string | undefined;
   makePlayer?: (url: string, volume: number) => AudioPlayer;
   online: () => boolean;
@@ -275,13 +276,27 @@ export class Playback {
         }, 15000);
         const result = await this.dep.resolve(track, request.signal, this.selection.quality);
         if (generation !== this.generation || this.disposed || request.signal.aborted) return;
-        clearTimeout(this.loadTimer);
-        this.streamRequest = undefined;
         const { excerpt: segment, info, url: mediaURL } = readStream(result);
         if (generation !== this.generation) return;
         // Only this exact host-issued token denotes the bundled sample.
         if (mediaURL.startsWith("toneply:") && mediaURL !== "toneply:sample") throw new SourceError("format");
-        url = mediaURL === "toneply:sample" ? demoAudio : mediaURL;
+        if (mediaURL !== "toneply:sample" && this.dep.stageRemote) {
+          clearTimeout(this.loadTimer);
+          this.loadTimer = setTimeout(() => {
+            if (this.streamRequest === request) this.failSource("network");
+          }, 30000);
+          const staged = await this.dep.stageRemote(track, mediaURL, request.signal);
+          if (generation !== this.generation || this.disposed || request.signal.aborted) {
+            staged?.release();
+            return;
+          }
+          if (staged) {
+            this.attachment = staged;
+            url = staged.url;
+          } else url = mediaURL;
+        } else url = mediaURL === "toneply:sample" ? demoAudio : mediaURL;
+        clearTimeout(this.loadTimer);
+        this.streamRequest = undefined;
         if (info?.expiresAt !== undefined && info.expiresAt <= Date.now()) return this.renew();
         this.stream.set(info);
         if (info?.expiresAt !== undefined) this.watchExpiry(info.expiresAt, generation);

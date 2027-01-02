@@ -28,7 +28,10 @@ function Atmosphere() {
   const palette = computed(() => localPalette(p.track()));
   const art = computed(() => {
     const track = p.track(), chosen = app.sources.artwork(track);
-    if (chosen) return chosen;
+    if (chosen) {
+      const cover = app.sources.cover();
+      return cover ? app.plugins.displayArtwork(cover.source, chosen) : chosen;
+    }
     const src = track?.artwork;
     if (!src || (!app.online() && src.startsWith("https://"))) return "";
     return app.plugins.artwork(src, 32, track && trackSource(track));

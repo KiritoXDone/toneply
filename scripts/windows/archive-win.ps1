@@ -118,34 +118,16 @@ function Assert-NativePlayerGrants([Collections.IDictionary] $Grants) {
         throw 'Expected native audio and no WebView capability.'
     }
     $network = $Grants['network']
-    $hosts = @('music.163.com', '163cn.tv', 'p1.music.126.net', 'p2.music.126.net')
-    # NSH serializes scheme and pathPrefix as schemes and pathPrefixes.
-    # Pin both the editable manifest and the packaged grants to the same policy.
-    $getPrefixes = @{
-        'u.y.qq.com' = '/cgi-bin/musicu.fcg'
-        'c.y.qq.com' = '/splcloud/fcgi-bin/smartbox_new.fcg'
-        'qpic.y.qq.com' = '/music_cover/'
-        'y.gtimg.cn' = '/music/'
-        'mobiles.kugou.com' = '/api/v3/'
-        'm.kugou.com' = '/plist/index'
-        'imgessl.kugou.com' = '/'
-        'api.github.com' = @('/repos/Kindness-Net/toneply-plugins/contents/sources/',
-                             '/repos/Kindness-Net/toneply-themes/contents/v1/')
-        'raw.githubusercontent.com' = @('/Kindness-Net/toneply-plugins/main/sources/',
-                                        '/Kindness-Net/toneply-themes/main/v1/')
-    }
-    $sourceRules = Get-Content -Raw -LiteralPath (Join-Path $repo 'scripts/source-grants.json') |
+    # Public HTTPS 443 wildcard allows user-developed .toneplysource plugins
+    # (enforced per source by SourceRuntime) and future signed extensions.
+    # Frozen NSH 0.12 compat grants remain so published build 2/3 .nshpkg
+    # packages pass NSH's exact-match Capabilities::within() check.
+    $compat = Get-Content -Raw -LiteralPath (Join-Path $repo 'scripts/compat-nsh012-grants.json') |
         ConvertFrom-Json -AsHashtable
+    $hosts = @($compat['hosts'])
     $expected = @(
-        foreach ($sourceRule in $sourceRules) { $sourceRule }
-        @{ host = 'openapi.music.163.com'; methods = @('POST'); schemes = @('https')
-           port = 443; pathPrefixes = @('/openapi/music/basic/') }
-        @{ host = '*.music.126.net'; methods = @('GET'); schemes = @('https'); port = 443 }
-        foreach ($domain in $getPrefixes.Keys) {
-            foreach ($prefix in $getPrefixes[$domain]) {
-                @{ host = $domain; methods = @('GET'); schemes = @('https'); port = 443; pathPrefixes = @($prefix) }
-            }
-        }
+        @{ host = '*'; methods = @('GET', 'HEAD', 'POST'); schemes = @('https'); port = 443 }
+        foreach ($compatRule in $compat['http']) { $compatRule }
     )
     if ($network -isnot [Collections.IDictionary] -or $network.Count -ne 2 -or
         $network['hosts'] -isnot [array] -or $network['http'] -isnot [array] -or

@@ -46,6 +46,9 @@ export function repositoryTests(fixtures: Fixtures) {
       expect(rows[1]).toMatchObject({
         version: "0.1.0", build: 2, api: "1.0", playback: "catalog", grants: "无需额外权限", hosts: [],
       });
+      expect(rows[2]).toMatchObject({
+        key: "third", grants: "可访问任意 HTTPS 域名", hosts: [],
+      });
       for (const row of rows) await packageHeader(row);
     }
   });
@@ -147,9 +150,10 @@ export function releaseTest(encoded: string) {
       expect(fields.build >= 2).toBe(true);
       expect(fields.api).toBe("1.0");
       const { network } = capabilities;
-      const hosts = [...new Set([...network.hosts, ...network.http.map(rule => rule.host)])];
-      const labels = [hosts.length ? hosts.length + " 个网络域名" : "", capabilities.picker ? "选择文件" : "",
-        capabilities.openUrl ? "打开网页" : ""];
+      const anyHTTPS = network.http.some(rule => rule.host === "*");
+      const hosts = anyHTTPS ? [] : [...new Set([...network.hosts, ...network.http.map(rule => rule.host)])];
+      const labels = [anyHTTPS ? "可访问任意 HTTPS 域名" : hosts.length ? hosts.length + " 个网络域名" : "",
+        capabilities.picker ? "选择文件" : "", capabilities.openUrl ? "打开网页" : ""];
       expect(row).toMatchObject({
         key: fields.key, name: fields.name, version: fields.version, build: fields.build, api: fields.api,
         summary: fields.summary, size: fields.size, playback: fields.playback,

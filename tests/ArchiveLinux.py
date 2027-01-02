@@ -71,7 +71,8 @@ def fixture(app, project):
     grants = copy.deepcopy(project["capabilities"])
     grants.update(process={"execute": [], "exit": False, "env": []}, statusBar=False)
     for row in grants["network"]["http"]:
-        row["schemes"] = [row.pop("scheme")]
+        if "scheme" in row:
+            row["schemes"] = [row.pop("scheme")]
         if "pathPrefix" in row:
             row["pathPrefixes"] = [row.pop("pathPrefix")]
     (app / linux.GRANTS).write_text(json.dumps(grants))
