@@ -3,7 +3,7 @@ import { notices, readStream, SourceError, type Issue, type Stream } from "./aud
 import { trackSource, type Track } from "./media";
 import { permissionFor, requested, sourceResult, sourceTrack, type Grant, type SourcePolicy } from "./sourceData";
 import { SourceRuntime, sourceTask, validSourceHost } from "./sourceRuntime";
-import type { MusicSource, SourceIO, SourceOperation, SourceProfile, SourceServices } from "./source";
+import type { MediaQuery, MusicSource, SourceIO, SourceOperation, SourceProfile, SourceServices } from "./source";
 
 const maxArtworkBlobs = 128;
 const maxArtworkQueue = 128;
@@ -314,12 +314,7 @@ export class SourceSession {
     return data;
   }
 
-  async resolve(track: Track, signal: AbortSignal, quality?: string): Promise<Stream> {
-    const source = this.source;
-    if (!source.resolve) throw new SourceError("catalog");
-    if (this.needs("stream")) throw new SourceError("signIn");
-    if (quality && !source.qualities?.some(q => q.id === quality)) throw new SourceError("unavailable");
-    const raw = await this.invoke(signal, task => source.resolve!(sourceTrack(this.key, track), task, quality));
+  private validateStream(raw: Stream): Stream {
     const { url, preview, ...fields } = normalizeStream(raw);
     if (url !== "toneply:sample") {
       if (this.portable && (fields.live || !this.runtime.allows(url))) throw new SourceError("denied");
@@ -332,8 +327,29 @@ export class SourceSession {
     }
     return { url, ...(preview && { preview }), ...fields };
   }
+
+  async resolve(track: Track, signal: AbortSignal, quality?: string): Promise<Stream> {
+    const source = this.source;
+    if (!source.resolve) throw new SourceError("catalog");
+    if (this.needs("stream")) throw new SourceError("signIn");
+    if (quality && !source.qualities?.some(q => q.id === quality)) throw new SourceError("unavailable");
+    const raw = await this.invoke(signal, task => source.resolve!(sourceTrack(this.key, track), task, quality));
+    return this.validateStream(raw);
+  }
+
+  async findStream(query: MediaQuery, signal: AbortSignal, quality?: string): Promise<Stream | undefined> {
+    const source = this.source;
+    if (!source.findStream) return;
+    if (this.needs("stream")) return;
+    const requested = quality && source.qualities?.some(q => q.id === quality) ? quality : undefined;
+    const raw = await this.invoke(signal, task => source.findStream!(query, task, requested));
+    if (!raw) return;
+    return this.validateStream(raw);
+  }
 }
 function normalizeStream(raw: Stream): Stream {
   const { url, excerpt, info } = readStream(raw);
-  return { url, preview: excerpt, ...info };
+  if (!info) return { url, preview: excerpt };
+  const { source: _ignored, ...rest } = info;
+  return { url, preview: excerpt, ...rest };
 }

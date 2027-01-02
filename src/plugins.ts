@@ -12,6 +12,7 @@ import { isolatedSource } from "./sourceAdapter";
 import { SourceSession } from "./sourceSession";
 import { operations, type Grant } from "./sourceData";
 import type { SourcePrefs } from "./sourcePrefs";
+import { fallbackSearchQuery, rankFallbackCandidates } from "./streamFallback";
 
 export { sourceHostID, packageLimit, repositoryLimit };
 const prefix = sourceHostID + ".";
@@ -67,7 +68,7 @@ function signedManifest(bytes: Uint8Array) {
 function validSource(source: MusicSource) {
   const catalog = source?.catalog;
   return source?.runtime === "sources" && validSourceKey(source.key) && !!source.name?.trim() &&
-    source.name.length <= 80 && [source.resolve, source.lyrics, source.findLyrics, source.findCover,
+    source.name.length <= 80 && [source.resolve, source.findStream, source.lyrics, source.findLyrics, source.findCover,
       source.account?.search, ...operations.map(op => source.actions?.[op]), catalog?.charts, catalog?.recommendations,
       catalog?.songs, catalog?.searchSongs, catalog?.searchCollections, catalog?.suggest, catalog?.resolveShare,
       catalog?.song]
@@ -418,11 +419,75 @@ export class Plugins {
     if (!entry || !this.online(entry.key) || !cleanArt(url, entry.key)) return "";
     return entry.portable ? entry.portableArtwork(url) : url;
   }
-  stageRemote(track: Track, url: string, signal: AbortSignal) {
-    const key = trackSource(track);
-    const entry = key ? this.session(key) : undefined;
+  stageRemote(track: Track, url: string, signal: AbortSignal, sourceKey?: string) {
+    const key = sourceKey ?? trackSource(track);
+    if (!key || key === "local") return Promise.resolve(undefined);
+    const entry = this.session(key);
     if (!entry || !entry.portable) return Promise.resolve(undefined);
     return entry.stageRemote(url, signal);
+  }
+  fallbackProviders() {
+    return this.list().filter(source => !!(source.findStream || (source.resolve && source.catalog?.searchSongs)));
+  }
+  async resolveFallback(
+    track: Track,
+    signal: AbortSignal,
+    options: { order?: readonly string[]; localTracks?: readonly Track[]; quality?: string },
+  ): Promise<Stream | undefined> {
+    const primary = trackSource(track);
+    const order = options.order !== undefined
+      ? options.order
+      : ["local", ...this.enabled().map(source => source.key)];
+    const queryText = fallbackSearchQuery(track);
+    const mediaQuery = {
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      duration: track.duration,
+      id: track.id,
+    };
+    for (const key of order) {
+      if (signal.aborted) return;
+      if (key === primary) continue;
+      if (key === "local") {
+        const localRows = options.localTracks ?? [];
+        const best = rankFallbackCandidates(track, localRows, 1)[0];
+        if (best) return { url: "toneply:local:" + best.id, source: "local" };
+        continue;
+      }
+      const entry = this.session(key);
+      if (!entry || !entry.enabled() || !this.online(key)) continue;
+      if (entry.portable && entry.source.permissions?.network?.length && !entry.allows("network")) continue;
+      if (entry.source.findStream) {
+        try {
+          const stream = await entry.findStream(mediaQuery, signal, entry.policy().quality ?? options.quality);
+          if (signal.aborted) return;
+          if (stream && !stream.preview) return { ...stream, source: key };
+        } catch {
+          if (signal.aborted) return;
+        }
+      }
+      if (!entry.source.resolve || !entry.source.catalog?.searchSongs || entry.needs("stream") || !queryText) continue;
+      try {
+        const raw = await entry.invoke(signal, task => entry.source.catalog!.searchSongs!(queryText, 0, 10, task));
+        if (signal.aborted) return;
+        const rows = (Array.isArray(raw) ? raw : raw.rows).filter(row => trackSource(row) === key);
+        const matches = rankFallbackCandidates(track, rows, 2);
+        for (const candidate of matches) {
+          if (signal.aborted) return;
+          try {
+            const stream = await entry.resolve(candidate, signal, entry.policy().quality);
+            if (signal.aborted) return;
+            if (stream && !stream.preview) return { ...stream, source: key };
+          } catch {
+            if (signal.aborted) return;
+          }
+        }
+      } catch {
+        if (signal.aborted) return;
+      }
+    }
+    return undefined;
   }
   catalogOnly(key?: string) {
     const item = this.session(key);

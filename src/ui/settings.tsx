@@ -1,4 +1,4 @@
-import { appInfo, cleanup, keymap, Scroll, signal, Text, View, type JSX } from "nsh";
+import { appInfo, cleanup, computed, keymap, Scroll, signal, Text, View, type JSX } from "nsh";
 import { ArtworkCache } from "toneply-native";
 import { Window } from "nsh/desktop";
 import { Dialog } from "nsh/base";
@@ -72,6 +72,72 @@ function ProviderSettings() {
   return settings({ c, row, Option, Pill });
 }
 
+function FallbackOrder() {
+  const app = useApp(), plugins = app.plugins;
+  const available = computed(() => [
+    { key: "local", name: "本机音乐", active: true },
+    ...plugins.fallbackProviders().map(source => ({
+      key: source.key, name: source.name, active: plugins.isEnabled(source.key),
+    })),
+  ]);
+  const selected = computed(() => {
+    const custom = app.prefs().fallbackSources;
+    const known = new Set(available().map(item => item.key));
+    if (custom !== undefined) return custom.filter(key => known.has(key));
+    return available().filter(item => item.active).map(item => item.key);
+  });
+  const ordered = computed(() => {
+    const map = new Map(available().map(item => [item.key, item]));
+    const first = selected().map(key => map.get(key)!).filter(Boolean);
+    const chosen = new Set(selected());
+    const rest = available().filter(item => !chosen.has(item.key));
+    return [...first, ...rest];
+  });
+  function toggle(key: string, next: boolean) {
+    const current = selected();
+    const updated = next ? [...current.filter(k => k !== key), key] : current.filter(k => k !== key);
+    app.change({ fallbackSources: updated });
+  }
+  function move(key: string, delta: -1 | 1) {
+    const list = [...selected()];
+    const index = list.indexOf(key);
+    const next = index + delta;
+    if (index < 0 || next < 0 || next >= list.length) return;
+    [list[index], list[next]] = [list[next], list[index]];
+    app.change({ fallbackSources: list });
+  }
+  return <View testID="fallback-order" style={{ marginHorizontal: 15, paddingVertical: 10, gap: 6,
+    borderBottomWidth: app.online() && !!plugins.active()?.settings ? 1 : 0, borderBottomColor: c().rule }}>
+    <View style={{ ...row, gap: 8 }}>
+      <Text style={{ ...uiFont, fontSize: textSize(12), fontWeight: 600, color: c().dim }}>替补来源优先级</Text>
+      <Spacer />
+      <If when={app.prefs().fallbackSources !== undefined}>
+        <Pill id="fallback-reset-order" text="恢复默认顺序" height={24} font={11}
+          onPress={() => app.change({ fallbackSources: undefined })} />
+      </If>
+    </View>
+    <Each of={ordered()} key={item => item.key}>{item => {
+      const checked = () => selected().includes(item().key);
+      const pos = () => selected().indexOf(item().key);
+      return <View style={{ ...row, gap: 8, minHeight: 34, paddingVertical: 2 }}>
+        <Switch id={"fallback-source-" + item().key} text={"允许" + item().name + "作为替补来源"}
+          checked={checked()} change={next => toggle(item().key, next)} />
+        <Text style={{ ...uiFont, ...ellipsis, flex: 1, minWidth: 0, fontSize: textSize(13), color: checked() ? c().ink : c().dim }}>
+          {item().name + (item().active ? "" : " · 未启用")}
+        </Text>
+        <If when={checked()}>
+          <IconButton id={"fallback-up-" + item().key} name="left" label={"上移" + item().name} size={13} box={24}
+            disabled={pos() <= 0} style={{ transform: [{ rotate: "90deg" }] }}
+            onPress={() => move(item().key, -1)} />
+          <IconButton id={"fallback-down-" + item().key} name="left" label={"下移" + item().name} size={13} box={24}
+            disabled={pos() < 0 || pos() >= selected().length - 1} style={{ transform: [{ rotate: "-90deg" }] }}
+            onPress={() => move(item().key, 1)} />
+        </If>
+      </View>;
+    }}</Each>
+  </View>;
+}
+
 function Sources(props: { open: () => void }) {
   const app = useApp(), plugins = app.plugins;
   const trust = "签名插件与应用共享权限。独立音源在隔离环境中运行，按来源单独授权。";
@@ -134,7 +200,14 @@ function Sources(props: { open: () => void }) {
       <Toggle id="online" text="允许联网" checked={app.prefs().online}
         detail={plugins.list().length ? "关闭后暂停所有来源的联网，保留各自的启用状态。" :
           "打开插件仓库时读取官方目录。安装插件前会先征得确认。"}
-        change={online => app.change({ online })} last={!app.online() || !plugins.active()?.settings} />
+        change={online => app.change({ online })} last={!plugins.list().length && (!app.online() || !plugins.active()?.settings)} />
+      <If when={plugins.list().length}>
+        <Toggle id="stream-fallback" text="灰歌 / 试听自动跨源替补" checked={app.prefs().streamFallback === true}
+          detail="主来源无法播放或仅返回试听片段时，自动从本机曲库及其他已启用来源匹配完整音频。"
+          change={streamFallback => app.change({ streamFallback })}
+          last={app.prefs().streamFallback !== true && (!app.online() || !plugins.active()?.settings)} />
+        <If when={app.prefs().streamFallback === true}><FallbackOrder /></If>
+      </If>
       <Each of={plugins.list()} key={source => source.key}>{item =>
         <If when={app.online() && plugins.active() === item() && !!item().settings}><ProviderSettings /></If>
       }</Each>

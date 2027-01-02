@@ -12,11 +12,12 @@ type Attachment = { url: string; release: () => void };
 type Loop = { start: number; end: number };
 type Dependencies = {
   open: (track: Track) => Promise<Attachment>;
+  openLocalById?: (id: string) => Promise<Attachment | undefined>;
   cancelOpen?: () => void;
   lyrics: (track: Track) => Promise<LyricDocument | undefined>;
   loadCloudLyrics?: (track: Track, signal: AbortSignal) => Promise<LyricDocument | undefined>;
   resolve?: StreamResolver;
-  stageRemote?: (track: Track, url: string, signal: AbortSignal) => Promise<Attachment | undefined>;
+  stageRemote?: (track: Track, url: string, signal: AbortSignal, source?: string) => Promise<Attachment | undefined>;
   quality?: (track: Track) => string | undefined;
   makePlayer?: (url: string, volume: number) => AudioPlayer;
   online: () => boolean;
@@ -278,14 +279,25 @@ export class Playback {
         if (generation !== this.generation || this.disposed || request.signal.aborted) return;
         const { excerpt: segment, info, url: mediaURL } = readStream(result);
         if (generation !== this.generation) return;
-        // Only this exact host-issued token denotes the bundled sample.
-        if (mediaURL.startsWith("toneply:") && mediaURL !== "toneply:sample") throw new SourceError("format");
-        if (mediaURL !== "toneply:sample" && this.dep.stageRemote) {
+        // Only host-issued tokens denote the bundled sample or a verified local fallback.
+        if (mediaURL.startsWith("toneply:local:")) {
+          if (info?.source !== "local" || !this.dep.openLocalById) throw new SourceError("format");
+          const stagedLocal = await this.dep.openLocalById(mediaURL.slice("toneply:local:".length));
+          if (generation !== this.generation || this.disposed || request.signal.aborted) {
+            stagedLocal?.release();
+            return;
+          }
+          if (!stagedLocal) throw new SourceError("unavailable");
+          this.attachment = stagedLocal;
+          url = stagedLocal.url;
+        } else if (mediaURL.startsWith("toneply:") && mediaURL !== "toneply:sample") {
+          throw new SourceError("format");
+        } else if (mediaURL !== "toneply:sample" && this.dep.stageRemote) {
           clearTimeout(this.loadTimer);
           this.loadTimer = setTimeout(() => {
             if (this.streamRequest === request) this.failSource("network");
           }, 30000);
-          const staged = await this.dep.stageRemote(track, mediaURL, request.signal);
+          const staged = await this.dep.stageRemote(track, mediaURL, request.signal, info?.source);
           if (generation !== this.generation || this.disposed || request.signal.aborted) {
             staged?.release();
             return;
@@ -544,7 +556,7 @@ export class Playback {
   disconnect(expired = false, source?: string) {
     const track = this.track();
     this.invalidateLyrics(source);
-    if (!track || !isCloudTrack(track) || (source !== undefined && source !== trackSource(track))) return;
+    if (!track || !isCloudTrack(track) || (source !== undefined && source !== trackSource(track) && source !== this.stream()?.source)) return;
     const active = this.intended() || !!this.problem();
     this.hold(this.estimatedTime());
     this.stopEngine();

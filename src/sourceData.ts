@@ -16,7 +16,7 @@ export const operations = [
 ] as const satisfies readonly SourceOperation[];
 export const sourceOperations: readonly string[] = [
   ...operations, "charts", "recommendations", "songs", "searchSongs", "searchCollections", "suggest",
-  "song", "resolveShare", "stream", "lyrics", "findLyrics", "findCover",
+  "song", "resolveShare", "stream", "findStream", "lyrics", "findLyrics", "findCover",
 ];
 
 export const writes = new Set<SourceOperation>([

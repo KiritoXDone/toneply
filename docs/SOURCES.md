@@ -1,6 +1,6 @@
 # Toneply 音源开发指南
 
-本文对应 **Toneply 0.1.4、build 6、扩展 API 1.0、运行时 `sources`**。音源包独立编号，最低构建号为 2。签名包从 `sources/` 渠道分发，旧版 `v1/` 目录及 build 1 的包不可用。
+本文对应 **Toneply 0.1.5、build 7、扩展 API 1.0、运行时 `sources`**。音源包独立编号，最低构建号为 2。签名包从 `sources/` 渠道分发，旧版 `v1/` 目录及 build 1 的包不可用。
 
 宿主负责搜索、导航、播放队列、音频输出和用户确认。音源可以只做一件事，例如按需匹配歌词。未安装音源时，本机音乐仍可使用。
 
@@ -211,6 +211,7 @@ export default function activate(api: SourceHost) {
 - `Stream.url` 使用获准的 HTTPS 地址，不带账号信息、非默认端口或片段。独立包还要通过自身 GET 规则，并由宿主以禁用重定向的方式校验音频格式与魔数后载入播放（单曲音频上限 64 MiB，封面图片上限 8 MiB，封面与业务/播放分池并发）。`toneply:sample` 专用于宿主内置原创试听。地址仅交给播放器，队列和曲库保留稳定 ID。可选 `expiresAt` 使用 Unix 毫秒，播放中到期会重新解析，暂停时不主动刷新。收到新的解析请求时重新核对播放资格。
 - 试听音频由服务端预先裁剪，`preview: { start, end }` 用原曲的绝对秒数，满足 `0 ≤ start < end ≤ 86400`。直播（`live: true`，不可定位且不能与试听并用）仅适用于签名扩展，独立音源不支持未缓冲直播流。详见[流校验](../src/audioSource.ts)与[播放器](../src/playback.ts)。
 - 本来源曲目通过 `lyrics({ track })` 查询。独立包返回 `{ lrc, translation? }` 或 `null`，签名扩展返回符合 [LyricDocument](../src/lyrics.ts) 的对象或 `undefined`。按需匹配使用 `findLyrics` 或 `findCover`，输入直接为 `{ title, artist, album, duration }`。不会提供本机路径、音频、播放地址或曲目 ID。匹配不确定时返回空结果。封面 URL 必须通过当前来源的 GET 规则。
+- 跨源替补播放可使用可选的 `findStream(query, signal, quality?)`（独立包操作名 `findStream`），输入 `{ title, artist, album, duration, id? }` 与可选档位，返回完整（非试听）的 `Stream` 或空值。未实现 `findStream` 的可播放来源也可由宿主在用户开启「灰歌 / 试听自动跨源替补」后自动通过 `searchSongs` 与 `resolve` 匹配替补。
 - 歌词匹配可撤销。切歌、同一首重新开始、失去授权或账号失效后，迟到的匹配不能覆盖当前内容。主题选择订阅 `sources` 时只能读取[裁剪后的来源和播放摘要](../src/themes/sources.ts)，不会取得账号、凭据、请求、播放地址或过期时间。需要确认的动作交给宿主面板。
 
 ## 生命周期、资源与错误

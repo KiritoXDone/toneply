@@ -1,6 +1,6 @@
 # Toneply 叠音文档
 
-[下载 0.1.4](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.4) · [项目首页](../README.zh-CN.md)
+[下载 0.1.5](https://github.com/KiritoXDone/toneply/releases/tag/v0.1.5) · [项目首页](../README.zh-CN.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |

@@ -1,4 +1,4 @@
-import type { Track } from "./media";
+import { validSourceKey, type Track } from "./media";
 
 export type Excerpt = { start: number; end: number };
 /** Facts supplied by the source for this rendition, never inferred from a URL. */
@@ -14,6 +14,8 @@ export type StreamInfo = {
   expiresAt?: number;
   /** An unseekable live stream. Cannot be combined with a preview. */
   live?: boolean;
+  /** Host-assigned key of the fallback source ("local" or another source key) when substituted. */
+  source?: string;
 };
 export type Stream = StreamInfo & {
   url: string;
@@ -65,7 +67,7 @@ export function readStream(stream: Stream) {
 
 function projectStream(stream: Stream) {
   if (!stream || typeof stream !== "object") throw new SourceError("format");
-  const { url, preview, quality, format, bitrate, sampleRate, bitDepth, expiresAt, live } = stream;
+  const { url, preview, quality, format, bitrate, sampleRate, bitDepth, expiresAt, live, source } = stream;
   if (typeof url !== "string" || !url) throw new SourceError("format");
   let excerpt: Excerpt | undefined;
   if (preview !== undefined) {
@@ -84,6 +86,10 @@ function projectStream(stream: Stream) {
   if (expiresAt !== undefined) {
     if (!Number.isSafeInteger(expiresAt)) throw new SourceError("format");
     info.expiresAt = expiresAt;
+  }
+  if (source !== undefined) {
+    if (source !== "local" && !validSourceKey(source)) throw new SourceError("format");
+    info.source = source;
   }
   return { url, excerpt, info: Object.keys(info).length ? Object.freeze(info) : undefined };
 }

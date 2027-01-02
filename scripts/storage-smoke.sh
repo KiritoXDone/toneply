@@ -11,7 +11,7 @@ work=$(mktemp -d "$root/.nsh/storage.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir "$work/src" "$work/tests"
-cp src/media.ts src/library.ts src/queue.ts src/shortcuts.ts src/desktopPlatform.ts src/sourceRuntime.ts src/sourcePrefs.ts src/sourceData.ts src/source.ts src/audioSource.ts src/lyrics.ts "$work/src/"
+cp src/media.ts src/library.ts src/queue.ts src/shortcuts.ts src/streamFallback.ts src/desktopPlatform.ts src/sourceRuntime.ts src/sourcePrefs.ts src/sourceData.ts src/source.ts src/audioSource.ts src/lyrics.ts "$work/src/"
 cp tests/StorageProbe.tsx "$work/tests/"
 cp tsconfig.json "$work/"
 cd "$work"

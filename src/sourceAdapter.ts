@@ -81,6 +81,10 @@ export function isolatedSource(pkg: SourcePackage, runtime: SourceRuntime): Musi
     catalog, actions,
     resolve: supports("stream") ? async (track, signal, quality) =>
       await call("stream", { track: readTrack(track), quality }, signal) as Stream : undefined,
+    findStream: supports("findStream") ? async (query, signal, quality) => {
+      const raw = await call("findStream", { query, quality }, signal);
+      return raw == null ? undefined : raw as Stream;
+    } : undefined,
     lyrics: supports("lyrics") ? async (track, signal) =>
       lyrics(await call("lyrics", { track: readTrack(track) }, signal)) : undefined,
     findLyrics: supports("findLyrics") ? async (query, signal) => lyrics(await call("findLyrics", query, signal)) : undefined,

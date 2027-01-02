@@ -86,6 +86,8 @@ function Extras() {
       ] },
       !!source && !!source.qualities?.length &&
         { label: "音质与播放…", onSelect: () => app.sources.open(key, "quality") },
+      !!track && !!key && app.plugins.accepts(track) && (app.local().length > 0 || app.plugins.enabled().some(item => item.key !== key && !!(item.findStream || (item.resolve && item.catalog?.searchSongs)))) &&
+        { label: "从其他来源替补播放", onSelect: () => app.playWithFallback(track) },
       !!source && !!source.actions?.comments &&
         { label: "查看评论…", onSelect: () => app.sources.open(key, "comments", undefined, track) },
       !!source && !!source.actions?.devices &&

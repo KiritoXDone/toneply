@@ -3,7 +3,7 @@
 // their account credentials and transient media URLs out of the library.
 import type { JSX } from "nsh";
 import type { CollectionKind, CollectionRef, Track } from "./media";
-import type { StreamResolver } from "./audioSource";
+import type { Stream, StreamResolver } from "./audioSource";
 import type { LyricDocument } from "./lyrics";
 
 export type Link = { kind: CollectionKind | "song"; id: number };
@@ -138,6 +138,8 @@ export interface MusicSource {
   readonly qualities?: readonly Quality[];
   readonly shareHosts?: readonly string[];
   readonly resolve?: StreamResolver;
+  /** Optional cross-source stream matcher for host-managed fallback resolution. */
+  findStream?(query: MediaQuery, signal: AbortSignal, quality?: string): Promise<Stream | undefined>;
   /** For tracks owned by this source. Independent lookups use an explicit user action. */
   lyrics?(track: Track, signal: AbortSignal): Promise<LyricDocument | undefined>;
   findLyrics?(query: MediaQuery, signal: AbortSignal): Promise<LyricDocument | undefined>;

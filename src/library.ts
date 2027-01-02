@@ -1,5 +1,6 @@
 import { sourcePrefs, type SourcePrefs } from "./sourcePrefs";
 import { sanitizeShortcuts, type ShortcutOverrides } from "./shortcuts";
+import { sanitizeFallbackSources } from "./streamFallback";
 import { validSourceHost } from "./sourceRuntime";
 import { Storage } from "nsh";
 import { mkdir, readFile, rename, writeFile } from "fs/promises";
@@ -22,6 +23,8 @@ export type Preferences = {
   source?: string;
   sources?: SourcePrefs;
   shortcuts?: ShortcutOverrides;
+  streamFallback?: boolean;
+  fallbackSources?: string[];
   appIcon: AppIcon;
   theme: "system" | "light" | "dark";
   translation: boolean;
@@ -116,10 +119,13 @@ function savedCollection(row: CollectionRef): CollectionRef {
 
 function savedPreferences(p: Preferences): Preferences {
   const shortcuts = sanitizeShortcuts(p.shortcuts);
+  const fallbackSources = sanitizeFallbackSources(p.fallbackSources, validSourceKey);
   return {
     source: validSourceKey(p.source) ? p.source : undefined,
     sources: sourcePrefs(p.sources),
     ...(shortcuts ? { shortcuts } : {}),
+    ...(p.streamFallback === true ? { streamFallback: true } : {}),
+    ...(fallbackSources !== undefined ? { fallbackSources } : {}),
     appIcon: p.appIcon === "ivory" || p.appIcon === "vermilion" ? p.appIcon : "ink",
     theme: p.theme === "light" || p.theme === "dark" ? p.theme : "system",
     translation: p.translation !== false, autoHide: p.autoHide !== false,

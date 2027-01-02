@@ -11,6 +11,7 @@ import { LocalSession, chooseFiles, pickLyrics, selectedPath } from "./local";
 import { onDevice, singleWindow } from "./desktopPlatform";
 import { clamp, cloudID, collectionSource, firstPlay, trackSource, type CollectionRef, type Track } from "./media";
 import { Plugins, readPackage } from "./plugins";
+import { SourceError, type Stream } from "./audioSource";
 import { SourceCenter } from "./sourceCenter";
 import { readSourceFile } from "./sourceFiles";
 import type { ExtensionsModule } from "nsh/extensions";
@@ -92,11 +93,15 @@ export class Toneply {
   readonly player = new Playback({
     userCommand: () => this.cancelPendingPlay(),
     open: track => this.files.open(track),
+    openLocalById: id => {
+      const target = this.local().find(item => item.id === id);
+      return target ? this.files.open(target) : Promise.resolve(undefined);
+    },
     cancelOpen: () => this.files.cancelOpen(),
     lyrics: track => this.files.lyrics(track),
     quality: track => this.plugins.session(trackSource(track) ?? "")?.policy().quality,
-    resolve: (track, signal, quality) => this.music.resolve(track, signal, quality),
-    stageRemote: (track, url, signal) => this.plugins.stageRemote(track, url, signal),
+    resolve: (track, signal, quality) => this.resolveStream(track, signal, quality),
+    stageRemote: (track, url, signal, source) => this.plugins.stageRemote(track, url, signal, source),
     loadCloudLyrics: (track, signal) => this.music.lyrics(track, signal),
     outsideExcerpt: () => this.notify("当前为试听片段，这一句超出可播放范围。"),
     online: this.online,
@@ -124,6 +129,7 @@ export class Toneply {
   private importCount = 0;
   private selection = 0;
   private imported = false;
+  private forceFallbackTrack?: string;
   private readonly startUp: Promise<void>;
 
   constructor(private readonly repo = new Repository(), runtime?: ExtensionsModule) {
@@ -808,6 +814,44 @@ export class Toneply {
       if (serial === this.player.serial() && document) this.player.useLyrics(document);
     } catch (e) { this.notify(e instanceof Error ? e.message : "无法打开歌词"); }
   }
+  private async resolveStream(track: Track, signal: AbortSignal, quality?: string): Promise<Stream> {
+    const forced = this.forceFallbackTrack === track.id;
+    if (forced) this.forceFallbackTrack = undefined;
+    const tryFallback = () => this.plugins.resolveFallback(track, signal, {
+      order: this.prefs().fallbackSources,
+      localTracks: this.local(),
+      quality,
+    });
+    if (forced) {
+      const alt = await tryFallback();
+      if (alt) return alt;
+      this.notify("未在其他来源找到可播放的完整替补版本");
+    }
+    const allowFallback = !forced && this.prefs().streamFallback === true;
+    try {
+      const stream = await this.music.resolve(track, signal, quality);
+      if (stream.preview && allowFallback) {
+        const alt = await tryFallback();
+        if (alt) return alt;
+      }
+      return stream;
+    } catch (error) {
+      const recoverable = error instanceof SourceError &&
+        ["unavailable", "signIn", "expired", "denied", "unmatched"].includes(error.reason);
+      if (recoverable && allowFallback) {
+        const alt = await tryFallback();
+        if (alt) return alt;
+      }
+      throw error;
+    }
+  }
+
+  playWithFallback(track: Track) {
+    this.forceFallbackTrack = track.id;
+    if (this.player.track()?.id === track.id) this.player.retry();
+    else this.player.start([track]);
+  }
+
   openTrack(track: Track) {
     const id = cloudID(track);
     if (id && this.plugins.accepts(track)) void this.external("song", id, trackSource(track));
@@ -835,8 +879,13 @@ export class Toneply {
       this.player.enqueue([track], next);
       this.notify(next ? "已设为下一首" : "已加入播放队列");
     };
+    const canFallback = active && playable && (
+      this.local().length > 0 ||
+      this.plugins.enabled().some(item => item.key !== key && !!(item.findStream || (item.resolve && item.catalog?.searchSongs)))
+    );
     void this.menu([
       active && { label: this.plugins.name(key) + " · 曲目选项…", onSelect: () => this.sources.forTrack(track) },
+      canFallback && { label: "从其他来源替补播放", onSelect: () => this.playWithFallback(track) },
       playable && { label: "下一首播放", onSelect: () => add(true) },
       playable && { label: "加入播放队列", onSelect: () => add(false) },
       persistent(track) && { label: "添加到歌单", submenu: [

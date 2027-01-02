@@ -288,6 +288,9 @@ export function CloudBadge(props: { stage?: boolean }) {
   const quality = () => !!provider()?.qualities?.length;
   const label = () => {
     const facts = app.player.streamInfo();
+    if (facts?.source) {
+      return "由" + (facts.source === "local" ? "本机" : app.plugins.name(facts.source)) + "替补";
+    }
     return app.player.excerpt() ? "试听片段" : facts?.live ? "直播" :
       facts?.format?.toUpperCase() ?? (provider()?.qualities?.find(q => q.id === facts?.quality)?.label || "");
   };
@@ -351,7 +354,7 @@ export function PlayerBar() {
               </View>
             </View>
             <If when={width() >= 1030 && p.isCloud() && !p.excerpt() &&
-              !!app.plugins.forKey(trackSource(track()))?.qualities?.length}><CloudBadge /></If>
+              (!!p.streamInfo()?.source || !!app.plugins.forKey(trackSource(track()))?.qualities?.length)}><CloudBadge /></If>
             <Heart track={track()} />
           </>}
         </If>

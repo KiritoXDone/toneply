@@ -19,7 +19,7 @@ Linux 单端预览只接受手动分支验证。下载 `Toneply-<版本>-linux-x
 | 手动运行，勾选 `create_release` | 仅接受已推送且版本匹配的标签，创建草稿，等待维护者确认 |
 | 推送新的 `v*` 标签 | 校验版本后构建，默认创建草稿。只有仓库变量 `TONEPLY_AUTO_PUBLISH` 为 `true` 时才直接发布 |
 
-1. 核对 [nsh.json](../nsh.json) 的版本和构建号、README 下载地址、[第三方声明](THIRD_PARTY_NOTICES.txt)和[源码说明模板](SOURCE.txt)。当前清单为 `0.1.4`、build `6`。依赖更新后重新核对三个目标的组件和许可。
+1. 核对 [nsh.json](../nsh.json) 的版本和构建号、README 下载地址、[第三方声明](THIRD_PARTY_NOTICES.txt)和[源码说明模板](SOURCE.txt)。当前清单为 `0.1.5`、build `7`。依赖更新后重新核对三个目标的组件和许可。
 2. 在预定提交上选 `all` 验证。下载 `Toneply-<版本>` 并解开外层 ZIP，依照下文核验九个文件。汇总产物保留 14 天。`intermediate-*` 是打包中间结果，`linux-evidence` 是 Linux 短测记录，两者均保留 7 天，单独供排查问题使用。
 3. 核对源码链接。**分支预览包用触发本次运行的完整提交 SHA**。即使复用版本号，也能从四个包里的 `SOURCE.txt` 下载本次构建的源码、浏览源码树和打开同一提交的构建说明。标签构建使用与版本匹配的 `v<版本>`。
 4. 正式发布时确认主分支已包含待发布提交，再创建并单独推送对应的新版本标签。版本号必须与清单完全匹配。已有的 `v0.1.0` 标签和发行附件保持原样。下文文件名以当前清单为例，具体附件以各次构建为准。
@@ -31,11 +31,11 @@ Linux 单端预览只接受手动分支验证。下载 `Toneply-<版本>-linux-x
 
 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)使用同一个 [native-shell/setup-nsh v1](https://github.com/native-shell/setup-nsh/tree/269495faecf8b94f9a92de3e40027f4d4f604bfe)，固定到提交 `269495faecf8b94f9a92de3e40027f4d4f604bfe`，输入 `version: '0.12.0'`。三个目标都使用 Rust `1.101.0`。
 
-| 运行器 | Rust 宿主 | 最终应用包（以 0.1.4 为例） |
+| 运行器 | Rust 宿主 | 最终应用包（以 0.1.5 为例） |
 | --- | --- | --- |
-| `macos-15` | `aarch64-apple-darwin` | `Toneply-0.1.4-macos-arm64.zip` |
-| `windows-2025` | `x86_64-pc-windows-gnu` | `Toneply-0.1.4-windows-x64.zip`、`Toneply-0.1.4-windows-x64-setup.exe` |
-| `ubuntu-24.04` | `x86_64-unknown-linux-gnu` | `Toneply-0.1.4-linux-x64.tar.gz` |
+| `macos-15` | `aarch64-apple-darwin` | `Toneply-0.1.5-macos-arm64.zip` |
+| `windows-2025` | `x86_64-pc-windows-gnu` | `Toneply-0.1.5-windows-x64.zip`、`Toneply-0.1.5-windows-x64-setup.exe` |
+| `ubuntu-24.04` | `x86_64-unknown-linux-gnu` | `Toneply-0.1.5-linux-x64.tar.gz` |
 
 [工具校验脚本](../scripts/verify-release-tools.py)先将发布方的摘要清单与仓库固定的 [NSH SDK 摘要](https://github.com/longbridge/nsh/releases/expanded_assets/v0.12.0)及 [Windows 安装编译器摘要](https://github.com/huacnlee/nsh-setup/releases/expanded_assets/v0.1.2)比对。工作流禁用跨运行缓存并拒绝已有的本地工具缓存。setup-nsh 负责下载、核对压缩包、解压和设置 PATH。接着校验 Action 输出的版本、标签、缓存状态和实际 CLI 路径，运行 `nsh --version`，并在 Windows 核对 Action 报告的 NSH Setup 版本及 ISCC 的实际路径。
 
@@ -106,18 +106,18 @@ python3 -B scripts/release-assets.py collect release --tag "v$version" --complet
 
 ## 下载后检查
 
-把本平台的包和同名 `.sha256` 放在同一目录，保留原文件名。以下命令以 0.1.4 为例。
+把本平台的包和同名 `.sha256` 放在同一目录，保留原文件名。以下命令以 0.1.5 为例。
 
 **macOS**
 
 ```sh
-shasum -a 256 -c Toneply-0.1.4-macos-arm64.zip.sha256
+shasum -a 256 -c Toneply-0.1.5-macos-arm64.zip.sha256
 ```
 
 **Windows** 将 `$file` 设为安装版或便携版的文件名。
 
 ```powershell
-$file = 'Toneply-0.1.4-windows-x64-setup.exe'
+$file = 'Toneply-0.1.5-windows-x64-setup.exe'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
     throw 'SHA-256 mismatch'
@@ -127,7 +127,7 @@ if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
 **Linux**
 
 ```sh
-sha256sum --check --strict Toneply-0.1.4-linux-x64.tar.gz.sha256
+sha256sum --check --strict Toneply-0.1.5-linux-x64.tar.gz.sha256
 ```
 
 校验和用于对照下载文件与发行页记录。Mac 包使用本机 ad hoc 签名，尚未做 Apple 公证。Windows 便携版和安装版均未做 Authenticode 签名。
